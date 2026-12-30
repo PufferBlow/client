@@ -27,7 +27,7 @@ const fromKey = (key: string) => {
 
 const fieldDate = (key: string) => fromKey(key).toLocaleDateString([], { dateStyle: "medium" });
 
-const footerButton = "pb-label-button cursor-pointer px-1 py-1 text-[11.5px]";
+const footerButton = "pb-label-button cursor-pointer px-1 py-1 text-xs";
 
 /**
  * A day chooser in the app's look: a field showing the day, opening a month to pick from. Days outside
@@ -60,7 +60,7 @@ export function DatePicker({ label, value, onChange, min, max, initialMonth, pla
             variant="plain"
             aria-label={label}
             className={cn(
-              "inline-flex h-9 min-w-36 cursor-pointer items-center gap-2 rounded-md border-0 bg-surface-secondary pl-3 text-left text-[13px] outline-none hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]",
+              "inline-flex h-9 min-w-36 cursor-pointer items-center gap-2 rounded-md border-0 bg-surface-secondary pl-3 text-left text-sm outline-none hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]",
               value ? "pr-9 text-text" : "pr-3 text-text-muted",
             )}
           >

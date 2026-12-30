@@ -5,7 +5,7 @@ import { typingLabel } from "../../features/typing/label";
 export function TypingIndicator({ names }: { names: readonly string[] }) {
   const label = typingLabel(names);
   return (
-    <p aria-live="polite" className="m-0 flex h-full items-center gap-1.5 truncate text-[11.5px] leading-none text-text-muted">
+    <p aria-live="polite" className="m-0 flex h-full items-center gap-1.5 truncate text-xs leading-none text-text-muted">
       {names.length > 0 && (
         <>
           <span aria-hidden="true" className="flex h-4 shrink-0 items-end gap-1">

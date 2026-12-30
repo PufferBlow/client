@@ -92,7 +92,7 @@ export function PictureUploader({ label, kind, current, custom, upload, revert, 
           {custom && current ? (
             <img src={current} alt={`Your ${label.toLowerCase()}`} draggable={false} className="size-full object-cover" />
           ) : (
-            <span className="flex flex-col items-center gap-1 text-[11px]">
+            <span className="flex flex-col items-center gap-1 text-xs">
               <ImagePlus size={18} aria-hidden="true" />
               {dragging ? "Drop it" : "Default"}
             </span>
@@ -112,7 +112,7 @@ export function PictureUploader({ label, kind, current, custom, upload, revert, 
             <Input variant="plain" ref={input} type="file" hidden accept={PICTURE_ACCEPT} aria-label={`${label} file`} onChange={(e) => void send(e.target.files?.[0])} />
           </div>
           {progress && <ProgressBar loaded={progress.loaded} total={progress.total} label={`Uploading the ${label.toLowerCase()}`} />}
-          <p className="pb-meta m-0 text-[12.5px]">
+          <p className="pb-meta m-0 text-xs">
             PNG, JPG, WebP, AVIF or an animated GIF{maxMb ? `, up to ${maxMb} MB` : ""}.{hint ? ` ${hint}` : ""}
           </p>
           <FeedbackLine feedback={feedback} />

@@ -181,7 +181,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
                   type="button"
                   onClick={scroll.requestOlder}
                   disabled={loadingOlder}
-                  className="mx-auto mb-3 mt-1 flex items-center gap-2 rounded-full bg-surface-secondary px-4 py-1.5 text-[13px] text-text-tertiary hover:text-text disabled:opacity-60"
+                  className="mx-auto mb-3 mt-1 flex items-center gap-2 rounded-full bg-surface-secondary px-4 py-1.5 text-sm text-text-tertiary hover:text-text disabled:opacity-60"
                 >
                   {loadingOlder && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
                   {loadingOlder ? "Loading older messages…" : "Load older messages"}

@@ -204,8 +204,10 @@ describe("what follows a person into lists", () => {
 
     expect(within(row).getByText("bo").getAttribute("style")).toContain("var(--pb-font-display)");
     expect(within(row).getByText("reading")).toBeInTheDocument();
-    // someone with no choices keeps the standard look
-    expect(within(screen.getByRole("button", { name: "View ada's profile" })).getByText("ada").getAttribute("style")).toBeNull();
+    // someone with no choices keeps the standard font, in their own colour
+    const ada = within(screen.getByRole("button", { name: "View ada's profile" })).getByText("ada");
+    expect(ada.style.font).toBe("");
+    expect(ada.style.color).not.toBe("");
   });
 });
 

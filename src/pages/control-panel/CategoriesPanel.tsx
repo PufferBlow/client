@@ -63,7 +63,7 @@ export function CategoriesPanel({ channels }: { channels: readonly Channel[] }) 
         </p>
       ) : null}
       {categories.length === 0 ? (
-        <p className="pb-meta m-0 text-[13px]">No categories yet. Channels show in plain Channels and Voice groups until you add some.</p>
+        <p className="pb-meta m-0 text-sm">No categories yet. Channels show in plain Channels and Voice groups until you add some.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {categories.map((category, index) => {

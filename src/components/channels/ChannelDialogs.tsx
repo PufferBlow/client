@@ -116,7 +116,7 @@ function ActiveDialog({ dialog, onClose, onDeleted, onDone }: Props & { dialog: 
       }
     >
       {remove.error && (
-        <p role="alert" className="m-0 text-[13px] text-error">
+        <p role="alert" className="m-0 text-sm text-error">
           {message(remove.error)}
         </p>
       )}

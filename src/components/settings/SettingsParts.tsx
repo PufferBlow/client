@@ -14,7 +14,7 @@ export function SettingsCard({
   return (
     <Card asChild padding="none" className="rounded-lg bg-surface-secondary p-5">
       <section>
-        <CardTitle className="text-[22px]">{title}</CardTitle>
+        <CardTitle className="text-xl">{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
         <CardContent className="mt-4 flex flex-col gap-4">{children}</CardContent>
       </section>
@@ -31,7 +31,7 @@ export function FeedbackLine({ feedback }: { feedback: Feedback }) {
   return (
     <p
       role={success ? "status" : "alert"}
-      className={`m-0 flex items-center gap-1.5 text-[13px] ${success ? "text-success" : "text-error"}`}
+      className={`m-0 flex items-center gap-1.5 text-sm ${success ? "text-success" : "text-error"}`}
     >
       <Icon size={14} aria-hidden="true" />
       {feedback.message}
@@ -54,7 +54,7 @@ export function TextArea({
   placeholder?: string;
 }) {
   return (
-    <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+    <Label className="flex flex-col gap-[7px] text-sm text-text-tertiary">
       <span className="flex justify-between">
         {label}
         <span className="text-text-muted">
@@ -68,7 +68,7 @@ export function TextArea({
         maxLength={maxLength}
         placeholder={placeholder}
         rows={4}
-        className="resize-y rounded-xl border border-border-secondary bg-background px-3.5 py-3 text-[15px] text-text outline-none placeholder:text-text-muted focus:border-primary/55 focus:ring-4 focus:ring-primary/10"
+        className="resize-y rounded-xl border border-border-secondary bg-background px-3.5 py-3 text-base text-text outline-none placeholder:text-text-muted focus:border-primary/55 focus:ring-4 focus:ring-primary/10"
       />
     </Label>
   );

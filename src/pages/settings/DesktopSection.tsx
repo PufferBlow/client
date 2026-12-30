@@ -48,7 +48,7 @@ export function DesktopSection() {
         title="Updates"
         description="New versions download in the background while you use the app, and install when you restart."
       >
-        <p className="m-0 text-[13.5px] text-text-body" role="status">
+        <p className="m-0 text-sm text-text-body" role="status">
           {settings ? `Pufferblow ${settings.version}. ` : ""}
           {describe(state)}
         </p>

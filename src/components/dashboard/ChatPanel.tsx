@@ -14,6 +14,7 @@ import { useTypingUsers } from "../../features/typing/store";
 import { useTypingNotifier } from "../../features/typing/useTypingNotifier";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { lookOf, Button } from "@pufferblow/spines";
+import { nameColour } from "../../features/users/nameColour";
 import { canMentionEveryone, isServerOwner, shownBadge } from "../../features/users/roles";
 import { EVERYONE, MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
 import { showToast } from "../../lib/toast";
@@ -63,7 +64,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
       looks: new Map(
         (users ?? []).map((u) => {
           const look = lookOf(u);
-          return [u.user_id, { nameFont: look.settings.name_font, nameStyle: look.nameStyle, frame: look.ringSmall }] as const;
+          return [u.user_id, { nameFont: look.settings.name_font, nameStyle: look.nameStyle, frame: look.ringSmall, colour: nameColour(u) }] as const;
         }),
       ),
     }),
@@ -163,8 +164,8 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border-secondary px-[18px]">
         <SidebarToggle />
         <Icon size={18} className="text-text-tertiary" aria-hidden="true" />
-        <h1 className="m-0 font-heading text-[19px] font-semibold">{channel.channel_name}</h1>
-        {channel.topic && <p className="m-0 min-w-0 flex-1 truncate text-[13px] text-text-tertiary">{channel.topic}</p>}
+        <h1 className="m-0 text-xl font-semibold">{channel.channel_name}</h1>
+        {channel.topic && <p className="m-0 min-w-0 flex-1 truncate text-sm text-text-tertiary">{channel.topic}</p>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="plain"
             type="button"
@@ -218,8 +219,8 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
             <div className="mb-3 grid size-14 place-items-center rounded-full bg-surface-secondary">
               <Icon size={26} className="text-text-tertiary" aria-hidden="true" />
             </div>
-            <h2 className="m-0 font-display text-[30px] font-normal text-text">Welcome to #{channel.channel_name}</h2>
-            <p className="m-0 mt-1 text-[14px] text-text-muted">This is the start of the #{channel.channel_name} channel.</p>
+            <h2 className="m-0 font-display text-2xl font-normal text-text">Welcome to #{channel.channel_name}</h2>
+            <p className="m-0 mt-1 text-sm text-text-muted">This is the start of the #{channel.channel_name} channel.</p>
           </div>
         }
         empty={<p className="m-auto text-sm text-text-muted">No messages in #{channel.channel_name} yet. Say hello.</p>}

@@ -7,7 +7,7 @@ const preview = (message: Message) => (message.text.trim() || (message.attachmen
 
 function MessagePreview({ message }: { message: Message }) {
   return (
-    <blockquote className="m-0 mb-1 rounded-lg border-l-2 border-border bg-background/50 px-3 py-2 text-[13px] text-text-secondary">
+    <blockquote className="m-0 mb-1 rounded-lg border-l-2 border-border bg-background/50 px-3 py-2 text-sm text-text-secondary">
       <span className="font-semibold text-text">{message.authorName}</span>
       <span className="block break-words">{preview(message)}</span>
     </blockquote>
@@ -43,7 +43,7 @@ export function DeleteMessageDialog({ message, busy, error, onConfirm, onClose }
     >
       <MessagePreview message={message} />
       {error && (
-        <p role="alert" className="m-0 mt-2 text-[13px] text-error">
+        <p role="alert" className="m-0 mt-2 text-sm text-error">
           {error}
         </p>
       )}
@@ -81,11 +81,11 @@ export function ReportMessageDialog({ message, busy, error, onSubmit, onClose }:
       <form onSubmit={submit} className="flex flex-col gap-3">
         <MessagePreview message={message} />
         <Label className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-text-secondary">Reason</span>
+          <span className="text-sm text-text-secondary">Reason</span>
           <Select label="Reason" className="h-10! w-full text-sm!" value={category} onChange={setCategory} options={REPORT_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
         </Label>
         <Label className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-text-secondary">Details (optional)</span>
+          <span className="text-sm text-text-secondary">Details (optional)</span>
           <Textarea variant="plain"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -95,7 +95,7 @@ export function ReportMessageDialog({ message, busy, error, onSubmit, onClose }:
           />
         </Label>
         {error && (
-          <p role="alert" className="m-0 text-[13px] text-error">
+          <p role="alert" className="m-0 text-sm text-error">
             {error}
           </p>
         )}

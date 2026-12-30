@@ -70,7 +70,7 @@ export function BlocklistSection() {
             {blocked.map((p) => (
               <li key={p.host} className="flex h-[50px] items-center gap-3 rounded-md px-2.5 hover:bg-surface-secondary">
                 <SpaceIcon id={p.host} name={p.host} size={34} />
-                <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{p.host}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.host}</span>
                 <Button variant="ghost" size="sm" aria-label={`Unblock ${p.host}`} disabled={admin.setStatus.isPending} onClick={() => void attempt(admin.setStatus.mutateAsync({ host: p.host, status: "pending" }))}>
                   Unblock
                 </Button>
@@ -90,7 +90,7 @@ export function BlocklistSection() {
             value={list}
             onChange={(e) => setList(e.target.value)}
             placeholder={"noise.example\nspam.example\n# comments are ignored"}
-            className="w-full resize-y rounded-md border-0 bg-surface-secondary p-3 text-[13.5px] text-text placeholder:text-text-muted focus:outline-none focus:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]"
+            className="w-full resize-y rounded-md border-0 bg-surface-secondary p-3 text-sm text-text placeholder:text-text-muted focus:outline-none focus:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]"
           />
           <span className="pb-meta text-xs">{hosts.length > MAX_IMPORT ? `That is ${hosts.length} hosts; at most ${MAX_IMPORT} at a time.` : `${hosts.length} host${hosts.length === 1 ? "" : "s"} to block. Instances you already know keep their status.`}</span>
           <Button type="submit" variant="secondary" disabled={hosts.length === 0 || hosts.length > MAX_IMPORT} loading={admin.importHosts.isPending}>
@@ -98,7 +98,7 @@ export function BlocklistSection() {
           </Button>
         </form>
         {result && (
-          <p role="status" className="m-0 text-[13px] leading-snug text-text-body">
+          <p role="status" className="m-0 text-sm leading-snug text-text-body">
             Blocked {result.added.length}, skipped {result.skipped.length} already known{result.invalid.length ? `, ${result.invalid.length} not valid (${result.invalid.slice(0, 3).join(", ")}${result.invalid.length > 3 ? "…" : ""})` : ""}.
           </p>
         )}

@@ -39,8 +39,8 @@ export function Panel({
 export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <Card padding="md" className="rounded-lg border border-border-secondary bg-surface-secondary">
-      <div className="font-heading text-[11.5px] font-semibold uppercase tracking-[0.12em] text-text-muted">{label}</div>
-      <div className="mt-2 font-display text-[32px] leading-none">{value}</div>
+      <div className="text-xs font-semibold text-text-muted">{label}</div>
+      <div className="mt-2 font-display text-2xl leading-none">{value}</div>
       {hint && <div className="mt-2 text-xs text-text-tertiary">{hint}</div>}
     </Card>
   );
@@ -54,5 +54,5 @@ export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?
     green: "bg-success/15 text-success",
     red: "bg-error/15 text-error",
   } as const;
-  return <Badge className={cn("h-auto gap-0 py-0.5 font-heading text-[10.5px] font-semibold uppercase tracking-[0.1em]", tones[tone])}>{children}</Badge>;
+  return <Badge className={cn("h-auto gap-0 py-0.5 text-xs font-semibold", tones[tone])}>{children}</Badge>;
 }

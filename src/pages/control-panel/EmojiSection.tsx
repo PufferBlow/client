@@ -92,17 +92,17 @@ function AddForm({ kind }: { kind: CatalogKind }) {
         type="button"
         aria-label={`Choose a picture for the ${noun}`}
         onClick={() => input.current?.click()}
-        className={`grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-surface-tertiary text-[11px] text-text-muted hover:border-solid ${emoji ? "size-14" : "size-20"}`}
+        className={`grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-surface-tertiary text-xs text-text-muted hover:border-solid ${emoji ? "size-14" : "size-20"}`}
       >
         {preview ? <img src={preview} alt="" onLoad={() => URL.revokeObjectURL(preview)} className="size-full object-contain p-1" /> : "Picture"}
       </Button>
       <Input variant="plain" ref={input} type="file" hidden accept={ACCEPT} aria-label={`${emoji ? "Emoji" : "Sticker"} file`} onChange={(e) => choose(e.target.files?.[0])} />
 
-      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
+      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-sm text-text-tertiary">
         Name
         <Input aria-label="Name" value={name} maxLength={64} placeholder={emoji ? "Party parrot" : "Big hello"} onChange={(e) => setName(e.target.value)} />
       </Label>
-      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
+      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-sm text-text-tertiary">
         {emoji ? "Shortcode" : "Shortcode (optional)"}
         <Input
           aria-label="Shortcode"
@@ -123,7 +123,7 @@ function AddForm({ kind }: { kind: CatalogKind }) {
       </div>
       {progress && <ProgressBar className="basis-full" loaded={progress.loaded} total={progress.total} label={`Uploading the ${noun}`} />}
       <FeedbackLine feedback={feedback} />
-      <p className="pb-meta m-0 basis-full text-[12.5px]">PNG, JPG, WebP or GIF up to {MAX_BYTES / 1024} KB. An animated GIF or WebP plays as it is.</p>
+      <p className="pb-meta m-0 basis-full text-xs">PNG, JPG, WebP or GIF up to {MAX_BYTES / 1024} KB. An animated GIF or WebP plays as it is.</p>
     </form>
   );
 }

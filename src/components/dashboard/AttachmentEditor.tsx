@@ -49,14 +49,14 @@ export function AttachmentEditor({ anchor, originalName, describable, value, onS
       >
       <form onSubmit={submit} className="flex flex-col gap-3 p-3.5">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={nameId} className="pb-label text-[11px] text-text-tertiary">
+          <Label htmlFor={nameId} className="pb-label text-xs text-text-tertiary">
             File name
           </Label>
-          <Input id={nameId} autoFocus value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} className="h-9 text-[13.5px]" />
+          <Input id={nameId} autoFocus value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} className="h-9 text-sm" />
         </div>
         {describable && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={descriptionId} className="pb-label text-[11px] text-text-tertiary">
+          <Label htmlFor={descriptionId} className="pb-label text-xs text-text-tertiary">
             Description
           </Label>
           <Textarea
@@ -67,9 +67,9 @@ export function AttachmentEditor({ anchor, originalName, describable, value, onS
             rows={3}
             placeholder="Say what the file shows, for people who can't see it"
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full resize-none rounded-md border-0 bg-surface-secondary px-3 py-2 text-[13.5px] text-text placeholder:text-text-muted focus:outline-none focus:shadow-[0_0_0_2px_var(--color-surface-tertiary),0_0_0_4px_var(--color-text)]"
+            className="w-full resize-none rounded-md border-0 bg-surface-secondary px-3 py-2 text-sm text-text placeholder:text-text-muted focus:outline-none focus:shadow-[0_0_0_2px_var(--color-surface-tertiary),0_0_0_4px_var(--color-text)]"
           />
-          <span className="pb-meta self-end text-[11px]">
+          <span className="pb-meta self-end text-xs">
             {description.length}/{MAX_DESCRIPTION}
           </span>
         </div>

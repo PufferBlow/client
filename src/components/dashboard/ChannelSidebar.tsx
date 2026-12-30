@@ -80,7 +80,7 @@ function TextChannelLink({ channel, unread, pings, muted, onMenu }: { channel: C
         }}
         className={({ isActive }) =>
           [
-            "flex h-8 items-center gap-2 rounded-sm pl-2.5 pr-8 text-[14.5px] transition-colors duration-(--motion-fast) hover:bg-surface-secondary",
+            "flex h-8 items-center gap-2 rounded-sm pl-2.5 pr-8 text-sm transition-colors duration-(--motion-fast) hover:bg-surface-secondary",
             isActive
               ? "bg-surface-tertiary font-semibold text-text"
               : showUnread
@@ -131,7 +131,7 @@ function SidebarHeader({ onMenu }: { onMenu: (point: MenuPoint) => void }) {
             {server?.server_name ?? " "}
           </h2>
           {server && (
-            <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#dadada]">
+            <div className="mt-1 inline-flex items-center gap-1 text-xs text-[#dadada]">
               <Globe size={11} aria-hidden="true" />
               {server.server_id}
             </div>
@@ -185,7 +185,7 @@ export function ChannelSidebar() {
     );
 
   return (
-    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-surface ${drawerClasses(drawer.open)}`}>
+    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-background-secondary ${drawerClasses(drawer.open)}`}>
       <SidebarHeader onMenu={serverMenu.open} />
 
       <nav aria-label="Channels" className="min-h-0 flex-1 overflow-y-auto px-2 pt-1">
@@ -234,7 +234,7 @@ export function ChannelSidebar() {
               </section>
             )}
             {nothing && (
-              <p className="px-3 pt-4 text-[13px] text-text-muted">No channels yet.</p>
+              <p className="px-3 pt-4 text-sm text-text-muted">No channels yet.</p>
             )}
           </>
         )}

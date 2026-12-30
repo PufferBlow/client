@@ -45,11 +45,11 @@ export function CatalogPicker({ kind, onPick }: { kind: CatalogKind; onPick: (it
   else if (items.length === 0)
     body = (
       <div className="flex flex-col items-center gap-1 px-6 py-10 text-center">
-        <p className="pb-title m-0 text-[17px]">No {noun} yet</p>
-        <p className="pb-meta m-0 text-[13px]">Whoever runs this server can add them in the control panel.</p>
+        <p className="pb-title m-0 text-base">No {noun} yet</p>
+        <p className="pb-meta m-0 text-sm">Whoever runs this server can add them in the control panel.</p>
       </div>
     );
-  else if (shown.length === 0) body = <p className="pb-meta m-0 px-2 py-10 text-center text-[13px]">Nothing matches &ldquo;{query.trim()}&rdquo;.</p>;
+  else if (shown.length === 0) body = <p className="pb-meta m-0 px-2 py-10 text-center text-sm">Nothing matches &ldquo;{query.trim()}&rdquo;.</p>;
   else
     body = (
       <div className={`grid gap-1 ${sticker ? "grid-cols-4" : "grid-cols-8"}`}>
@@ -78,7 +78,7 @@ export function CatalogPicker({ kind, onPick }: { kind: CatalogKind; onPick: (it
           placeholder={`Search ${noun}`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-9 w-full rounded-xl border border-border-secondary bg-surface py-0 pl-9 pr-3 text-[13.5px] text-text outline-none placeholder:text-text-muted focus:border-text/60"
+          className="h-9 w-full rounded-xl border border-border-secondary bg-surface py-0 pl-9 pr-3 text-sm text-text outline-none placeholder:text-text-muted focus:border-text/60"
         />
       </Label>
       <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>

@@ -42,10 +42,10 @@ function PersonRow({ person, subtitle, live, children }: { person: Friend; subti
     <li className="flex items-center gap-3 rounded-lg p-2.5 transition-colors duration-(--motion-fast) hover:bg-surface-secondary">
       <Avatar name={person.username} src={person.avatarUrl} seed={person.userId} size={40} presence={person.status} activity={live} />
       <div className="min-w-0 flex-1 leading-snug">
-        <div className="truncate text-[15px]">
-          <b>{person.username}</b> <span className="text-[12.5px] text-text-muted">{handleOf(person)}</span>
+        <div className="truncate text-base">
+          <b>{person.username}</b> <span className="text-xs text-text-muted">{handleOf(person)}</span>
         </div>
-        <div className={`truncate text-[12.5px] ${live ? "text-in-game" : "text-text-tertiary"}`}>{subtitle}</div>
+        <div className={`truncate text-xs ${live ? "text-in-game" : "text-text-tertiary"}`}>{subtitle}</div>
       </div>
       {children}
     </li>
@@ -77,7 +77,7 @@ function AddFriendForm({ onClose }: { onClose: () => void }) {
   return (
     <form onSubmit={submit} aria-label="Add a friend" onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex flex-col gap-2.5 rounded-lg bg-surface-secondary p-3.5">
       <div className="flex gap-2.5">
-        <div className="flex h-11 flex-1 items-center gap-2.5 rounded-md bg-surface px-3.5 text-[14.5px] text-text-tertiary shadow-[0_0_0_2px_var(--color-surface-secondary),0_0_0_4px_var(--color-text)]">
+        <div className="flex h-11 flex-1 items-center gap-2.5 rounded-md bg-surface px-3.5 text-sm text-text-tertiary shadow-[0_0_0_2px_var(--color-surface-secondary),0_0_0_4px_var(--color-text)]">
           <AtSign size={16} aria-hidden="true" />
           <Input variant="plain"
             autoFocus
@@ -101,13 +101,13 @@ function AddFriendForm({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
       {sentTo && !send.error && (
-        <p role="status" className="m-0 flex items-center gap-1.5 text-[13px] text-success">
+        <p role="status" className="m-0 flex items-center gap-1.5 text-sm text-success">
           <Check size={14} aria-hidden="true" />
           Request sent to {sentTo}.
         </p>
       )}
       {send.error && (
-        <p role="alert" className="pb-error m-0 flex items-center gap-1.5 text-[13px]">
+        <p role="alert" className="pb-error m-0 flex items-center gap-1.5 text-sm">
           <AlertCircle size={14} aria-hidden="true" />
           {classifyAuthError(send.error, "Couldn't send the request.").message}
         </p>
@@ -208,8 +208,8 @@ function BlockedList() {
       {data.map((b) => (
         <li key={b.userId} className="flex items-center gap-3 rounded-lg p-2.5">
           <Avatar name={b.username} src={b.avatarUrl} seed={b.userId} size={40} />
-          <div className="min-w-0 flex-1 truncate text-[15px]">
-            <b>{b.username}</b> <span className="text-[12.5px] text-text-muted">{handleOf(b)}</span>
+          <div className="min-w-0 flex-1 truncate text-base">
+            <b>{b.username}</b> <span className="text-xs text-text-muted">{handleOf(b)}</span>
           </div>
           <Button variant="secondary" size="sm" loading={unblock.isPending} onClick={() => unblock.mutate(b.userId)}>
             Unblock
@@ -237,13 +237,13 @@ function ActiveNow({ friends, voice }: { friends: Friend[]; voice: ReadonlyMap<s
                 <div className="flex items-center gap-2.5">
                   <Avatar name={f.username} src={f.avatarUrl} seed={f.userId} size={36} presence={f.status} activity ringColor="var(--color-surface-secondary)" speaking={room.participant.isSpeaking} />
                   <div className="min-w-0 leading-snug">
-                    <div className="truncate text-[14.5px]">
+                    <div className="truncate text-sm">
                       <b>{f.username}</b> {f.host && <HostPill host={f.host} />}
                     </div>
-                    <div className="truncate text-[12.5px] text-in-game">In voice · {room.channelName}</div>
+                    <div className="truncate text-xs text-in-game">In voice · {room.channelName}</div>
                   </div>
                 </div>
-                <Link to="/dashboard/channels" className="flex items-center gap-2 rounded-md bg-surface px-2.5 py-2 text-[12.5px] text-text-tertiary no-underline hover:text-text">
+                <Link to="/dashboard/channels" className="flex items-center gap-2 rounded-md bg-surface px-2.5 py-2 text-xs text-text-tertiary no-underline hover:text-text">
                   <Volume2 size={14} aria-hidden="true" />
                   <span className="flex-1 truncate">{room.channelName}</span>
                   <span className="font-semibold text-text">Join</span>
@@ -299,7 +299,7 @@ export function FriendsView() {
       <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface" aria-label="Friends">
         <header className="flex h-[60px] shrink-0 items-center gap-3.5 border-b border-border-secondary px-[18px]">
           <SidebarToggle label="Conversations" />
-          <h1 className="m-0 flex items-center gap-2 font-heading text-xl font-semibold">
+          <h1 className="m-0 flex items-center gap-2 text-xl font-semibold">
             <Users size={19} aria-hidden="true" />
             <span className="max-lg:sr-only">Friends</span>
           </h1>
@@ -309,7 +309,7 @@ export function FriendsView() {
                 key={id}
                 value={id}
                 variant="plain"
-                className="flex cursor-pointer items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-3.5 py-[7px] text-[13.5px] text-text-tertiary hover:text-text data-[state=active]:bg-surface-tertiary data-[state=active]:font-semibold data-[state=active]:text-text"
+                className="flex cursor-pointer items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-3.5 py-[7px] text-sm text-text-tertiary hover:text-text data-[state=active]:bg-surface-tertiary data-[state=active]:font-semibold data-[state=active]:text-text"
               >
                 {label}
                 {badge !== undefined && <CountBadge count={badge} />}
@@ -319,7 +319,7 @@ export function FriendsView() {
           </TabsList>
           <div className="ml-auto flex items-center gap-2">
             {hosts.length > 1 && (
-              <Select label="Instance" className="rounded-pill! bg-transparent! px-3.5! text-[13.5px]! text-text-tertiary! shadow-[inset_0_0_0_1px_var(--color-border)]" value={instance} onChange={setInstance} options={[{ value: "", label: "All instances" }, ...hosts.map((h) => ({ value: h, label: h }))]} />
+              <Select label="Instance" className="rounded-pill! bg-transparent! px-3.5! text-sm! text-text-tertiary! shadow-[inset_0_0_0_1px_var(--color-border)]" value={instance} onChange={setInstance} options={[{ value: "", label: "All instances" }, ...hosts.map((h) => ({ value: h, label: h }))]} />
             )}
             <Button size="sm" className="shrink-0 whitespace-nowrap" aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
               <UserPlus size={15} aria-hidden="true" />

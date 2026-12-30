@@ -21,13 +21,13 @@ export function HomeSidebar({ activeConversationId }: { activeConversationId?: s
   const { countFor } = useDmUnread(conversations);
 
   return (
-    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-surface ${drawerClasses(drawer.open)}`} aria-label="Home">
+    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-background-secondary ${drawerClasses(drawer.open)}`} aria-label="Home">
       <div className="flex flex-col gap-0.5 px-2 pt-3">
         <NavLink
           to="/dashboard/friends"
           end
           className={({ isActive }) =>
-            `flex h-9 items-center gap-2.5 rounded-md px-3 text-[14.5px] font-semibold transition-colors ${
+            `flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-semibold transition-colors ${
               isActive ? "bg-surface-tertiary text-text" : "text-text-tertiary hover:bg-surface-secondary hover:text-text"
             }`
           }
@@ -39,7 +39,7 @@ export function HomeSidebar({ activeConversationId }: { activeConversationId?: s
       <h2 className="pb-section-label m-0 px-4 pb-1.5 pt-4">Direct messages</h2>
       <nav aria-label="Direct messages" className="min-h-0 flex-1 overflow-y-auto px-2">
         {!isPending && conversations.length === 0 ? (
-          <p className="m-0 px-2 py-1 text-[12.5px] text-text-muted">No conversations yet. Message a friend to start one.</p>
+          <p className="m-0 px-2 py-1 text-xs text-text-muted">No conversations yet. Message a friend to start one.</p>
         ) : (
           <ul className="m-0 list-none p-0">
             {conversations.map((c) => {
@@ -58,7 +58,7 @@ export function HomeSidebar({ activeConversationId }: { activeConversationId?: s
                     <div className="min-w-0 leading-tight">
                       <div className={`truncate text-sm ${unread > 0 ? "font-bold text-text" : "font-medium"} ${active ? "text-text" : unread > 0 ? "" : "text-text-secondary"}`}>{c.peerUsername}</div>
                       {c.lastMessagePreview && (
-                        <div className="truncate text-[11.5px] text-text-muted">
+                        <div className="truncate text-xs text-text-muted">
                           {c.lastMessageSenderIsMe ? "You: " : ""}
                           {c.lastMessagePreview}
                         </div>

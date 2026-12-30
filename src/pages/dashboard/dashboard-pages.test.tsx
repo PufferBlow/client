@@ -276,7 +276,7 @@ describe("ServerView", () => {
     const members = await screen.findByRole("complementary", { name: "Members" });
     const name = await within(members).findByText("grace");
     expect(name.parentElement).toHaveTextContent(/^grace$/);
-    expect(within(members).getByText("Online · @far.example:7575")).toBeInTheDocument();
+    expect(within(members).getByText("@far.example:7575")).toBeInTheDocument();
     expect(within(members).queryByText(/localhost/)).not.toBeInTheDocument();
   });
 

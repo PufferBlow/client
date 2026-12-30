@@ -71,7 +71,7 @@ export function AccountPickerPage() {
       <header className="flex w-full items-center justify-between">
         <BrandLockup size={32} />
         {accounts.length > 0 && (
-          <Button variant="plain" type="button" aria-pressed={managing} onClick={() => setManaging((m) => !m)} className="text-[13px] text-text-tertiary hover:text-text">
+          <Button variant="plain" type="button" aria-pressed={managing} onClick={() => setManaging((m) => !m)} className="text-sm text-text-tertiary hover:text-text">
             {managing ? "Done" : "Manage accounts"}
           </Button>
         )}
@@ -104,7 +104,7 @@ export function AccountPickerPage() {
                   )}
                 </span>
                 <span className="text-center leading-snug">
-                  <span className="block truncate font-heading text-[19px] font-semibold">{account.username}</span>
+                  <span className="block truncate text-xl font-semibold">{account.username}</span>
                   <span className="pb-meta block truncate text-xs text-text-tertiary">{account.instance.raw}</span>
                 </span>
               </Button>
@@ -130,7 +130,7 @@ export function AccountPickerPage() {
               <Plus size={30} aria-hidden="true" />
             </span>
             <span className="text-center leading-snug">
-              <span className="block font-heading text-[19px] font-semibold text-text">Add account</span>
+              <span className="block text-xl font-semibold text-text">Add account</span>
               <span className="text-xs">Any instance</span>
             </span>
           </Link>
@@ -169,7 +169,7 @@ export function AccountPickerPage() {
         </form>
       )}
 
-      <p className="pb-meta mt-auto pt-8 text-[12.5px]">Saved accounts stay on this device. Each one signs in on its own instance.</p>
+      <p className="pb-meta mt-auto pt-8 text-xs">Saved accounts stay on this device. Each one signs in on its own instance.</p>
     </div>
   );
 }

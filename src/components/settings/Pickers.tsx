@@ -21,7 +21,7 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
       type="button"
       pressed={selected}
       onPressedChange={onClick}
-      className={`pb-label-button inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border-0 px-3 text-[11.5px] transition-colors duration-(--motion-fast) ${
+      className={`pb-label-button inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border-0 px-3 text-xs transition-colors duration-(--motion-fast) ${
         selected ? "bg-text text-on-primary" : "bg-surface-tertiary text-text-body hover:bg-active"
       }`}
     >

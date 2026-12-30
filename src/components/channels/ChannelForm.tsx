@@ -52,12 +52,12 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Label className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-text-secondary">Name</span>
+          <span className="text-sm text-text-secondary">Name</span>
           <Input value={name} onChange={(e) => setName(e.target.value)} error={nameError} autoFocus aria-label="Channel name" placeholder="general" />
         </Label>
 
         <Label className="flex flex-col gap-1.5">
-          <span className="flex justify-between text-[13px] text-text-secondary">
+          <span className="flex justify-between text-sm text-text-secondary">
             Topic
             <span className="text-text-muted">
               {topic.length}/{TOPIC_MAX}
@@ -68,10 +68,10 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
 
         {categories.length > 0 && (
           <Label className="flex flex-col gap-1.5">
-            <span className="text-[13px] text-text-secondary">Category</span>
+            <span className="text-sm text-text-secondary">Category</span>
             <Select
               label="Channel category"
-              className="h-11! w-full text-[14.5px]!"
+              className="h-11! w-full text-sm!"
               value={categoryId}
               onChange={setCategoryId}
               options={[{ value: "", label: "No category" }, ...categories.map((c) => ({ value: c.category_id, label: c.name }))]}
@@ -80,12 +80,12 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
         )}
 
         {channel ? (
-          <p className="m-0 text-[13px] text-text-tertiary">
+          <p className="m-0 text-sm text-text-tertiary">
             Type: {TYPES.find((t) => t.value === channel.channel_type)?.label}. It can't be changed; delete and recreate the channel to switch.
           </p>
         ) : (
           <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-            <legend className="mb-1.5 p-0 text-[13px] text-text-secondary">Type</legend>
+            <legend className="mb-1.5 p-0 text-sm text-text-secondary">Type</legend>
             <RadioGroup value={type} onValueChange={(next) => setType(next as typeof type)} className="flex gap-2">
               {TYPES.map((t) => (
                 <Label
@@ -107,12 +107,12 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
           <Checkbox checked={isPrivate} onCheckedChange={(checked) => setIsPrivate(checked === true)} className="mt-0.5" />
           <span>
             Private channel
-            <span className="block text-[13px] text-text-tertiary">Only people you add can see it.</span>
+            <span className="block text-sm text-text-tertiary">Only people you add can see it.</span>
           </span>
         </Label>
 
         {error && (
-          <p role="alert" className="m-0 text-[13px] text-error">
+          <p role="alert" className="m-0 text-sm text-error">
             {error}
           </p>
         )}

@@ -85,7 +85,7 @@ function Emblem({
 
 function InstanceChip({ host }: { host: string }) {
   return (
-    <span className="mt-5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-secondary bg-surface px-3 py-1 text-[12.5px] text-text-tertiary">
+    <span className="mt-5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-secondary bg-surface px-3 py-1 text-xs text-text-tertiary">
       <Globe size={13} aria-hidden="true" className="shrink-0" />
       <span className="truncate">{host}</span>
     </span>
@@ -114,13 +114,13 @@ function Unreachable({ host }: { host: string }) {
       <Emblem badge={<WifiOff size={16} />} tone="error" busy={checking} />
       <h1
         id="instance-status-title"
-        className="m-0 mt-7 font-display text-[28px] font-normal leading-tight text-text"
+        className="m-0 mt-7 font-display text-2xl font-normal leading-tight text-text"
       >
         {online ? "Can't reach your instance" : "You're offline"}
       </h1>
       <p
         id="instance-status-body"
-        className="m-0 mt-2.5 text-[14.5px] leading-relaxed text-text-secondary"
+        className="m-0 mt-2.5 text-sm leading-relaxed text-text-secondary"
       >
         {online
           ? "It isn't responding. It may be restarting or down, or something between you and it is. Pufferblow reconnects on its own as soon as it's back."
@@ -129,7 +129,7 @@ function Unreachable({ host }: { host: string }) {
       <InstanceChip host={host} />
       <p
         aria-live="polite"
-        className="m-0 mt-5 flex h-5 items-center gap-2 text-[13px] text-text-muted"
+        className="m-0 mt-5 flex h-5 items-center gap-2 text-sm text-text-muted"
       >
         {checking ? (
           <>
@@ -168,13 +168,13 @@ function SignedOut({ host }: { host: string }) {
       <Emblem badge={<KeyRound size={16} />} tone="primary" />
       <h1
         id="instance-status-title"
-        className="m-0 mt-7 font-display text-[28px] font-normal leading-tight text-text"
+        className="m-0 mt-7 font-display text-2xl font-normal leading-tight text-text"
       >
         Your session has ended
       </h1>
       <p
         id="instance-status-body"
-        className="m-0 mt-2.5 text-[14.5px] leading-relaxed text-text-secondary"
+        className="m-0 mt-2.5 text-sm leading-relaxed text-text-secondary"
       >
         Your sign-in expired or was revoked. Sign in again to pick up right where you left off.
       </p>

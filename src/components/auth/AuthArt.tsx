@@ -27,7 +27,7 @@ export function AuthArt({ instance, info }: { instance: InstanceConfig | null; i
       <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-background/90 to-transparent px-8 pb-8 pt-32">
         {info && instance ? (
           <>
-            <span className="inline-flex items-center gap-1.5 rounded-pill bg-text px-2.5 py-[5px] font-heading text-[11px] font-bold uppercase leading-none tracking-[0.14em] text-on-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-pill bg-text px-2.5 py-[5px] text-xs font-semibold leading-none text-on-primary">
               <Flame size={12} aria-hidden="true" />
               Your instance
             </span>
@@ -58,7 +58,7 @@ export function AuthArt({ instance, info }: { instance: InstanceConfig | null; i
         ) : (
           <>
             <h2 className="font-display text-5xl font-normal leading-[1.05]">A quiet room full of loud fish.</h2>
-            <p className="mt-3 max-w-md text-[15px] text-text-tertiary">Join any Pufferblow instance and talk with people across the fediverse.</p>
+            <p className="mt-3 max-w-md text-base text-text-tertiary">Join any Pufferblow instance and talk with people across the fediverse.</p>
           </>
         )}
       </div>

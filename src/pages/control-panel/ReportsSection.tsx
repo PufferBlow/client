@@ -42,12 +42,12 @@ function ReportRow({ report }: { report: Report }) {
         <span className="text-sm font-semibold">{report.category}</span>
         <span className="ml-auto text-xs text-text-muted">{new Date(report.reported_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
       </div>
-      <p className="m-0 text-[13.5px] text-text-body">
+      <p className="m-0 text-sm text-text-body">
         <span className="text-text-tertiary">{report.reporter?.username ?? "Someone"} reported </span>
         <strong>{subject.name}</strong>
         {report.type === "message_report" && report.message_ids && report.message_ids.length > 1 ? ` (${report.message_ids.length} messages)` : ""}
       </p>
-      {report.description && <p className="m-0 whitespace-pre-wrap break-words rounded-md bg-background-secondary px-3 py-2 text-[13.5px] text-text-body">{report.description}</p>}
+      {report.description && <p className="m-0 whitespace-pre-wrap break-words rounded-md bg-background-secondary px-3 py-2 text-sm text-text-body">{report.description}</p>}
       {pending && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" loading={loading} onClick={() => void resolve("dismissed")}>
