@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Copy, Minus, Search, Square, X } from "lucid
 import { UpdateButton } from "../../features/desktop/UpdateButton";
 import { shortcutLabel } from "../../features/desktop/platform";
 import { setSwitcherOpen } from "../../features/desktop/switcherStore";
+import { useInstanceStatus } from "../../features/instance/status";
 import { useServerInfo } from "../../features/server/hooks";
 import { InboxButton } from "../inbox/Inbox";
 import { Button } from "@pufferblow/spines";
@@ -43,8 +44,11 @@ export function TitleBar() {
   const navigate = useNavigate();
   const focused = useWindowFocused();
   const platform = window.electron?.platform;
-  // The inbox, search and history belong to a signed-in account, so they stay off the login and sign-up screens.
-  const signedInArea = [useMatch("/dashboard/*"), useMatch("/settings/*"), useMatch("/control-panel/*")].some((match) => match !== null);
+  // The inbox, search and history belong to a signed-in account, so they stay off the login and sign-up screens,
+  // and go away when the session ends.
+  const signedOut = useInstanceStatus() === "signed_out";
+  const inAccountArea = [useMatch("/dashboard/*"), useMatch("/settings/*"), useMatch("/control-panel/*")].some((match) => match !== null);
+  const signedInArea = inAccountArea && !signedOut;
 
   useEffect(() => {
     window.electron?.onMaximizeChange(setIsMaximized);

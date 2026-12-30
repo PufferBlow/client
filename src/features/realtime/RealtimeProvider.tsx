@@ -6,6 +6,7 @@ import { getStoredInstance, getWebSocketUrl } from "../../services/instance";
 import { channelKeys, useChannels } from "../channels/hooks";
 import { friendKeys } from "../friends/hooks";
 import { messageKeys, overlapsCache, reconcileWindow, type MessageCache } from "../messages/cache";
+import { useInstanceStatus } from "../instance/status";
 import { userKeys } from "../users/hooks";
 import { applyEvent } from "./applyEvent";
 import type { ConnectionStatus } from "./client";
@@ -73,10 +74,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  // The socket gives up when the session is refused, so it starts afresh once the person has signed in again.
+  const signedOut = useInstanceStatus() === "signed_out";
   useEffect(() => {
+    if (signedOut) return;
     session.start();
     return () => session.stop();
-  }, [session]);
+  }, [session, signedOut]);
 
   // Channels created after the socket opened have to be subscribed to explicitly.
   useEffect(() => {
