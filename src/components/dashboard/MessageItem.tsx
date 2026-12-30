@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Download, FileText, Forward, Image as ImageIcon, MoreHorizontal, Music, Pencil, Play, Reply, SmilePlus, X } from "lucide-react";
+import { Download, FileText, Forward, MoreHorizontal, Music, Pencil, Play, Reply, SmilePlus, X } from "lucide-react";
 import { CustomEmoji, Emoji, EmojiText } from "../ui/Emoji";
 import { useCustomEmoji } from "../../features/catalog/customEmojiContext";
 import { LinkEmbed } from "../ui/Embed";
@@ -17,19 +17,22 @@ import { Markdown } from "../ui/Markdown";
 import { clock } from "../../lib/clock";
 import { MediaViewer, type ViewerItem } from "../ui/MediaViewer";
 import { isEmojiOnly } from "../../lib/emoji";
-import { embeddableUrls, parseMarkdown, toPlainText } from "../../lib/markdown";
+import { embeddableUrls, parseMarkdown } from "../../lib/markdown";
 import { handleFormatShortcut } from "../../lib/textEditing";
 import { MentionDirectoryContext, mentionsUser } from "../../lib/mentions";
 import { displayName, fileKind, formatBytes, galleryRows, isInstanceUrl, isSpoilerName } from "../../lib/files";
 import { useAutoGrow } from "../../hooks/useAutoGrow";
+import { messageSnippet } from "../../features/messages/replies";
 import type { Message, ReplyPreview } from "../../features/messages/types";
 import { resolveAssetUrl } from "../../services/authed";
 import { getApiUrl, getStoredInstance } from "../../services/instance";
 import { useUploadProgress } from "../../features/transfers/store";
 import { useDownload } from "../../features/transfers/useDownload";
-import { parsePuff, ProgressBar, PUFF_FACES, PuffFace, puffReaction, RoleBadge, Button, Textarea } from "@pufferblow/spines";
+import { parsePuff, ProgressBar, PuffFace, puffReaction, RoleBadge, Button, Textarea } from "@pufferblow/spines";
 import { useProfileCard } from "../profile/profileCardContext";
 import { Avatar } from "./Avatar";
+import { MessageSnippet } from "./MessageQuote";
+import { useQuickFaces } from "./quickFaces";
 
 export interface MenuPoint {
   x: number;
@@ -59,6 +62,12 @@ interface MessageItemProps {
   onDiscard?: (id: string) => void;
   /** Start replying to this message in the composer. */
   onReply?: (id: string) => void;
+  /** Pass this message on to a channel or person. */
+  onForward?: (id: string) => void;
+  /** A key pressed while the row has focus; true when it stood for an action of this message. */
+  onShortcut?: (id: string, key: string) => boolean;
+  /** Keeps the row picked out while its menu is open or it is being answered. */
+  marked?: boolean;
   /** Scroll to (and flash) another message, e.g. the one a reply answers. */
   onJumpTo?: (id: string) => void;
 }
@@ -308,7 +317,7 @@ function MediaGallery({ message }: { message: Message }) {
       )}
       {viewing !== null && (
         <MediaViewer
-          messageId={message.id}
+          message={message}
           items={items}
           index={viewing}
           onIndexChange={setViewing}
@@ -321,19 +330,14 @@ function MediaGallery({ message }: { message: Message }) {
   );
 }
 
-/** One short line of the message a reply answers: the first line only, whitespace folded, cut at 100 characters. */
-function replySnippet(text: string): string {
-  const line = toPlainText(text).split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "";
-  const flat = line.replace(/\s+/g, " ");
-  return flat.length > 100 ? `${flat.slice(0, 100).trimEnd()}…` : flat;
-}
-
 /**
  * The line above a reply: who and what it answers, joined to the avatar below by a curved spine
  * the way Discord draws it. Clicking it jumps to the original.
  */
 function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: string) => void }) {
-  const snippet = reply.deleted ? "" : replySnippet(reply.text);
+  const { looks, avatars } = useContext(MentionDirectoryContext);
+  const snippet = reply.deleted ? "" : messageSnippet(reply.text);
+  const avatar = avatars?.has(reply.authorId) ? avatars.get(reply.authorId) : reply.authorAvatarUrl;
   return (
     <div className="flex h-[22px] basis-full items-center gap-3 overflow-hidden">
       <div className="relative h-[22px] w-10 shrink-0" aria-hidden="true">
@@ -346,20 +350,15 @@ function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: s
           type="button"
           onClick={() => onJumpTo?.(reply.id)}
           aria-label={`Replying to ${reply.authorName || "a message"}: ${snippet || (reply.hasAttachments ? "attachment" : "")}. Jump to it`}
-          className="flex min-w-0 items-center gap-1.5 rounded text-left text-sm text-text-muted outline-none hover:text-text-secondary focus-visible:outline-2 focus-visible:outline-focus"
+          className="flex min-w-0 items-center gap-1.5 rounded text-left text-sm text-text-tertiary outline-none transition-colors duration-(--motion-fast) hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <Avatar name={reply.authorName} src={reply.authorAvatarUrl} seed={reply.authorId} size={16} />
-          <span className="shrink-0 font-semibold text-text-tertiary">{reply.authorName || "Unknown user"}</span>
-          {snippet ? (
-            <span className="min-w-0 whitespace-nowrap truncate">
-              <EmojiText text={snippet} size="1.1em" />
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 italic">
-              {reply.hasAttachments ? "Click to see attachment" : "Click to see the message"}
-              {reply.hasAttachments && <ImageIcon size={13} aria-hidden="true" />}
-            </span>
-          )}
+          <Avatar name={reply.authorName} src={avatar ?? null} seed={reply.authorId} size={16} />
+          <span className="shrink-0 font-semibold text-text-secondary" style={{ color: looks?.get(reply.authorId)?.colour }}>
+            {reply.authorName || "Unknown user"}
+          </span>
+          <span className="min-w-0 whitespace-nowrap truncate">
+            <MessageSnippet text={reply.text} attachment={reply.hasAttachments ? "Attachment" : "Message"} />
+          </span>
         </Button>
       )}
     </div>
@@ -468,7 +467,10 @@ function ReactionChip({ emoji, count, mine, onToggle }: { emoji: string; count: 
   );
 }
 
-const toolButton = "grid h-7 w-7 place-items-center rounded-md text-text-tertiary hover:bg-active hover:text-text";
+const toolButton =
+  "grid h-8 w-8 place-items-center rounded-md text-text-tertiary transition-colors duration-(--motion-fast) hover:bg-active hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+/** Everything but the menu button, which is all a touch screen shows. */
+const pointerOnly = `${toolButton} pointer-coarse:hidden`;
 
 export const MessageItem = memo(function MessageItem({
   message,
@@ -483,8 +485,12 @@ export const MessageItem = memo(function MessageItem({
   onRetry,
   onDiscard,
   onReply,
+  onForward,
+  onShortcut,
+  marked = false,
   onJumpTo,
 }: MessageItemProps) {
+  const quickFaces = useQuickFaces();
   const [localEditing, setLocalEditing] = useState(false);
   const editing = controlledEditing ?? localEditing;
   const setEditing = (next: boolean) => (controlledEditing === undefined ? setLocalEditing(next) : onEditingChange?.(message.id, next));
@@ -535,17 +541,20 @@ export const MessageItem = memo(function MessageItem({
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
       onOpenMenu(message.id, { x: rect.left + 72, y: rect.top + Math.min(rect.height, 40) });
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && onShortcut?.(message.id, e.key.toLowerCase())) {
+      e.preventDefault();
     }
   };
 
   return (
     <article
       data-message-id={message.id}
+      data-marked={marked || undefined}
       aria-label={`${message.authorName} at ${formatTime(message.sentAt)}`}
       tabIndex={0}
       onContextMenu={handleContextMenu}
       onKeyDown={handleKeyDown}
-      className={`group relative flex flex-wrap gap-x-[14px] gap-y-0.5 px-4 outline-none hover:bg-text/[0.03] focus-visible:bg-text/[0.05] ${isGroupStart ? "mt-[14px] py-[3px] first:mt-0" : "py-px"} ${repliesToMe || mentionsMe ? "bg-text/[0.035] shadow-[inset_3px_0_0_var(--color-text)] hover:bg-text/[0.06]" : ""}`}
+      className={`group relative flex flex-wrap gap-x-[14px] gap-y-0.5 px-4 outline-none hover:bg-text/[0.03] focus-visible:bg-text/[0.05] ${isGroupStart ? "mt-[14px] py-[3px] first:mt-0" : "py-px"} ${repliesToMe || mentionsMe ? "bg-text/[0.035] shadow-[inset_3px_0_0_var(--color-text)] hover:bg-text/[0.06]" : ""} ${marked ? "bg-text/[0.06]!" : ""}`}
     >
       {message.replyTo && <ReplyLine reply={message.replyTo} onJumpTo={onJumpTo} />}
       {/* Same gutter width for every row so content never shifts horizontally. */}
@@ -557,7 +566,7 @@ export const MessageItem = memo(function MessageItem({
         ) : (
           <time
             dateTime={message.sentAt}
-            className="block pt-[3px] text-center text-xs text-text-muted opacity-0 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
+            className="-mx-2 block whitespace-nowrap pt-[3px] text-center text-xs text-text-muted opacity-0 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
           >
             {formatTime(message.sentAt)}
           </time>
@@ -578,8 +587,10 @@ export const MessageItem = memo(function MessageItem({
           </header>
         )}
 
+        {/* What was passed on is set apart from what the sender says themselves. */}
+        <div className={message.forwarded ? "my-1 border-l-2 border-border pl-3" : "contents"}>
         {message.forwarded && (
-          <p className="m-0 flex items-center gap-1 text-xs italic text-text-muted">
+          <p className="pb-meta m-0 mb-0.5 flex items-center gap-1.5">
             <Forward size={13} aria-hidden="true" />
             Forwarded
           </p>
@@ -617,6 +628,7 @@ export const MessageItem = memo(function MessageItem({
           embedUrls.map((url) => (
             <LinkEmbed key={url} url={url} />
           ))}
+        </div>
 
         {message.status === "failed" && (
           <p role="alert" className="m-0 mt-1 flex flex-wrap items-center gap-x-2 text-xs text-error">
@@ -653,15 +665,19 @@ export const MessageItem = memo(function MessageItem({
       </div>
 
       {!editing && (!isLocal || isPending) && (
-        <div data-message-toolbar className="absolute -top-3 right-4 hidden items-center gap-0.5 rounded-md bg-surface-tertiary p-0.5 shadow-popover group-focus-visible:flex group-has-[:focus-visible]:flex group-hover:flex pointer-coarse:flex">
-          {PUFF_FACES.map(({ face, label }) => {
+        // By touch there is no hovering, so every row would carry the whole bar: there it is only the button to the menu.
+        <div
+          data-message-toolbar
+          className="hidden absolute -top-4 right-4 z-10 items-center gap-0.5 rounded-lg border border-border-secondary bg-surface-secondary p-0.5 shadow-popover group-focus-visible:flex group-has-[:focus-visible]:flex group-hover:flex pointer-coarse:top-0 pointer-coarse:right-2 pointer-coarse:flex pointer-coarse:border-0 pointer-coarse:bg-transparent pointer-coarse:shadow-none"
+        >
+          {quickFaces.map(({ face, label }) => {
             const reaction = puffReaction(face);
             const mine = message.reactions.some((r) => r.emoji === reaction && myUserId !== undefined && r.userIds.includes(myUserId));
             return (
               <Button variant="plain"
                 key={face}
                 type="button"
-                className={toolButton}
+                className={pointerOnly}
                 aria-label={`${mine ? "Remove" : "Add"} ${label} reaction`}
                 title={label}
                 onClick={() => onToggleReaction(message.id, reaction, !mine)}
@@ -673,26 +689,33 @@ export const MessageItem = memo(function MessageItem({
           {onOpenPicker && (
             <Button variant="plain"
               type="button"
-              className={toolButton}
+              className={pointerOnly}
               aria-label="Add reaction"
+              title="Add reaction"
               aria-haspopup="dialog"
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 onOpenPicker(message.id, { x: rect.left, y: rect.bottom + 4 });
               }}
             >
-              <SmilePlus size={14} />
+              <SmilePlus size={16} />
             </Button>
           )}
+          {onOpenPicker && !isLocal && <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-border-secondary pointer-coarse:hidden" />}
           {onReply && !isLocal && (
-            <Button variant="plain" type="button" className={toolButton} aria-label="Reply" title="Reply" onClick={() => onReply(message.id)}>
-              <Reply size={14} />
+            <Button variant="plain" type="button" className={pointerOnly} aria-label="Reply" title="Reply" onClick={() => onReply(message.id)}>
+              <Reply size={16} />
+            </Button>
+          )}
+          {onForward && !isLocal && (
+            <Button variant="plain" type="button" className={pointerOnly} aria-label="Forward" title="Forward" onClick={() => onForward(message.id)}>
+              <Forward size={16} />
             </Button>
           )}
           {/* Delete is deliberately not here: it lives in the menu, behind a confirmation. */}
-          {isOwn && !isLocal && (
-            <Button variant="plain" type="button" className={toolButton} aria-label="Edit message" onClick={() => setEditing(true)}>
-              <Pencil size={14} />
+          {isOwn && !isLocal && !message.forwarded && (
+            <Button variant="plain" type="button" className={pointerOnly} aria-label="Edit message" title="Edit" onClick={() => setEditing(true)}>
+              <Pencil size={16} />
             </Button>
           )}
           {onOpenMenu && !isLocal && (
@@ -700,13 +723,14 @@ export const MessageItem = memo(function MessageItem({
               type="button"
               className={toolButton}
               aria-label="More actions"
+              title="More"
               aria-haspopup="menu"
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 onOpenMenu(message.id, { x: rect.left, y: rect.bottom + 4 });
               }}
             >
-              <MoreHorizontal size={14} />
+              <MoreHorizontal size={16} />
             </Button>
           )}
         </div>

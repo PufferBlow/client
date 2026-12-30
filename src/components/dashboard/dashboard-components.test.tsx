@@ -1,3 +1,4 @@
+import { recordReaction, resetReactionUsage } from "../../lib/reactionUsage";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -622,10 +623,14 @@ describe("puff reactions in a message", () => {
     expect(chip.querySelectorAll(".pb-anim-spike")).toHaveLength(8);
   });
 
-  it("offers all six faces on the toolbar", async () => {
+  it("offers three faces on the toolbar, the ones you use most first", async () => {
     const onToggleReaction = vi.fn();
     render(<MessageItem message={message()} isGroupStart myUserId="me" onEdit={vi.fn().mockResolvedValue(undefined)} onToggleReaction={onToggleReaction} />);
-    expect(screen.getAllByRole("button", { name: /^Add .+ reaction$/ }).length).toBeGreaterThanOrEqual(6);
+    const faces = () => screen.getAllByRole("button", { name: /^Add .+ reaction$/ }).map((b) => b.getAttribute("aria-label"));
+    expect(faces()).toEqual(["Add Puffed reaction", "Add Happy reaction", "Add Wink reaction"]);
+    act(() => recordReaction("puff:grumpy"));
+    expect(faces()).toEqual(["Add Grumpy reaction", "Add Puffed reaction", "Add Happy reaction"]);
+    act(() => resetReactionUsage());
     await userEvent.click(screen.getByRole("button", { name: "Add Wink reaction" }));
     expect(onToggleReaction).toHaveBeenCalledWith(expect.any(String), "puff:wink", true);
   });

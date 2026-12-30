@@ -6,7 +6,7 @@ import { useChannels, useMarkChannelRead, useUnreadCounts } from "../../features
 import { useChannelPings, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
 import { hasText, type Channel } from "../../features/channels/types";
 import type { Message } from "../../features/messages/types";
-import { useLinkedMessage } from "../../features/messages/linkedMessage";
+import { useFindMessage, useLinkedMessage } from "../../features/messages/linkedMessage";
 import { useFirstUnread } from "../../features/messages/firstUnread";
 import { toReplyPreview } from "../../features/messages/replies";
 import { useDeleteMessage, useEditMessage, useMessages, useReportMessage, useSendMessage, useToggleReaction } from "../../features/messages/hooks";
@@ -146,6 +146,9 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     jump: (id) => log.current?.jumpTo(id, { instant: true }),
   });
 
+  // The original of a reply can be further back than what is loaded: the same search a link to it does.
+  const findOlder = useFindMessage();
+
   const Icon = channel.is_private ? Lock : Hash;
   const muted = useMutedChannels().has(channelId);
   const { mutate: setMuted } = useMuteChannel();
@@ -236,6 +239,8 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         onRetrySend={retry}
         onDiscard={discard}
         onReply={handleReply}
+        replyingToId={replyTarget?.id}
+        onFindOlder={findOlder}
         onReport={handleReport}
         pins={canPin ? { ids: pinnedIds, toggle: togglePin } : undefined}
         showToast={showToast}
@@ -248,7 +253,12 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         mentionables={mentionables}
         maxLength={server?.max_message_length ?? undefined}
         maxAttachmentMB={server?.max_total_attachment_size ?? undefined}
-        replyingTo={replyTarget ? { id: replyTarget.id, authorName: replyTarget.authorName } : undefined}
+        replyingTo={
+          replyTarget
+            ? { id: replyTarget.id, authorName: replyTarget.authorName, text: replyTarget.text, attachments: replyTarget.attachments, colour: directory.looks?.get(replyTarget.authorId)?.colour }
+            : undefined
+        }
+        onShowReplied={(id) => log.current?.jumpTo(id)}
         onCancelReply={cancelReply}
         onSend={handleSend}
         onSendSticker={async (item) => {

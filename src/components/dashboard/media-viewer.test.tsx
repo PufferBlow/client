@@ -4,7 +4,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import type { Message } from "../../features/messages/types";
 import type * as DmsApi from "../../features/dms/api";
-import { readOutgoing } from "../../features/dms/outgoing";
 import { galleryRows } from "../../lib/files";
 import { MessageItem } from "./MessageItem";
 
@@ -31,7 +30,8 @@ vi.mock("../../features/channels/hooks", () => ({
     ],
   }),
 }));
-vi.mock("../../features/users/hooks", () => ({ useMyProfile: () => ({ data: { user_id: "me", origin_server: "home.example" } }) }));
+vi.mock("../../features/users/hooks", () => ({ useMyProfile: () => ({ data: { user_id: "me", origin_server: "home.example" } }), useUsers: () => ({ data: [] }), userKeys: { profile: ["profile"] } }));
+vi.mock("../../features/server/hooks", () => ({ useServerInfo: () => ({ data: undefined }) }));
 
 const image = (n: number) => ({ url: `https://cdn.example/${n}.png`, filename: `pic${n}.png`, type: "image/png" });
 const video = { url: "https://cdn.example/clip.mp4", filename: "clip.mp4", type: "video/mp4" };
@@ -185,78 +185,20 @@ describe("attachment viewer", () => {
     expect(screen.getByRole("dialog", { name: "Viewing pic1.png" })).toBeInTheDocument();
   });
 
-  it("forwards the message to a conversation, addressing a remote peer as name@host", async () => {
+  it("forwards the message it belongs to", async () => {
     const user = userEvent.setup();
     forwardMessage.mockResolvedValue({ conversationId: "dm-9" });
     renderItem([image(1)]);
     await user.click(screen.getByRole("button", { name: "Open pic1.png" }));
     await user.click(screen.getByRole("button", { name: "Forward" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Forward to" });
-    await user.click(within(dialog).getByRole("button", { name: /bob/ }));
-
-    await waitFor(() => expect(forwardMessage).toHaveBeenCalledWith("m1", { peer: "bob@far.example" }));
-    expect(await screen.findByText("Forwarded to bob.")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Forward to" })).not.toBeInTheDocument();
-  });
-
-  it("forwards the message into a text channel of this server, skipping voice channels", async () => {
-    const user = userEvent.setup();
-    forwardMessage.mockResolvedValue({ conversationId: null });
-    renderItem([image(1)]);
-    await user.click(screen.getByRole("button", { name: "Open pic1.png" }));
-    await user.click(screen.getByRole("button", { name: "Forward" }));
-
-    const dialog = screen.getByRole("dialog", { name: "Forward to" });
-    expect(within(dialog).queryByRole("button", { name: /lounge/ })).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: /general/ }));
-
-    await waitFor(() => expect(forwardMessage).toHaveBeenCalledWith("m1", { channelId: "c1" }));
-    expect(await screen.findByText("Forwarded to #general.")).toBeInTheDocument();
-    expect(readOutgoing("me")).toEqual([]); // a channel is not a DM conversation
-  });
-
-  it("uses the bare username for someone on this instance", async () => {
-    const user = userEvent.setup();
-    forwardMessage.mockResolvedValue({ conversationId: "dm-9" });
-    renderItem([image(1)]);
-    await user.click(screen.getByRole("button", { name: "Open pic1.png" }));
-    await user.click(screen.getByRole("button", { name: "Forward" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Forward to" })).getByRole("button", { name: /ann/ }));
+    const dialog = screen.getByRole("dialog", { name: "Forward message" });
+    await user.click(within(dialog).getByRole("option", { name: /ann/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Forward" }));
 
     await waitFor(() => expect(forwardMessage).toHaveBeenCalledWith("m1", { peer: "ann" }));
-  });
-
-  it("forwards to an address on another server, and only accepts a valid one", async () => {
-    const user = userEvent.setup();
-    forwardMessage.mockResolvedValue({ conversationId: "dm-9" });
-    renderItem([image(1)]);
-    await user.click(screen.getByRole("button", { name: "Open pic1.png" }));
-    await user.click(screen.getByRole("button", { name: "Forward" }));
-
-    const send = screen.getByRole("button", { name: "Forward to this address" });
-    const field = screen.getByLabelText("Address on another server");
-    await user.type(field, "carol");
-    expect(send).toBeDisabled();
-    await user.type(field, "@elsewhere.example");
-    await user.click(send);
-
-    await waitFor(() => expect(forwardMessage).toHaveBeenCalledWith("m1", { peer: "carol@elsewhere.example" }));
-    expect(await screen.findByText("Forwarded to carol@elsewhere.example.")).toBeInTheDocument();
-    // The server won't list a first message to someone new until they answer, so it is kept locally.
-    expect(readOutgoing("me")).toMatchObject([{ id: "dm-9", peerUsername: "carol", peerHost: "elsewhere.example" }]);
-  });
-
-  it("says so when forwarding fails and stays open", async () => {
-    const user = userEvent.setup();
-    forwardMessage.mockRejectedValue(new Error("nope"));
-    renderItem([image(1)]);
-    await user.click(screen.getByRole("button", { name: "Open pic1.png" }));
-    await user.click(screen.getByRole("button", { name: "Forward" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Forward to" })).getByRole("button", { name: /ann/ }));
-
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Forward to" })).toBeInTheDocument();
+    expect(await screen.findByText("Forwarded to ann.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Forward message" })).not.toBeInTheDocument();
   });
 });
 

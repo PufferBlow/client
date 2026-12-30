@@ -1,3 +1,5 @@
+import { displayName } from "../../lib/files";
+import { toPlainText } from "../../lib/markdown";
 import type { Message, ReplyPreview } from "./types";
 
 /** The preview a reply carries of `message`, built locally for the pending row. */
@@ -11,4 +13,19 @@ export function toReplyPreview(message: Message): ReplyPreview {
     hasAttachments: message.attachments.length > 0,
     deleted: false,
   };
+}
+
+/** One short line of a message: its first line only, whitespace folded, cut at 100 characters. */
+export function messageSnippet(text: string): string {
+  const line = toPlainText(text).split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "";
+  const flat = line.replace(/\s+/g, " ");
+  return flat.length > 100 ? `${flat.slice(0, 100).trimEnd()}…` : flat;
+}
+
+/** How a message's files are named when there is no text to show. */
+export function attachmentLabel(attachments: Message["attachments"]): string {
+  const [first] = attachments;
+  if (!first) return "Message";
+  if (attachments.length > 1) return `${attachments.length} attachments`;
+  return first.type === "sticker" ? "Sticker" : displayName(first.filename);
 }

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { NavigationType, useLocation, useNavigationType } from "react-router";
+import { useCallback, useEffect, useRef } from "react";
+import { NavigationType, useLocation, useNavigate, useNavigationType } from "react-router";
 
 /** What a link to one message in a channel carries, as the navigation's state. */
 export interface LinkedMessage {
@@ -43,4 +43,14 @@ export function useLinkedMessage({ has, settled, hasOlder, loadOlder, jump }: Op
     now.done = true;
     jump(messageId);
   });
+}
+
+/** Goes to a message of the conversation on screen that may not be loaded yet, as a link to it would. */
+export function useFindMessage(): (messageId: string) => void {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  return useCallback(
+    (messageId: string) => void navigate(`${pathname}${search}`, { replace: true, state: { messageId } satisfies LinkedMessage }),
+    [navigate, pathname, search],
+  );
 }
