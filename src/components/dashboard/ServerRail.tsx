@@ -35,7 +35,7 @@ function Indicator({ selected, unread }: { selected: boolean; unread: boolean })
 }
 
 const tileBase =
-  "relative grid h-12 w-12 place-items-center font-display text-lg text-on-primary transition-[border-radius,filter] hover:rounded-[12px] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "relative grid h-12 w-12 place-items-center font-display text-base text-on-primary transition-[border-radius,filter] hover:rounded-[12px] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** Tiles that hold an icon rather than initials set their own text colour. */
 const iconTileBase = tileBase.replace(" text-on-primary", "");

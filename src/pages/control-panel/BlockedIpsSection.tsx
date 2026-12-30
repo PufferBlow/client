@@ -41,7 +41,7 @@ export function BlockedIpsSection() {
         ) : error || !data ? (
           <ErrorState title="Couldn't load blocked addresses" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />
         ) : data.length === 0 ? (
-          <p className="pb-meta m-0 text-[13px]">No addresses are blocked.</p>
+          <p className="pb-meta m-0 text-sm">No addresses are blocked.</p>
         ) : (
           <Table>
             <TableHeader>
@@ -56,7 +56,7 @@ export function BlockedIpsSection() {
             <TableBody>
               {data.map((entry) => (
                 <TableRow key={entry.ip}>
-                  <TableCell className="font-mono text-[13px]">{entry.ip}</TableCell>
+                  <TableCell className="font-mono text-sm">{entry.ip}</TableCell>
                   <TableCell className="text-text-tertiary">{entry.reason ?? ""}</TableCell>
                   <TableCell className="text-text-tertiary">{new Date(entry.blocked_at).toLocaleDateString()}</TableCell>
                   <TableCell className="text-right tabular-nums">{entry.attempts ?? 0}</TableCell>

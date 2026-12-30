@@ -56,12 +56,12 @@ function RoleEditor({ role, privileges, onDone }: { role: Role | null; privilege
 
   return (
     <div className="flex flex-col gap-5">
-      <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+      <Label className="flex flex-col gap-[7px] text-sm text-text-tertiary">
         Role name
         <Input aria-label="Role name" value={name} maxLength={40} disabled={readOnly} onChange={(e) => setName(e.target.value)} />
       </Label>
 
-      {readOnly && <p className="m-0 text-[13px] text-text-tertiary">This role is built in, so it cannot be changed or deleted. It grants what is ticked below.</p>}
+      {readOnly && <p className="m-0 text-sm text-text-tertiary">This role is built in, so it cannot be changed or deleted. It grants what is ticked below.</p>}
 
       <section aria-label="Role badge" className="flex flex-col gap-3">
         <h3 className="pb-section-label m-0">Badge</h3>
@@ -69,10 +69,10 @@ function RoleEditor({ role, privileges, onDone }: { role: Role | null; privilege
           role?.badge ? (
             <div className="flex items-center gap-3">
               <RoleBadge badge={role.badge} size={64} label={`${role.role_name} badge`} />
-              <span className="pb-meta text-[13px]">Built-in badges cannot be changed.</span>
+              <span className="pb-meta text-sm">Built-in badges cannot be changed.</span>
             </div>
           ) : (
-            <span className="pb-meta text-[13px]">This role has no badge.</span>
+            <span className="pb-meta text-sm">This role has no badge.</span>
           )
         ) : (
           <RoleBadgeEditor
@@ -91,7 +91,7 @@ function RoleEditor({ role, privileges, onDone }: { role: Role | null; privilege
             <legend className="pb-section-label mb-2 p-0">{label(category)}</legend>
             <div className="grid gap-1.5 sm:grid-cols-2">
               {items.map((p) => (
-                <Label key={p.privilege_id} className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-[13.5px] text-text-body has-[:disabled]:cursor-default">
+                <Label key={p.privilege_id} className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-sm text-text-body has-[:disabled]:cursor-default">
                   <Checkbox checked={picked.has(p.privilege_id)} disabled={readOnly} onCheckedChange={() => toggle(p.privilege_id)} />
                   {p.privilege_name}
                 </Label>

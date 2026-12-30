@@ -109,7 +109,7 @@ function WaitingDialog({ account, name, onClose }: { account: Account; name: str
         </>
       }
     >
-      <p className="m-0 text-[13.5px] text-text-tertiary">
+      <p className="m-0 text-sm text-text-tertiary">
         Asked as {account.membership?.handle}. {message ?? "You can close this; it stays in your server list."}
       </p>
     </Modal>

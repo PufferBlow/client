@@ -20,7 +20,7 @@ function Roster({ participants }: { participants: VoiceParticipant[] }) {
   return (
     <ul aria-label="In this call" className="m-0 mb-1 ml-[22px] mt-0.5 list-none space-y-px p-0">
       {participants.map((p) => (
-        <li key={p.userId} className="flex h-7 items-center gap-2 rounded-md pl-2 pr-1.5 text-[13px] text-text-body">
+        <li key={p.userId} className="flex h-7 items-center gap-2 rounded-md pl-2 pr-1.5 text-sm text-text-body">
           {/* Speaking is the only animated ring: a sage pulse. Muted or deafened is a still white ring. */}
           <span className="rounded-full" data-speaking={p.isSpeaking || undefined}>
             <Avatar name={p.username || "?"} seed={p.userId} size={22} speaking={p.isSpeaking} muted={p.isMuted || p.isDeafened} ringColor="var(--color-surface)" />
@@ -73,14 +73,14 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
           aria-expanded={count > 0 ? open : undefined}
           aria-label={`${channel.channel_name}${connected ? ", connected" : ""}${inCall}`}
           onClick={() => setOpen((v) => !v)}
-          className={`flex h-[34px] w-full items-center gap-2 rounded-sm pl-2.5 text-left text-[14.5px] transition-colors duration-(--motion-fast) hover:bg-surface-secondary ${
+          className={`flex h-[34px] w-full items-center gap-2 rounded-sm pl-2.5 text-left text-sm transition-colors duration-(--motion-fast) hover:bg-surface-secondary ${
             count > 0 ? "pr-[7.5rem]" : "pr-[4.5rem]"
           } ${connected ? "font-semibold text-success" : "text-text-tertiary"}`}
         >
           {connecting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
           <span className="truncate">{channel.channel_name}</span>
           {elapsed && (
-            <time title="How long this channel has been in a call" className={`shrink-0 text-[11.5px] font-medium tabular-nums ${connected ? "text-success" : "text-text-muted"}`}>
+            <time title="How long this channel has been in a call" className={`shrink-0 text-xs font-medium tabular-nums ${connected ? "text-success" : "text-text-muted"}`}>
               {elapsed}
             </time>
           )}
@@ -90,7 +90,7 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
           <span
             aria-hidden="true"
             title={`${count} in the call`}
-            className="pointer-events-none absolute right-[3.75rem] top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-full bg-surface-secondary px-1.5 py-px text-[11.5px] font-medium tabular-nums text-text-muted"
+            className="pointer-events-none absolute right-[3.75rem] top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-full bg-surface-secondary px-1.5 py-px text-xs font-medium tabular-nums text-text-muted"
           >
             <Users size={11} />
             {count}

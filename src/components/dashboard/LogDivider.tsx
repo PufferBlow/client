@@ -7,9 +7,9 @@ export function LogDivider({ date, unread = false }: { date?: string; unread?: b
   return (
     <div role="separator" aria-label={[day, unread && "New messages"].filter(Boolean).join(", ")} className="mx-4 mb-1 mt-4 flex items-center gap-2">
       <span className={line} />
-      {day && <span className={`text-[12px] font-medium ${unread ? "text-error-text" : "text-text-tertiary"}`}>{day}</span>}
+      {day && <span className={`text-xs font-medium ${unread ? "text-error-text" : "text-text-tertiary"}`}>{day}</span>}
       {day && <span className={line} />}
-      {unread && <span className="rounded-xs bg-error px-1.5 text-[11px] font-bold leading-4 text-on-error">New</span>}
+      {unread && <span className="rounded-xs bg-error px-1.5 text-xs font-bold leading-4 text-on-error">New</span>}
     </div>
   );
 }

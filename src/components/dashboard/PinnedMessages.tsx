@@ -63,7 +63,7 @@ export function PinnedMessages({
             {isPending && wanted ? (
               <LoadingState message="Loading…" className="px-2 py-2" />
             ) : unsupported ? (
-              <p className="pb-meta m-0 px-3 py-4 text-center text-[13px]">This instance does not support pins yet.</p>
+              <p className="pb-meta m-0 px-3 py-4 text-center text-sm">This instance does not support pins yet.</p>
             ) : error ? (
               <p role="alert" className="pb-error m-0 px-3 py-4 text-center">
                 {classifyAuthError(error, "Couldn't load the pins.").message}
@@ -72,7 +72,7 @@ export function PinnedMessages({
               <div className="flex flex-col items-center gap-1.5 px-4 py-6 text-center">
                 <Pin size={22} aria-hidden="true" className="text-text-muted" />
                 <p className="m-0 text-sm text-text">Nothing is pinned yet</p>
-                <p className="pb-meta m-0 text-[12.5px]">{dm ? "Either of you can pin a message from its menu." : "Moderators can pin a message from its menu."}</p>
+                <p className="pb-meta m-0 text-xs">{dm ? "Either of you can pin a message from its menu." : "Moderators can pin a message from its menu."}</p>
               </div>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -89,13 +89,13 @@ export function PinnedMessages({
                       <Avatar name={message.authorName} src={message.authorAvatarUrl} seed={message.authorId} size={28} ringColor="var(--color-surface-tertiary)" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
-                          <span className="pb-username text-[13.5px]">{message.authorName}</span>
+                          <span className="pb-username text-sm">{message.authorName}</span>
                           <span className="pb-timestamp">{when(message.sentAt)}</span>
                         </span>
-                        <span className="line-clamp-3 block break-words text-[13.5px] leading-snug text-text-body">
+                        <span className="line-clamp-3 block break-words text-sm leading-snug text-text-body">
                           {message.text || (message.attachments.length > 0 ? `${message.attachments.length} attachment${message.attachments.length === 1 ? "" : "s"}` : "")}
                         </span>
-                        {pinnedAt && <span className="pb-meta mt-0.5 block text-[11.5px]">Pinned {when(pinnedAt)}</span>}
+                        {pinnedAt && <span className="pb-meta mt-0.5 block text-xs">Pinned {when(pinnedAt)}</span>}
                       </span>
                     </Button>
                     {canUnpin && (

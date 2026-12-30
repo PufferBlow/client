@@ -24,11 +24,11 @@ const WELCOME_MAX = 500;
 const GROUND = "var(--color-background-secondary)";
 
 const textarea =
-  "block w-full resize-none rounded-md border-0 bg-surface-secondary px-3.5 py-3 text-[14.5px] leading-normal text-text outline-none placeholder:text-text-muted focus:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]";
+  "block w-full resize-none rounded-md border-0 bg-surface-secondary px-3.5 py-3 text-sm leading-normal text-text outline-none placeholder:text-text-muted focus:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+    <Label className="flex flex-col gap-[7px] text-sm text-text-tertiary">
       {label}
       {children}
       {hint && <span className="text-xs text-text-muted">{hint}</span>}
@@ -65,10 +65,10 @@ function Preview({ info, draft }: { info: ServerInfo; draft: Draft }) {
           <SpaceIcon id={id} name={name} src={pictures.avatar} look={{ iconStyle: look.iconStyle, tone: look.tone }} size={72} radius={20} />
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="m-0 break-words font-display text-[22px] font-normal leading-[1.1] [overflow-wrap:anywhere]">{name}</h3>
-          <span className="text-[13px] text-text-tertiary">{id}</span>
+          <h3 className="m-0 break-words font-display text-xl font-normal leading-[1.1] [overflow-wrap:anywhere]">{name}</h3>
+          <span className="text-sm text-text-tertiary">{id}</span>
         </div>
-        <p className="m-0 whitespace-pre-wrap break-words text-[13.5px] leading-normal text-text-body [overflow-wrap:anywhere]">{draft.description.trim() || "No description yet."}</p>
+        <p className="m-0 whitespace-pre-wrap break-words text-sm leading-normal text-text-body [overflow-wrap:anywhere]">{draft.description.trim() || "No description yet."}</p>
         {info.members_count != null && (
           <span className="flex items-center gap-1.5 text-xs text-text-tertiary">
             <Users size={13} aria-hidden="true" />
@@ -78,7 +78,7 @@ function Preview({ info, draft }: { info: ServerInfo; draft: Draft }) {
         {draft.welcome.trim() && (
           <div className="rounded-xl bg-black/35 p-3">
             <span className="pb-section-label mb-1.5 block">Welcome message</span>
-            <p className="m-0 whitespace-pre-wrap break-words text-[13.5px] leading-normal text-text-body [overflow-wrap:anywhere]">{draft.welcome.trim()}</p>
+            <p className="m-0 whitespace-pre-wrap break-words text-sm leading-normal text-text-body [overflow-wrap:anywhere]">{draft.welcome.trim()}</p>
           </div>
         )}
       </div>
@@ -124,7 +124,7 @@ function GeneralPanel({ info, draft, onDraft }: { info: ServerInfo; draft: Draft
           <Textarea variant="plain" aria-label="Welcome message" value={draft.welcome} maxLength={WELCOME_MAX} rows={3} onChange={(e) => onDraft({ welcome: e.target.value })} className={textarea} />
         </Field>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-1 p-0 text-[13px] text-text-secondary">Who can join</legend>
+          <legend className="mb-1 p-0 text-sm text-text-secondary">Who can join</legend>
           <RadioGroup value={joinMode} onValueChange={(next) => setJoinMode(next as typeof joinMode)} className="flex flex-col gap-2">
           {JOIN_CHOICES.map(({ value, label, hint }) => (
             <Label
@@ -134,12 +134,12 @@ function GeneralPanel({ info, draft, onDraft }: { info: ServerInfo; draft: Draft
               <RadioGroupItem value={value} className="mt-1" />
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-semibold">{label}</span>
-                <span className="text-[13px] text-text-tertiary">{hint}</span>
+                <span className="text-sm text-text-tertiary">{hint}</span>
               </span>
             </Label>
           ))}
           </RadioGroup>
-          <p className="m-0 text-[12.5px] text-text-muted">This covers signing up here and joining with an account from another server. Codes and requests are under Community.</p>
+          <p className="m-0 text-xs text-text-muted">This covers signing up here and joining with an account from another server. Codes and requests are under Community.</p>
         </fieldset>
         <div className="flex items-center gap-4">
           <Button type="submit" loading={loading} disabled={!changed}>
@@ -205,7 +205,7 @@ function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Dr
             hint="It replaces the pattern below behind the server name."
           />
         </div>
-        <p className="m-0 text-[13px] text-text-tertiary">Your own pictures can move: an animated GIF or WebP plays as it is. The choices below are used wherever there is no picture.</p>
+        <p className="m-0 text-sm text-text-tertiary">Your own pictures can move: an animated GIF or WebP plays as it is. The choices below are used wherever there is no picture.</p>
 
         <Group label="Icon style">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -221,7 +221,7 @@ function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Dr
                   className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-0 bg-surface-secondary p-3 transition-colors hover:bg-surface-tertiary aria-pressed:bg-surface-tertiary aria-pressed:shadow-[0_0_0_2px_var(--color-text)]"
                 >
                   <SpaceIcon id={id} name={draft.name.trim() || info.server_name} look={{ iconStyle: choice.id, tone: look.tone }} size={52} radius={16} />
-                  <span className="font-heading text-[11px] font-semibold uppercase tracking-[0.1em] text-text-body">{choice.label}</span>
+                  <span className="text-xs font-semibold text-text-body">{choice.label}</span>
                 </Button>
               );
             })}
@@ -253,7 +253,7 @@ function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Dr
                   className="relative flex h-14 cursor-pointer items-end overflow-hidden rounded-md border-0 p-1.5 text-left aria-pressed:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]"
                   style={{ background: preview.banner(choice.id === "crowd" ? undefined : "16% 130%") }}
                 >
-                  <span className="rounded-[5px] bg-black/60 px-1.5 py-[3px] font-heading text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-text">{choice.label}</span>
+                  <span className="rounded-[5px] bg-black/60 px-1.5 py-[3px] text-xs font-semibold leading-none text-text">{choice.label}</span>
                 </Button>
               );
             })}
@@ -413,7 +413,7 @@ function Editor({ info }: { info: ServerInfo }) {
         <div className="rounded-lg bg-background-secondary p-4">
           <Preview info={info} draft={draft} />
         </div>
-        <p className="pb-meta m-0 px-1 text-[12.5px]">Members see this card, updating as you choose. It is saved with the Save buttons on the left.</p>
+        <p className="pb-meta m-0 px-1 text-xs">Members see this card, updating as you choose. It is saved with the Save buttons on the left.</p>
       </div>
     </div>
   );

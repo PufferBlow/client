@@ -68,11 +68,11 @@ export function AuditSection() {
       <div className="flex flex-wrap items-center gap-2 px-5 pb-4">
         <Select label="Person" className="w-44" value={person} onChange={setPerson} options={[{ value: "", label: "Everyone" }, ...people.map(([id, name]) => ({ value: id, label: name }))]} />
         <Select label="Action" className="w-52" value={action} onChange={setAction} options={[{ value: "", label: "Any action" }, ...actions.map((type) => ({ value: type, label: actionLabel(type) }))]} />
-        <span className="flex items-center gap-2 text-[13px] text-text-tertiary">
+        <span className="flex items-center gap-2 text-sm text-text-tertiary">
           From
           <DatePicker label="From" initialMonth={newestDay} value={from} max={to || undefined} onChange={setFrom} />
         </span>
-        <span className="flex items-center gap-2 text-[13px] text-text-tertiary">
+        <span className="flex items-center gap-2 text-sm text-text-tertiary">
           To
           <DatePicker label="To" initialMonth={newestDay} value={to} min={from || undefined} onChange={setTo} />
         </span>
@@ -98,7 +98,7 @@ export function AuditSection() {
                 <TableCell className="font-semibold">{entry.user?.username ?? <span className="font-normal text-text-muted">System</span>}</TableCell>
                 <TableCell>
                   <div className="font-semibold">{entry.title}</div>
-                  <div className="text-[13px] text-text-tertiary">{actionLabel(entry.type)}</div>
+                  <div className="text-sm text-text-tertiary">{actionLabel(entry.type)}</div>
                   {details(entry) && <div className="mt-0.5 break-words font-mono text-xs text-text-muted">{details(entry)}</div>}
                 </TableCell>
               </TableRow>

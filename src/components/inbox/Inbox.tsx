@@ -74,7 +74,7 @@ export function InboxButton() {
       >
         <InboxIcon className="h-4 w-4" aria-hidden="true" />
         {badge > 0 ? (
-          <span aria-hidden="true" className="absolute right-1.5 top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-error px-1 text-[9.5px] font-bold leading-none text-white">
+          <span aria-hidden="true" className="absolute right-1.5 top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-error px-1 text-xs font-bold leading-none text-white">
             {badge > 9 ? "9+" : badge}
           </span>
         ) : (
@@ -106,7 +106,7 @@ function InboxPanel({ onClose }: { onClose: () => void }) {
       className="z-[80] flex max-h-[min(640px,calc(100vh-60px))] w-[min(420px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-border-secondary bg-surface text-text shadow-popover"
     >
       <header className="flex items-center justify-between gap-3 px-4 pb-1 pt-4">
-        <h2 className="m-0 flex items-center gap-2 text-lg font-bold">
+        <h2 className="m-0 flex items-center gap-2 text-base font-bold">
           <InboxIcon size={20} aria-hidden="true" />
           Inbox
         </h2>
@@ -194,25 +194,25 @@ function MessagePreview({
       <Avatar name={name} src={avatarUrl} seed={seed} size={36} bristle={unread} />
       <div className="min-w-0 flex-1 leading-snug">
         <div className="flex items-baseline gap-2">
-          <strong className={`truncate text-[14px] ${unread ? "text-text" : "text-text-secondary"}`}>{name}</strong>
-          {when && <span className="shrink-0 text-[11.5px] text-text-muted">{when}</span>}
+          <strong className={`truncate text-sm ${unread ? "text-text" : "text-text-secondary"}`}>{name}</strong>
+          {when && <span className="shrink-0 text-xs text-text-muted">{when}</span>}
         </div>
         {deleted ? (
-          <p className="m-0 text-[13.5px] italic text-text-muted">The message was deleted.</p>
+          <p className="m-0 text-sm italic text-text-muted">The message was deleted.</p>
         ) : (
           <>
             {plain && (
-              <p className="m-0 line-clamp-3 break-words text-[13.5px] text-text-body">
+              <p className="m-0 line-clamp-3 break-words text-sm text-text-body">
                 <EmojiText text={plain} size="1.1em" />
               </p>
             )}
             {hasAttachments && (
-              <p className="m-0 mt-0.5 flex items-center gap-1 text-[12.5px] text-text-muted">
+              <p className="m-0 mt-0.5 flex items-center gap-1 text-xs text-text-muted">
                 <Paperclip size={12} aria-hidden="true" />
                 {plain ? "Attachment" : "Sent an attachment"}
               </p>
             )}
-            {!plain && !hasAttachments && <p className="m-0 text-[13.5px] text-text-muted">…</p>}
+            {!plain && !hasAttachments && <p className="m-0 text-sm text-text-muted">…</p>}
           </>
         )}
       </div>
@@ -224,7 +224,7 @@ function MessagePreview({
 function UnreadMessages({ channelId, count, onOpen }: { channelId: string; count: number; onOpen: () => void }) {
   const { data: messages, isPending, error } = useRecentMessages(channelId, true);
   if (isPending) return <LoadingState message="Loading…" className="px-4 py-3" />;
-  if (error) return <p className="m-0 px-4 py-3 text-[13px] text-text-muted">Couldn&apos;t load the messages.</p>;
+  if (error) return <p className="m-0 px-4 py-3 text-sm text-text-muted">Couldn&apos;t load the messages.</p>;
   const shown = (messages ?? []).slice(-Math.min(count, MAX_PREVIEWS));
   return (
     <ul aria-label="Unread messages" className="m-0 flex list-none flex-col p-0">
@@ -235,7 +235,7 @@ function UnreadMessages({ channelId, count, onOpen }: { channelId: string; count
           </Button>
         </li>
       ))}
-      {count > shown.length && <li className="px-4 pb-2 pt-1 text-[12px] text-text-muted">and {count - shown.length} more</li>}
+      {count > shown.length && <li className="px-4 pb-2 pt-1 text-xs text-text-muted">and {count - shown.length} more</li>}
     </ul>
   );
 }
@@ -290,10 +290,10 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
                 <Hash size={16} aria-hidden="true" className="shrink-0 text-text-muted" />
                 <span className="min-w-0 leading-tight">
                   <span className="flex items-center gap-2">
-                    <span className="truncate text-[15px] font-bold">{channel.channel_name}</span>
-                    <span className="shrink-0 text-[12px] text-text-muted">{count} new</span>
+                    <span className="truncate text-base font-bold">{channel.channel_name}</span>
+                    <span className="shrink-0 text-xs text-text-muted">{count} new</span>
                   </span>
-                  {subtitle && <span className="block truncate text-[12px] text-text-muted">{subtitle}</span>}
+                  {subtitle && <span className="block truncate text-xs text-text-muted">{subtitle}</span>}
                 </span>
               </Button>
               <Button variant="plain" type="button" aria-label={`Mute ${channel.channel_name}`} title="Mute channel" className={iconButton} onClick={() => mute.mutate({ channelId: channel.channel_id, muted: true })}>
@@ -329,7 +329,7 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
               text={conversation.lastMessagePreview}
               unread
             />
-            <span className="ml-[48px] mt-0.5 block text-[12px] text-text-muted">Direct message · {count} new</span>
+            <span className="ml-[48px] mt-0.5 block text-xs text-text-muted">Direct message · {count} new</span>
           </Button>
           <Button variant="plain"
             type="button"
@@ -377,7 +377,7 @@ function MentionsList({ onNavigate }: { onNavigate: () => void }) {
         return (
           <li key={notification.id} className="flex items-start gap-2 rounded-xl border border-border-secondary bg-surface-secondary p-2 pl-3">
             <Button variant="plain" type="button" onClick={() => open(notification)} className="min-w-0 flex-1 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus">
-              <span className={`mb-1.5 flex items-center gap-1.5 text-[12.5px] ${notification.read ? "text-text-muted" : "text-text-secondary"}`}>
+              <span className={`mb-1.5 flex items-center gap-1.5 text-xs ${notification.read ? "text-text-muted" : "text-text-secondary"}`}>
                 <Hash size={13} aria-hidden="true" className="shrink-0" />
                 <span className="truncate">
                   <strong className="font-semibold text-text">{channel ? channel.channel_name : "a channel"}</strong>
@@ -399,7 +399,7 @@ function MentionsList({ onNavigate }: { onNavigate: () => void }) {
                 {name} {what}
                 {channel ? ` in #${channel.channel_name}` : ""}
               </span>
-              <span aria-hidden="true" className="ml-[48px] mt-1 block text-[12px] text-text-muted">
+              <span aria-hidden="true" className="ml-[48px] mt-1 block text-xs text-text-muted">
                 {notification.type === "reply" ? "Replied to you" : "Mentioned you"}
               </span>
             </Button>

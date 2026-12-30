@@ -42,7 +42,7 @@ export function JoinRequestsSection() {
               key={id}
               value={id}
               variant="plain"
-              className="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-3.5 py-[7px] text-[13.5px] text-text-tertiary hover:text-text data-[state=active]:bg-surface-tertiary data-[state=active]:font-semibold data-[state=active]:text-text"
+              className="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-3.5 py-[7px] text-sm text-text-tertiary hover:text-text data-[state=active]:bg-surface-tertiary data-[state=active]:font-semibold data-[state=active]:text-text"
             >
               {label}
               {id === "pending" && !!data?.pending && <span className="min-w-5 rounded-pill bg-error px-1.5 text-center text-xs font-semibold text-on-error">{data.pending}</span>}
@@ -57,7 +57,7 @@ export function JoinRequestsSection() {
         ) : error || !data ? (
           <ErrorState title="Couldn't load requests" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />
         ) : data.requests.length === 0 ? (
-          <p className="pb-meta m-0 text-[13px]">{tab === "pending" ? "Nobody is waiting." : "Nothing here yet."}</p>
+          <p className="pb-meta m-0 text-sm">{tab === "pending" ? "Nobody is waiting." : "Nothing here yet."}</p>
         ) : (
           <Table>
             <TableHeader>

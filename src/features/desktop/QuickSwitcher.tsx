@@ -120,7 +120,7 @@ function Switcher() {
                   {entry.icon}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                <span className="text-[11.5px] text-text-muted">{entry.kind}</span>
+                <span className="text-xs text-text-muted">{entry.kind}</span>
               </CommandItem>
             ))}
           </CommandList>

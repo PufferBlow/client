@@ -36,7 +36,7 @@ export function UserPanel() {
           <Avatar name={me.username} src={me.avatar_url} seed={me.user_id} size={34} presence={me.status} activity={inCall} muted={voice.isMuted || voice.isDeafened} ringColor="var(--color-surface-secondary)" />
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-sm font-bold">{me.username}</div>
-            <div className="pb-meta truncate text-[11px]">{me.origin_server}</div>
+            <div className="pb-meta truncate text-xs">{me.origin_server}</div>
           </div>
         </Button>
       ) : (

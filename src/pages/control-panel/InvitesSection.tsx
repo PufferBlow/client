@@ -88,7 +88,7 @@ export function InvitesSection() {
         ) : error || !data ? (
           <ErrorState title="Couldn't load codes" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />
         ) : data.invites.length === 0 ? (
-          <p className="pb-meta m-0 text-[13px]">No codes yet.</p>
+          <p className="pb-meta m-0 text-sm">No codes yet.</p>
         ) : (
           <Table>
             <TableHeader>
@@ -106,7 +106,7 @@ export function InvitesSection() {
             <TableBody>
               {data.invites.map((invite) => (
                 <TableRow key={invite.code}>
-                  <TableCell className="font-mono text-[13px] tracking-wider">{grouped(invite.code)}</TableCell>
+                  <TableCell className="font-mono text-sm tracking-wider">{grouped(invite.code)}</TableCell>
                   <TableCell className="text-text-tertiary">{invite.note ?? ""}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {invite.uses}

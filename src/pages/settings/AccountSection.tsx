@@ -128,8 +128,8 @@ function Row({ label, value, copy }: { label: string; value: string; copy?: bool
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-3 border-b border-border-secondary py-2.5 last:border-b-0">
-      <span className="w-28 shrink-0 text-[13px] text-text-tertiary">{label}</span>
-      <span className="min-w-0 flex-1 break-all text-[14px] text-text">{value}</span>
+      <span className="w-28 shrink-0 text-sm text-text-tertiary">{label}</span>
+      <span className="min-w-0 flex-1 break-all text-sm text-text">{value}</span>
       {copy && (
         <Button variant="plain"
           type="button"
@@ -163,10 +163,10 @@ function OverviewCard({ profile }: { profile: UserProfile }) {
         {since && !Number.isNaN(since.getTime()) && <Row label="Member since" value={since.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })} />}
         {roles.length > 0 && (
           <div className="flex items-center gap-3 py-2.5">
-            <span className="w-28 shrink-0 text-[13px] text-text-tertiary">Roles</span>
+            <span className="w-28 shrink-0 text-sm text-text-tertiary">Roles</span>
             <span className="flex flex-wrap gap-1.5">
               {roles.map((role) => (
-                <span key={role} className="rounded-pill bg-surface-tertiary px-2.5 py-1 text-[12px] font-semibold capitalize text-text-body">
+                <span key={role} className="rounded-pill bg-surface-tertiary px-2.5 py-1 text-xs font-semibold capitalize text-text-body">
                   {role}
                 </span>
               ))}

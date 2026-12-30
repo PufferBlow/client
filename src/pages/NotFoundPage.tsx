@@ -26,8 +26,8 @@ function ErrorView({ code, title, message, detail }: ErrorViewProps) {
         <p className="m-0 mt-6 bg-linear-to-b from-text to-text-muted bg-clip-text font-display text-[88px] leading-none text-transparent">
           {code}
         </p>
-        <h1 className="m-0 mt-3 font-display text-3xl font-normal tracking-normal">{title}</h1>
-        <p className="mb-0 mt-2 text-[15px] text-text-tertiary">{message}</p>
+        <h1 className="m-0 mt-3 font-display text-2xl font-normal tracking-normal">{title}</h1>
+        <p className="mb-0 mt-2 text-base text-text-tertiary">{message}</p>
         {detail && (
           <code className="mt-4 max-w-full truncate rounded-lg bg-surface-secondary px-3 py-1.5 font-mono text-xs text-text-muted">{detail}</code>
         )}

@@ -126,7 +126,7 @@ export function ControlPanelPage() {
         <nav aria-label="Control panel sections" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           <Link
             to={lastAppLocation()}
-            className="mt-1 flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-[14px] text-text-tertiary no-underline hover:bg-surface-secondary hover:text-text"
+            className="mt-1 flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-sm text-text-tertiary no-underline hover:bg-surface-secondary hover:text-text"
           >
             <ArrowLeft size={16} aria-hidden="true" />
             Back to app
@@ -142,14 +142,14 @@ export function ControlPanelPage() {
                     to={`/control-panel/${id}`}
                     aria-current={active === id ? "page" : undefined}
                     className={[
-                      "flex h-[34px] items-center gap-2.5 rounded-sm px-2.5 text-[14.5px] no-underline transition-colors duration-(--motion-fast)",
+                      "flex h-[34px] items-center gap-2.5 rounded-sm px-2.5 text-sm no-underline transition-colors duration-(--motion-fast)",
                       active === id ? "bg-surface-tertiary font-semibold text-text" : "font-medium text-text-tertiary hover:bg-surface-secondary hover:text-text-body",
                     ].join(" ")}
                   >
                     <Icon size={16} aria-hidden="true" />
                     <span className="flex-1">{label}</span>
                     {id === "join-requests" && pendingRequests > 0 && <CountBadge count={pendingRequests} />}
-                    {"planned" in rest && <span className="text-[10px] uppercase tracking-[0.1em] text-text-faint">Soon</span>}
+                    {"planned" in rest && <span className="text-xs text-text-faint">Soon</span>}
                   </Link>
                 );
               })}
@@ -168,7 +168,7 @@ export function ControlPanelPage() {
           <header className="flex flex-col gap-2">
             <span className="pb-section-label">{GROUPS.find((g) => g.ids.includes(active))?.name}</span>
             <h1 className="pb-display m-0">{current.label}</h1>
-            <p className="m-0 text-[14px] text-text-tertiary">{current.description}</p>
+            <p className="m-0 text-sm text-text-tertiary">{current.description}</p>
           </header>
           <div className="flex flex-1 flex-col gap-4">
             <SectionBody id={active} />

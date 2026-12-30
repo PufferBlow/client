@@ -26,7 +26,7 @@ import { resolveAssetUrl } from "../../services/authed";
 import { getApiUrl, getStoredInstance } from "../../services/instance";
 import { useUploadProgress } from "../../features/transfers/store";
 import { useDownload } from "../../features/transfers/useDownload";
-import { HostPill, parsePuff, ProgressBar, PUFF_FACES, PuffFace, puffReaction, RoleBadge, Button, Textarea } from "@pufferblow/spines";
+import { parsePuff, ProgressBar, PUFF_FACES, PuffFace, puffReaction, RoleBadge, Button, Textarea } from "@pufferblow/spines";
 import { useProfileCard } from "../profile/profileCardContext";
 import { Avatar } from "./Avatar";
 
@@ -88,7 +88,7 @@ function UploadStatus({ id, count }: { id: string; count: number }) {
   return (
     <div className="mt-1.5 flex w-[min(100%,320px)] flex-col gap-1" aria-live="polite">
       <ProgressBar loaded={progress?.loaded ?? 0} total={progress?.total ?? 0} label={`Uploading ${what}`} />
-      <span className="text-[12px] tabular-nums text-text-muted">
+      <span className="text-xs tabular-nums text-text-muted">
         {known ? `Uploading ${what} · ${Math.round((progress.loaded / progress.total) * 100)}% (${formatBytes(progress.loaded)} of ${formatBytes(progress.total)})` : `Uploading ${what}…`}
       </span>
     </div>
@@ -108,10 +108,10 @@ function FileRow({ href, name, size, kind }: { href: string | undefined; name: s
     <>
       <Icon size={15} aria-hidden="true" className="shrink-0" />
       <span className="truncate">{name}</span>
-      {size !== undefined && <span className="shrink-0 text-[11.5px] text-text-muted">{formatBytes(size)}</span>}
+      {size !== undefined && <span className="shrink-0 text-xs text-text-muted">{formatBytes(size)}</span>}
     </>
   );
-  const row = "inline-flex max-w-full min-w-0 items-center gap-2 text-[13px] text-text-secondary hover:text-text";
+  const row = "inline-flex max-w-full min-w-0 items-center gap-2 text-sm text-text-secondary hover:text-text";
 
   if (!inApp) {
     return (
@@ -149,18 +149,18 @@ function FileRow({ href, name, size, kind }: { href: string | undefined; name: s
       {progress && (
         <>
           <ProgressBar loaded={progress.loaded} total={progress.total} label={`Downloading ${name}`} />
-          <span className="text-[11.5px] tabular-nums text-text-muted">
+          <span className="text-xs tabular-nums text-text-muted">
             {progress.total > 0 ? `${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}` : formatBytes(progress.loaded)}
           </span>
         </>
       )}
       {state.status === "done" && (
-        <span role="status" className="text-[11.5px] text-text-muted">
+        <span role="status" className="text-xs text-text-muted">
           Downloaded
         </span>
       )}
       {state.status === "failed" && (
-        <span role="alert" className="text-[11.5px] text-error-text">
+        <span role="alert" className="text-xs text-error-text">
           {state.message} Select the file to try again.
         </span>
       )}
@@ -207,7 +207,7 @@ function AttachmentView({ url, filename, type, size }: Attachment) {
         onClick={() => setRevealed(true)}
         className="absolute inset-0 grid place-items-center bg-black/35 transition-colors hover:bg-black/25"
       >
-        <span className="rounded-full bg-black/75 px-3 py-1 text-[11.5px] font-bold tracking-[0.12em] text-white">SPOILER</span>
+        <span className="rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-white">SPOILER</span>
       </Button>
     </div>
   );
@@ -252,7 +252,7 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
         </span>
         {hidden && (
           <span className="absolute inset-0 grid place-items-center bg-black/35">
-            <span className="rounded-full bg-black/75 px-3 py-1 text-[11.5px] font-bold tracking-[0.12em] text-white">SPOILER</span>
+            <span className="rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-white">SPOILER</span>
           </span>
         )}
       </Button>
@@ -327,13 +327,13 @@ function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: s
         <span className="absolute -bottom-1 left-[19px] top-[11px] w-[29px] rounded-tl-[7px] border-l-2 border-t-2 border-border" />
       </div>
       {reply.deleted ? (
-        <span className="min-w-0 truncate text-[13px] italic text-text-muted">Original message was deleted</span>
+        <span className="min-w-0 truncate text-sm italic text-text-muted">Original message was deleted</span>
       ) : (
         <Button variant="plain"
           type="button"
           onClick={() => onJumpTo?.(reply.id)}
           aria-label={`Replying to ${reply.authorName || "a message"}: ${snippet || (reply.hasAttachments ? "attachment" : "")}. Jump to it`}
-          className="flex min-w-0 items-center gap-1.5 rounded text-left text-[13px] text-text-muted outline-none hover:text-text-secondary focus-visible:outline-2 focus-visible:outline-focus"
+          className="flex min-w-0 items-center gap-1.5 rounded text-left text-sm text-text-muted outline-none hover:text-text-secondary focus-visible:outline-2 focus-visible:outline-focus"
         >
           <Avatar name={reply.authorName} src={reply.authorAvatarUrl} seed={reply.authorId} size={16} />
           <span className="shrink-0 font-semibold text-text-tertiary">{reply.authorName || "Unknown user"}</span>
@@ -412,7 +412,7 @@ function EditForm({ initial, onSubmit, onCancel }: { initial: string; onSubmit: 
         onKeyDown={handleKeyDown}
         disabled={saving}
         aria-label="Edit message"
-        className="max-h-[50vh] min-h-[84px] w-full resize-none overflow-y-auto rounded-lg border-0 bg-background px-3 py-2.5 text-[15px] leading-6 text-text outline-none focus-visible:shadow-[0_0_0_1px_rgba(242,242,242,0.35)]"
+        className="max-h-[50vh] min-h-[84px] w-full resize-none overflow-y-auto rounded-lg border-0 bg-background px-3 py-2.5 text-base leading-6 text-text outline-none focus-visible:shadow-[0_0_0_1px_rgba(242,242,242,0.35)]"
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="min-w-0 flex-1 text-xs text-text-muted">Escape to cancel · Enter to save · Shift+Enter for a new line</span>
@@ -444,7 +444,7 @@ function ReactionChip({ emoji, count, mine, onToggle }: { emoji: string; count: 
         onToggle(!mine);
       }}
       className={[
-        "flex h-7 items-center gap-1.5 rounded-pill px-2.5 text-[12.5px] font-semibold transition-colors duration-(--motion-fast)",
+        "flex h-7 items-center gap-1.5 rounded-pill px-2.5 text-xs font-semibold transition-colors duration-(--motion-fast)",
         puff ? "pl-1.5" : "",
         mine ? "bg-text text-on-primary" : "bg-surface-secondary text-text-body shadow-[inset_0_0_0_1px_rgba(242,242,242,0.08)] hover:bg-surface-tertiary",
       ].join(" ")}
@@ -493,11 +493,12 @@ export const MessageItem = memo(function MessageItem({
   const authorRole = roles?.get(message.authorId);
   const authorLook = looks?.get(message.authorId);
   const authorAvatar = avatars?.has(message.authorId) ? avatars.get(message.authorId) : message.authorAvatarUrl;
-  // Barlow is the default; only another name style needs its own font.
+  // People bring the colour: a name is in its owner's own. Barlow is the default; only another name style needs its own font.
+  const nameColour = authorLook?.colour;
   const nameStyle =
     authorLook && authorLook.nameFont !== "barlow"
-      ? { font: authorLook.nameStyle.fontSmall, letterSpacing: authorLook.nameStyle.letterSpacing, textTransform: authorLook.nameStyle.textTransform as "none" | "uppercase" }
-      : undefined;
+      ? { color: nameColour, font: authorLook.nameStyle.fontSmall, letterSpacing: authorLook.nameStyle.letterSpacing, textTransform: authorLook.nameStyle.textTransform as "none" | "uppercase" }
+      : { color: nameColour };
   // Local authors show no host; remote ones always do.
   const authorHost = hosts?.get(message.authorId);
   const remoteHost = authorHost !== undefined && home !== undefined && authorHost !== home ? authorHost : undefined;
@@ -542,7 +543,7 @@ export const MessageItem = memo(function MessageItem({
         ) : (
           <time
             dateTime={message.sentAt}
-            className="block pt-[3px] text-center text-[10.5px] text-text-muted opacity-0 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
+            className="block pt-[3px] text-center text-xs text-text-muted opacity-0 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
           >
             {formatTime(message.sentAt)}
           </time>
@@ -555,7 +556,7 @@ export const MessageItem = memo(function MessageItem({
               {message.authorName}
             </Button>
             {authorRole && <RoleBadge badge={authorRole.badge} size={16} label={authorRole.name} />}
-            {remoteHost && <HostPill host={remoteHost} />}
+            {remoteHost && <span className="pb-timestamp max-w-60 truncate" title={`@${remoteHost}`}>@{remoteHost}</span>}
             <time dateTime={message.sentAt} title={formatFullTime(message.sentAt)} className="pb-timestamp">
               {formatTime(message.sentAt)}
             </time>
@@ -564,7 +565,7 @@ export const MessageItem = memo(function MessageItem({
         )}
 
         {message.forwarded && (
-          <p className="m-0 flex items-center gap-1 text-[12.5px] italic text-text-muted">
+          <p className="m-0 flex items-center gap-1 text-xs italic text-text-muted">
             <Forward size={13} aria-hidden="true" />
             Forwarded
           </p>
@@ -575,7 +576,7 @@ export const MessageItem = memo(function MessageItem({
         ) : (
           message.text && (
             <div
-              className={`whitespace-pre-wrap break-words text-[15px] leading-normal text-text-body ${message.status === "pending" ? "opacity-60" : ""}`}
+              className={`whitespace-pre-wrap break-words text-base leading-normal text-text-body ${message.status === "pending" ? "opacity-60" : ""}`}
               aria-busy={message.status === "pending" || undefined}
             >
               {isEmojiOnly(message.text) ? (
@@ -604,7 +605,7 @@ export const MessageItem = memo(function MessageItem({
           ))}
 
         {message.status === "failed" && (
-          <p role="alert" className="m-0 mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-error">
+          <p role="alert" className="m-0 mt-1 flex flex-wrap items-center gap-x-2 text-xs text-error">
             <span>{message.failure?.message ?? "The message couldn't be sent."}</span>
             {message.failure?.retryable !== false && onRetry && (
               <Button variant="plain" type="button" className="font-semibold underline underline-offset-2" onClick={() => onRetry(message.id)}>

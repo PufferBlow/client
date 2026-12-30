@@ -74,7 +74,7 @@ function RolesDialog({ member, onClose }: { member: UserProfile; onClose: () => 
           {roles.data.map((role) => (
             <Label
               key={role.role_id}
-              className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-[13.5px] text-text-body"
+              className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-sm text-text-body"
             >
               <Checkbox checked={picked.has(role.role_id)} onCheckedChange={() => toggle(role.role_id)} />
               {role.role_name}
@@ -175,7 +175,7 @@ function ModerationDialog({ action, onClose }: { action: Action; onClose: () => 
           </div>
         )}
         {asksWhy && (
-          <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+          <Label className="flex flex-col gap-[7px] text-sm text-text-tertiary">
             Reason (kept in the audit log)
             <Input
               aria-label="Reason"

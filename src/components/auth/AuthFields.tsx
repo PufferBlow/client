@@ -23,14 +23,14 @@ export const AuthField = forwardRef<HTMLInputElement, FieldProps>(
 
     return (
       <div className="flex flex-col gap-[7px]">
-        <div className="flex items-baseline justify-between text-[13px] text-text-tertiary">
+        <div className="flex items-baseline justify-between text-sm text-text-tertiary">
           <Label htmlFor={inputId}>{label}</Label>
           {labelAside}
         </div>
         {/* A raised field; focus is a 2px white ring offset by 2, an error a 1px inset line in the danger colour. */}
         <div
           className={[
-            "flex h-11 items-center gap-2.5 rounded-md pl-3.5 pr-2 text-[15px] text-text-tertiary transition-shadow duration-(--motion-fast)",
+            "flex h-11 items-center gap-2.5 rounded-md pl-3.5 pr-2 text-base text-text-tertiary transition-shadow duration-(--motion-fast)",
             onCard ? "bg-surface-tertiary" : "bg-surface-secondary",
             error
               ? "shadow-[inset_0_0_0_1px_var(--color-error)] focus-within:shadow-[inset_0_0_0_1px_var(--color-error),0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]"

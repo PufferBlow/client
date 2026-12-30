@@ -72,7 +72,7 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
         <Chip selected={badge !== null} onClick={() => badge === null && onChange(NEW_BADGE)}>
           Has a badge
         </Chip>
-        <span className="pb-meta ml-1 text-[12.5px]">A small mark after the name. Roles without one show a dot.</span>
+        <span className="pb-meta ml-1 text-xs">A small mark after the name. Roles without one show a dot.</span>
       </div>
 
       {badge && (
@@ -86,7 +86,7 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
                     type="button"
                     aria-label={`Start from ${preset.name}`}
                     onClick={() => startFrom(preset)}
-                    className="pb-label-button inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-surface-tertiary pl-1.5 pr-3 text-[11.5px] text-text-body hover:bg-active"
+                    className="pb-label-button inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-surface-tertiary pl-1.5 pr-3 text-xs text-text-body hover:bg-active"
                   >
                     <RoleBadge badge={{ tier: preset.tier, tone: preset.tone, glyph: preset.glyph }} size={20} />
                     {preset.name}
@@ -103,7 +103,7 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
                   </Chip>
                 ))}
               </div>
-              <span className={`text-[12.5px] ${badge.tier === "staff" && !may ? "text-error-text" : "pb-meta"}`}>
+              <span className={`text-xs ${badge.tier === "staff" && !may ? "text-error-text" : "pb-meta"}`}>
                 {badge.tier === "staff" && !may ? "The staff shape needs a moderation permission on this role: tick one below, or choose Community." : TIER_HELP[badge.tier === "staff" ? "staff" : "community"]}
               </span>
             </Group>
@@ -156,8 +156,8 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
                 </Button>
                 <Input variant="plain" ref={file} type="file" hidden accept="image/png,.png" aria-label="Badge picture file" onChange={(e) => void upload(e.target.files?.[0])} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-[13.5px] font-semibold">Upload an image</span>
-                  <span className="pb-meta text-[12px]">A PNG, 128 × 128, under 256 KB. It is cropped to the tier shape, so keep the subject inside the middle 75%.</span>
+                  <span className="text-sm font-semibold">Upload an image</span>
+                  <span className="pb-meta text-xs">A PNG, 128 × 128, under 256 KB. It is cropped to the tier shape, so keep the subject inside the middle 75%.</span>
                   {progress && <ProgressBar loaded={progress.loaded} total={progress.total} label="Uploading the badge picture" />}
                   <FeedbackLine feedback={feedback} />
                 </div>
@@ -170,12 +170,12 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
               {SIZES.map((size) => (
                 <div key={size} className="flex flex-col items-center gap-2">
                   <RoleBadge badge={badge} size={size} />
-                  <span className="font-mono text-[11px] text-text-muted">{size}</span>
+                  <span className="font-mono text-xs text-text-muted">{size}</span>
                 </div>
               ))}
             </div>
             <div aria-label="Preview in chat" className="flex w-full items-center gap-2.5 rounded-md bg-surface p-2.5">
-              <span className="text-[15px] font-bold text-text">Vexa</span>
+              <span className="text-base font-bold text-text">Vexa</span>
               <RoleBadge badge={badge} size={16} />
             </div>
             <RoleTag name={roleName.trim() || "New role"} colour={badgeColour(badge)} badge={badge} />

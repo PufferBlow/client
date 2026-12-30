@@ -311,21 +311,21 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
     <Dialog open onOpenChange={(open) => !open && !sendingTo && onClose()}>
       <DialogContent aria-describedby={undefined} className="w-full max-w-sm rounded-2xl border border-border-secondary bg-surface p-5 text-text shadow-modal" overlayClassName="z-[60]">
         <div className="mb-1 flex items-center justify-between">
-          <DialogTitle className="m-0 font-sans text-lg font-semibold">Forward to</DialogTitle>
+          <DialogTitle className="m-0 font-sans text-base font-semibold">Forward to</DialogTitle>
           <Button variant="plain" type="button" aria-label="Cancel" title="Cancel" onClick={onClose} disabled={sendingTo !== null} className="grid h-8 w-8 place-items-center rounded-lg border-0 bg-transparent text-text-secondary hover:bg-hover hover:text-text disabled:opacity-40">
             <X size={16} aria-hidden="true" />
           </Button>
         </div>
-        <p className="m-0 mb-3 text-[12.5px] text-text-muted">Posted as a new message, with its text and attachments.</p>
+        <p className="m-0 mb-3 text-xs text-text-muted">Posted as a new message, with its text and attachments.</p>
         {failure && (
-          <p role="alert" className="m-0 mb-2 text-[13px] text-error">
+          <p role="alert" className="m-0 mb-2 text-sm text-error">
             {failure}
           </p>
         )}
 
         {channels.length > 0 && (
           <>
-            <h3 className="m-0 px-2.5 pb-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-text-muted">Channels</h3>
+            <h3 className="m-0 px-2.5 pb-1 text-xs font-bold text-text-muted">Channels</h3>
             <ul className="m-0 mb-2 flex max-h-40 list-none flex-col gap-0.5 overflow-y-auto p-0">
               {channels.map((channel) => (
                 <li key={channel.channel_id}>
@@ -345,7 +345,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
           </>
         )}
 
-        <h3 className="m-0 px-2.5 pb-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-text-muted">Direct messages</h3>
+        <h3 className="m-0 px-2.5 pb-1 text-xs font-bold text-text-muted">Direct messages</h3>
         {isPending ? (
           <LoadingState message="Loading conversations…" />
         ) : error ? (
@@ -370,7 +370,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
                     <Avatar name={conversation.peerUsername} src={conversation.peerAvatarUrl} seed={conversation.peerUserId} size={28} />
                     <span className="min-w-0 flex-1 truncate">
                       {conversation.peerUsername}
-                      {remote && <span className="ml-1.5 text-[12px] text-text-muted">@{conversation.peerHost}</span>}
+                      {remote && <span className="ml-1.5 text-xs text-text-muted">@{conversation.peerHost}</span>}
                     </span>
                     {sendingTo === peer && <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin" />}
                   </Button>

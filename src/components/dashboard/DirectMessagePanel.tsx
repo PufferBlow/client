@@ -121,8 +121,8 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
         <SidebarToggle label="Conversations" />
         <AtSign size={18} className="text-text-tertiary" aria-hidden="true" />
         <Avatar name={name} src={conversation?.peerAvatarUrl ?? null} seed={conversation?.peerUserId ?? peer} size={26} presence={conversation?.peerStatus} />
-        <h1 className="m-0 font-heading text-[19px] font-semibold">{name}</h1>
-        {peer.includes("@") && <span className="truncate text-[12.5px] text-text-muted">@{peer}</span>}
+        <h1 className="m-0 text-xl font-semibold">{name}</h1>
+        {peer.includes("@") && <span className="truncate text-xs text-text-muted">@{peer}</span>}
         <div className="ml-auto flex items-center gap-1">
           <PinnedMessages dm channelId={conversationId} canUnpin onUnpin={(id) => togglePin(id, false)} onJump={(message) => log.current?.jumpTo(message.id)} />
           <ChannelSearch dm channelId={conversationId} label={`@${name}`} people={searchPeople} onPick={(message) => log.current?.jumpTo(message.id)} />
@@ -155,8 +155,8 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
         intro={
           <div className="mb-4 mt-2 px-[18px]">
             <div className="mb-3">{avatar}</div>
-            <h2 className="m-0 font-display text-[30px] font-normal text-text">{name}</h2>
-            <p className="m-0 mt-1 text-[14px] text-text-muted">
+            <h2 className="m-0 font-display text-2xl font-normal text-text">{name}</h2>
+            <p className="m-0 mt-1 text-sm text-text-muted">
               This is the beginning of your direct message history with <b className="text-text-secondary">{name}</b>.
             </p>
           </div>

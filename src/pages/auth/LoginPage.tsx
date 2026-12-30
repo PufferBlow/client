@@ -65,14 +65,14 @@ export function LoginPage() {
   return (
     <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-[18px]">
       <div>
-        <div className="font-heading text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+        <div className="text-xs font-semibold text-primary">
           {adding ? "Add an instance" : "Welcome back"}
         </div>
-        <h1 className="mt-2 font-display text-[34px] font-normal leading-[1.1] tracking-normal sm:text-[38px]">
+        <h1 className="mt-2 font-display text-2xl font-normal leading-[1.1] tracking-normal ">
           {adding ? "Join another instance" : "Sign in to your instance"}
         </h1>
         {adding && (
-          <p className="m-0 mt-3 text-[14px] leading-relaxed text-text-tertiary">
+          <p className="m-0 mt-3 text-sm leading-relaxed text-text-tertiary">
             Enter your handle on the other instance. You stay signed in here, and can switch between accounts from the user card.
           </p>
         )}
@@ -125,7 +125,7 @@ export function LoginPage() {
         Use a passkey
       </Button>
 
-      <p className="mt-auto pt-6 text-center text-[13px] text-text-tertiary">
+      <p className="mt-auto pt-6 text-center text-sm text-text-tertiary">
         {adding && (
           <>
             <Link to={lastAppLocation()} className="font-semibold text-text-secondary hover:underline">
