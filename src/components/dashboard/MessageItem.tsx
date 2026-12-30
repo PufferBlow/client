@@ -514,10 +514,11 @@ export const MessageItem = memo(function MessageItem({
   const authorAvatar = avatars?.has(message.authorId) ? avatars.get(message.authorId) : message.authorAvatarUrl;
   // People bring the colour: a name is in its owner's own. Barlow is the default; only another name style needs its own font.
   const nameColour = authorLook?.colour;
-  const nameStyle =
+  const nameFont =
     authorLook && authorLook.nameFont !== "barlow"
       ? { color: nameColour, font: authorLook.nameStyle.fontSmall, letterSpacing: authorLook.nameStyle.letterSpacing, textTransform: authorLook.nameStyle.textTransform as "none" | "uppercase" }
       : { color: nameColour };
+  const nameStyle = { ...nameFont, ...authorLook?.paint };
   // Local authors show no host; remote ones always do.
   const authorHost = hosts?.get(message.authorId);
   const remoteHost = authorHost !== undefined && home !== undefined && authorHost !== home ? authorHost : undefined;

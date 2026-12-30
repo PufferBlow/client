@@ -19,5 +19,5 @@ export function nameColour(user: Pick<UserProfile, "user_id" | "username" | "ori
 /** How someone looks beside their messages: their name's font and colour, and the frame of their avatar. */
 export function chatLook(user: Parameters<typeof nameColour>[0]): NonNullable<MentionDirectory["looks"]> extends ReadonlyMap<string, infer Look> ? Look : never {
   const look = lookOf(user);
-  return { nameFont: look.settings.name_font, nameStyle: look.nameStyle, frame: look.ringSmall, colour: nameColour(user) };
+  return { nameFont: look.settings.name_font, nameStyle: look.nameStyle, paint: look.namePaint, frame: look.ringSmall, colour: nameColour(user) };
 }

@@ -21,7 +21,7 @@ import { CountBadge } from "./Avatar";
 import { useServerMenu } from "./useSidebarMenus";
 import { AddServerDialog } from "./AddServerDialog";
 import { OtherServerTile } from "./OtherServerTile";
-import { canManageInvites, canManageRequests, usePendingJoinRequests } from "../../features/admin/access";
+import { canManageRequests, canOpenControlPanel, usePendingJoinRequests } from "../../features/admin/access";
 
 /** Left-edge pill: 36px when open, 20px on hover, 8px when unread, hidden otherwise. */
 function Indicator({ selected, unread }: { selected: boolean; unread: boolean }) {
@@ -82,7 +82,7 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
   const home = active ? homeOf(active) : undefined;
   const others = [...(active?.membership && home ? [home] : []), ...listMemberships(home?.id ?? "__none__").filter((a) => a.id !== activeId)];
   const { ordered, itemProps } = useSortable(["current", ...others.map((a) => a.id)], "pb_server_order");
-  const mayDecide = isOwner || canManageRequests(me?.resolved_privileges) || canManageInvites(me?.resolved_privileges);
+  const mayOpenPanel = isOwner || canOpenControlPanel(me?.resolved_privileges);
   const waiting = usePendingJoinRequests(isOwner || canManageRequests(me?.resolved_privileges)).data ?? 0;
 
   return (
@@ -175,7 +175,7 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
         </Button>
       </div>
 
-      {mayDecide && (
+      {mayOpenPanel && (
         <div className="group/tile relative mt-auto flex w-full justify-center">
           <Indicator selected={onControlPanel} unread={false} />
           <NavLink

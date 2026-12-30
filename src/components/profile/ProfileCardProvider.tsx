@@ -1,31 +1,33 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { Popover, PopoverAnchor, PopoverContent } from "@pufferblow/spines";
+import { Dialog, DialogContent, DialogTitle, Popover, PopoverAnchor, PopoverContent } from "@pufferblow/spines";
 import { peerHandle } from "../../features/dms/api";
 import { useOpenDirectMessage } from "../../features/dms/hooks";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
+import { FullProfile } from "./FullProfile";
 import { ProfileCard } from "./ProfileCard";
 import { ProfileCardContext, type CardAnchor, type ProfileCardControls } from "./profileCardContext";
 
 /**
- * Lets any avatar or name open that person's card in a popover. One card at a time; it closes on
- * Escape, on a click elsewhere, and when you go to message them.
+ * Lets any avatar or name open that person's card in a popover, and the card their full profile in a dialog.
+ * One at a time; it closes on Escape, on a click elsewhere, and when you go to message them.
  */
 export function ProfileCardProvider({ children }: { children: ReactNode }) {
-  const [target, setTarget] = useState<{ userId: string; anchor: CardAnchor } | null>(null);
+  const [target, setTarget] = useState<{ userId: string; anchor: CardAnchor; full?: boolean } | null>(null);
   const open = useCallback((userId: string, anchor: CardAnchor) => setTarget({ userId, anchor }), []);
   const close = useCallback(() => setTarget(null), []);
+  const expand = useCallback(() => setTarget((t) => t && { ...t, full: true }), []);
   const controls = useMemo<ProfileCardControls>(() => ({ open, close }), [open, close]);
 
   return (
     <ProfileCardContext.Provider value={controls}>
       {children}
-      {target && <CardPopover userId={target.userId} anchor={target.anchor} onClose={close} />}
+      {target && <OpenProfile userId={target.userId} anchor={target.anchor} full={target.full ?? false} onExpand={expand} onClose={close} />}
     </ProfileCardContext.Provider>
   );
 }
 
-function CardPopover({ userId, anchor, onClose }: { userId: string; anchor: CardAnchor; onClose: () => void }) {
+function OpenProfile({ userId, anchor, full, onExpand, onClose }: { userId: string; anchor: CardAnchor; full: boolean; onExpand: () => void; onClose: () => void }) {
   const navigate = useNavigate();
   const { data: users } = useUsers();
   const { data: me } = useMyProfile();
@@ -34,9 +36,31 @@ function CardPopover({ userId, anchor, onClose }: { userId: string; anchor: Card
 
   if (!person) return null;
 
+  const actions =
+    me?.user_id === person.user_id
+      ? {
+          onEdit: () => {
+            onClose();
+            navigate("/settings/profile");
+          },
+        }
+      : {
+          onMessage: () => openDm.mutate(peerHandle({ username: person.username, host: person.origin_server }, me?.origin_server), { onSuccess: onClose }),
+        };
+
+  if (full) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent plain overlayClassName="z-[70]" className="max-h-full w-full max-w-[640px] overflow-y-auto rounded-xl shadow-modal" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">{`${person.username}'s full profile`}</DialogTitle>
+          <FullProfile profile={person} {...actions} />
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   // Opening upward from something (the user card): the card sits on its bottom edge, however tall it turns out.
   const upward = anchor.bottom !== undefined;
-  const isMe = me?.user_id === person.user_id;
 
   return (
     <Popover open onOpenChange={(open) => !open && onClose()}>
@@ -48,27 +72,9 @@ function CardPopover({ userId, anchor, onClose }: { userId: string; anchor: Card
         aria-label={`${person.username}'s profile`}
         side={upward ? "top" : "bottom"}
         sideOffset={0}
-        className="z-[70] max-h-(--radix-popover-content-available-height) rounded-none bg-transparent shadow-none"
+        className="z-[70] max-h-(--radix-popover-content-available-height) overflow-y-auto rounded-xl bg-transparent shadow-none"
       >
-      <ProfileCard
-        profile={person}
-        size="compact"
-        onMessage={
-          isMe
-            ? undefined
-            : () => {
-                openDm.mutate(peerHandle({ username: person.username, host: person.origin_server }, me?.origin_server), { onSuccess: onClose });
-              }
-        }
-        onEdit={
-          isMe
-            ? () => {
-                onClose();
-                navigate("/settings");
-              }
-            : undefined
-        }
-      />
+        <ProfileCard profile={person} onExpand={onExpand} {...actions} />
       </PopoverContent>
     </Popover>
   );

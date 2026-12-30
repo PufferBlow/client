@@ -118,3 +118,24 @@ export function useDecideJoinRequest() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["admin", "join-requests"] }),
   });
 }
+
+/** The control panel screens someone who is not the owner can open, and the privilege that opens each. */
+export const SCREEN_PRIVILEGES: Readonly<Record<string, string>> = {
+  overview: "view_server_stats",
+  health: "view_server_stats",
+  settings: "manage_server_settings",
+  appearance: "manage_server_settings",
+  "join-requests": "manage_join_requests",
+  invites: "manage_invites",
+  roles: "manage_server_privileges",
+  emoji: "manage_stickers",
+  reports: "view_audit_logs",
+  "blocked-ips": "manage_blocked_ips",
+  audit: "view_audit_logs",
+};
+export const canOpenScreen = (screen: string, privileges: readonly string[] | undefined) => {
+  const needed = SCREEN_PRIVILEGES[screen];
+  return needed !== undefined && !!privileges?.includes(needed);
+};
+export const canOpenControlPanel = (privileges: readonly string[] | undefined) =>
+  Object.keys(SCREEN_PRIVILEGES).some((screen) => canOpenScreen(screen, privileges));
