@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { VideoPlayer } from "./VideoPlayer";
 import { resolveEmbed, type IframeEmbed, type MediaEmbed } from "../../lib/embeds";
 
 /** An inline player or preview for a link, or nothing when the link isn't one we can show. */
@@ -46,7 +47,11 @@ function DirectMedia({ embed }: { embed: MediaEmbed }) {
     );
   }
   if (embed.kind === "video") {
-    return <video src={embed.url} controls preload="metadata" onError={fail} className={`${frame} bg-black`} />;
+    return (
+      <div className="mt-2 flex">
+        <VideoPlayer src={embed.url} label="Linked video" onError={fail} maxWidth="min(100%, 480px)" maxHeight="320px" />
+      </div>
+    );
   }
   return <audio src={embed.url} controls preload="none" onError={fail} className="mt-2 block w-full max-w-[400px]" />;
 }

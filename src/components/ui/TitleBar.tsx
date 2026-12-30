@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useMatch, useNavigate } from "react-router";
-import { ChevronLeft, ChevronRight, Copy, Minus, Search, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Minus, Square, X } from "lucide-react";
 import { UpdateButton } from "../../features/desktop/UpdateButton";
-import { shortcutLabel } from "../../features/desktop/platform";
-import { setSwitcherOpen } from "../../features/desktop/switcherStore";
 import { useInstanceStatus } from "../../features/instance/status";
 import { useServerInfo } from "../../features/server/hooks";
 import { InboxButton } from "../inbox/Inbox";
@@ -44,7 +42,7 @@ export function TitleBar() {
   const navigate = useNavigate();
   const focused = useWindowFocused();
   const platform = window.electron?.platform;
-  // The inbox, search and history belong to a signed-in account, so they stay off the login and sign-up screens,
+  // The inbox and history belong to a signed-in account, so they stay off the login and sign-up screens,
   // and go away when the session ends.
   const signedOut = useInstanceStatus() === "signed_out";
   const inAccountArea = [useMatch("/dashboard/*"), useMatch("/settings/*"), useMatch("/control-panel/*")].some((match) => match !== null);
@@ -95,20 +93,7 @@ export function TitleBar() {
         )}
       </div>
 
-      {signedInArea && (
-        <Button variant="plain"
-          type="button"
-          onClick={() => setSwitcherOpen(true)}
-          style={NO_DRAG}
-          className="flex h-7 w-[min(360px,35vw)] shrink-0 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm text-text-muted hover:border-border-secondary"
-        >
-          <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-left">Jump to…</span>
-          <kbd className="font-sans text-xs">{shortcutLabel("K")}</kbd>
-        </Button>
-      )}
-
-      <div className="flex h-full min-w-0 flex-1 justify-end">
+      <div className="flex h-full shrink-0 justify-end">
         <div className="flex h-full" style={NO_DRAG}>
           <UpdateButton />
           {signedInArea && <InboxButton />}
