@@ -16,7 +16,7 @@ export interface IceServer {
   credential?: string;
 }
 
-/** What `POST /api/v2/voice/channels/{id}/sessions` returns, trimmed to what the client uses. */
+/** What `POST /api/v1/voice/channels/{id}/sessions` returns, trimmed to what the client uses. */
 export interface VoiceSessionGrant {
   sessionId: string;
   channelId: string;
@@ -27,6 +27,8 @@ export interface VoiceSessionGrant {
   iceServers: IceServer[];
   participantCount: number;
   qualityProfile: QualityProfile;
+  /** The most our microphone may send, from the instance; null leaves it to the browser. */
+  audioKbps?: number | null;
 }
 
 export const newParticipant = (userId: string, username = ""): VoiceParticipant => ({

@@ -1,8 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { ChevronDown, ChevronRight, HeadphoneOff, Loader2, MicOff, Phone, SignalHigh, Users, Volume2 } from "lucide-react";
-import { useVoiceRoom } from "../../features/voice/hooks";
+import { ChevronDown, ChevronRight, HeadphoneOff, Loader2, Lock, MicOff, Phone, SignalHigh, Users, Volume2 } from "lucide-react";
+import { useChannelCall, type ChannelCall } from "../../features/voice/useChannelCall";
 import { useElapsed } from "../../features/voice/useElapsed";
-import { useVoice } from "../../features/voice/voiceContext";
 import type { VoiceParticipant } from "../../features/voice/types";
 import type { Channel } from "../../features/channels/types";
 import { Avatar } from "./Avatar";
@@ -15,7 +14,7 @@ interface VoiceChannelRowProps {
   moreButton: React.ReactNode;
 }
 
-function Roster({ participants }: { participants: VoiceParticipant[] }) {
+export function ChannelRoster({ participants }: { participants: VoiceParticipant[] }) {
   if (participants.length === 0) return null;
   return (
     <ul aria-label="In this call" className="m-0 mb-1 ml-[22px] mt-0.5 list-none space-y-px p-0">
@@ -34,28 +33,48 @@ function Roster({ participants }: { participants: VoiceParticipant[] }) {
   );
 }
 
+const inCallText = (count: number) => (count > 0 ? `, ${count} ${count === 1 ? "person" : "people"} in the call` : "");
+
+/** The way into a channel's call, at the end of its row; once in, the mark that you are. */
+export function JoinOrConnected({ channel, call }: { channel: Channel; call: ChannelCall }) {
+  if (call.connected) {
+    return (
+      <span title="You are in this call" className="absolute right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center text-success">
+        <SignalHigh size={15} aria-hidden="true" />
+        <span className="sr-only">Connected</span>
+      </span>
+    );
+  }
+  return (
+    <Button variant="plain"
+      type="button"
+      disabled={call.connecting || call.full}
+      aria-label={`Join voice channel ${channel.channel_name}${inCallText(call.participants.length)}${call.full ? ", full" : ""}`}
+      title={call.full ? "This call is full" : "Join"}
+      onClick={call.join}
+      className="absolute right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md bg-surface-secondary text-text-body hover:bg-active hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
+    >
+      <Phone size={14} aria-hidden="true" />
+    </Button>
+  );
+}
+
 /**
  * A voice channel. Clicking the row only shows or hides who is in the call; the Join button is the way in, and
  * leaving is done from the call card. While exactly one person is in, a timer shows how long the channel has been busy.
  */
 export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRowProps) {
   const id = channel.channel_id;
-  const voice = useVoice();
-  const here = voice.channelId === id;
-  const connected = here && voice.status === "connected";
-  const connecting = here && voice.status === "connecting";
+  const call = useChannelCall(channel);
+  const { connected, connecting, participants, startedAt, refetch, limit } = call;
   const [open, setOpen] = useState(true);
 
-  // The call you are in reports its own roster; every other channel is read from the API. Both use the server's start time.
-  const { data: room, refetch } = useVoiceRoom(id);
-  const participants = connected ? voice.participants : (room?.participants ?? []);
   const count = participants.length;
   // Someone joining or leaving can start or end the call, so ask the server for its start time again rather than wait for the next poll.
   useEffect(() => {
     void refetch();
   }, [count, refetch]);
-  const elapsed = useElapsed(count === 1 ? (room?.startedAt ?? null) : null);
-  const inCall = count > 0 ? `, ${count} ${count === 1 ? "person" : "people"} in the call` : "";
+  const elapsed = useElapsed(count === 1 ? startedAt : null);
   const Chevron = open ? ChevronDown : ChevronRight;
 
   return (
@@ -71,7 +90,7 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
         <Button variant="plain"
           type="button"
           aria-expanded={count > 0 ? open : undefined}
-          aria-label={`${channel.channel_name}${connected ? ", connected" : ""}${inCall}`}
+          aria-label={`${channel.channel_name}${connected ? ", connected" : ""}${inCallText(count)}`}
           onClick={() => setOpen((v) => !v)}
           className={`flex h-[34px] w-full items-center gap-2 rounded-sm pl-2.5 text-left text-sm transition-colors duration-(--motion-fast) hover:bg-surface-secondary ${
             count > 0 ? "pr-[7.5rem]" : "pr-[4.5rem]"
@@ -79,6 +98,7 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
         >
           {connecting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
           <span className="truncate">{channel.channel_name}</span>
+          {channel.is_private && <Lock size={12} aria-label="Private" className="shrink-0 text-text-muted" />}
           {elapsed && (
             <time title="How long this channel has been in a call" className={`shrink-0 text-xs font-medium tabular-nums ${connected ? "text-success" : "text-text-muted"}`}>
               {elapsed}
@@ -89,33 +109,17 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
         {count > 0 && (
           <span
             aria-hidden="true"
-            title={`${count} in the call`}
+            title={limit > 0 ? `${count} of ${limit} in the call` : `${count} in the call`}
             className="pointer-events-none absolute right-[3.75rem] top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-full bg-surface-secondary px-1.5 py-px text-xs font-medium tabular-nums text-text-muted"
           >
             <Users size={11} />
-            {count}
+            {limit > 0 ? `${count}/${limit}` : count}
           </span>
         )}
-        {connected ? (
-          <span title="You are in this call" className="absolute right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center text-success">
-            <SignalHigh size={15} aria-hidden="true" />
-            <span className="sr-only">Connected</span>
-          </span>
-        ) : (
-          <Button variant="plain"
-            type="button"
-            disabled={connecting}
-            aria-label={`Join voice channel ${channel.channel_name}${inCall}`}
-            title="Join"
-            onClick={() => voice.requestJoin(id)}
-            className="absolute right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md bg-surface-secondary text-text-body hover:bg-active hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
-          >
-            <Phone size={14} aria-hidden="true" />
-          </Button>
-        )}
+        <JoinOrConnected channel={channel} call={call} />
         {moreButton}
       </div>
-      {open && <Roster participants={participants} />}
+      {open && <ChannelRoster participants={participants} />}
     </div>
   );
 }
