@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { MemberList } from "../dashboard/MemberList";
 import { MessageItem } from "../dashboard/MessageItem";
 import { ProfileCardProvider } from "./ProfileCardProvider";
+import { FullProfile } from "./FullProfile";
 import { ProfileCard } from "./ProfileCard";
 import { DEFAULT_SETTINGS } from "@pufferblow/spines";
 import type { Message } from "../../features/messages/types";
@@ -70,7 +71,7 @@ describe("ProfileCard", () => {
   it("shows only the sections that are on, and no buttons unless it was given actions", () => {
     const { rerender } = renderWithProviders(<ProfileCard profile={person({ roles_ids: ["owner"] }) as never} />);
     expect(within(screen.getByRole("list", { name: "Roles" })).getByText("Owner")).toBeInTheDocument();
-    expect(screen.queryByText("Also on")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Home server/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
     rerender(
@@ -80,7 +81,7 @@ describe("ProfileCard", () => {
       />,
     );
     expect(screen.queryByRole("list", { name: "Roles" })).not.toBeInTheDocument();
-    expect(screen.getByText("Also on")).toBeInTheDocument();
+    expect(screen.getByText(/Home server localhost:7575/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Message/ })).toBeInTheDocument();
   });
 
@@ -112,9 +113,36 @@ describe("ProfileCard", () => {
     expect(tag.querySelector("span")).not.toBeNull();
   });
 
-  it("is honest when there is no about text", () => {
-    renderWithProviders(<ProfileCard profile={person({ about: "" }) as never} />);
-    expect(screen.getByText("Nothing here yet.")).toBeInTheDocument();
+  it("leaves the about section out when there is nothing in it, and says so on the full profile", () => {
+    const { rerender } = renderWithProviders(<ProfileCard profile={person({ about: "" }) as never} />);
+    expect(screen.queryByText("About me")).not.toBeInTheDocument();
+    rerender(<FullProfile profile={person({ about: "" }) as never} />);
+    expect(screen.getByText("bo hasn't written anything yet.")).toBeInTheDocument();
+  });
+
+  it("formats the about text", () => {
+    renderWithProviders(<ProfileCard profile={person({ about: "I like **fish**." }) as never} />);
+    expect(screen.getByText("fish").tagName).toBe("STRONG");
+  });
+
+  it("links out with the host in sight, and never to anything but a web address", () => {
+    const links = [
+      { label: "My bank", url: "https://www.example.org/me" },
+      { label: "", url: "https://codeberg.org/bo" },
+      { label: "bad", url: "javascript:alert(1)" },
+    ];
+    renderWithProviders(<ProfileCard profile={person({ profile_settings: { links } }) as never} />);
+    const shown = within(screen.getByRole("list", { name: "Links" })).getAllByRole("link");
+    expect(shown.map((a) => a.getAttribute("href"))).toEqual(["https://www.example.org/me", "https://codeberg.org/bo"]);
+    expect(shown[0]).toHaveTextContent("My bankexample.org");
+    expect(shown[0]).toHaveAttribute("rel", expect.stringContaining("noopener"));
+  });
+
+  it("draws the frame and effect chosen, and holds them still when asked to", () => {
+    const { container } = renderWithProviders(<ProfileCard profile={person({ profile_settings: { frame: "fins", card_effect: "school", motion: "still" } }) as never} />);
+    expect(container.querySelector("[data-frame=fins]")).not.toBeNull();
+    expect(container.querySelector("[data-effect=school]")).toHaveAttribute("data-still", "true");
+    expect(container.querySelector(".pb-puffs")).toBeNull();
   });
 });
 
@@ -149,7 +177,7 @@ describe("opening a card from the app", () => {
     const dialog = await screen.findByRole("dialog", { name: "ada's profile" });
     expect(within(dialog).queryByRole("button", { name: /Message/ })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /Edit profile/ }));
-    expect(await screen.findByTestId("elsewhere")).toHaveTextContent("/settings");
+    expect(await screen.findByTestId("elsewhere")).toHaveTextContent("/settings/profile");
   });
 
   it("opens from a message's avatar or name", async () => {
@@ -165,6 +193,23 @@ describe("opening a card from the app", () => {
 
     await user.click(screen.getByRole("button", { name: "bo" }));
     expect(await screen.findByRole("dialog", { name: "bo's profile" })).toBeInTheDocument();
+  });
+
+  it("goes on to the full profile from the avatar", async () => {
+    backend();
+    const { user } = renderWithProviders(
+      <ProfileCardProvider>
+        <MemberList />
+      </ProfileCardProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "View bo's profile" }));
+    await user.click(await screen.findByRole("button", { name: "Open bo's full profile" }));
+
+    const full = await screen.findByRole("article", { name: "bo's full profile" });
+    expect(within(full).getByText("Home server")).toBeInTheDocument();
+    expect(within(full).getByRole("button", { name: /Message/ })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
   it("closes when you click elsewhere", async () => {
@@ -209,14 +254,21 @@ describe("what follows a person into lists", () => {
     expect(ada.style.font).toBe("");
     expect(ada.style.color).not.toBe("");
   });
+
+  it("puts a nameplate behind those who chose one, but not while they are offline", async () => {
+    backend([me, person({ profile_settings: { nameplate: "tint" } }), person({ user_id: "u-cy", username: "cy", status: "offline", profile_settings: { nameplate: "tint" } })]);
+    renderWithProviders(<MemberList />);
+    expect(within(await screen.findByRole("button", { name: "View bo's profile" })).getByTestId("nameplate")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: "View cy's profile" })).queryByTestId("nameplate")).not.toBeInTheDocument();
+  });
 });
 
 void jsonResponse;
 
 describe("ProfileCard, per the Design Language", () => {
-  it("is 280 wide with a divider and a more button that copies the handle", async () => {
-    const { user } = renderWithProviders(<ProfileCard profile={person() as never} size="compact" onMessage={vi.fn()} />);
-    expect(screen.getByRole("article").className).toContain("w-[280px]");
+  it("is 300 wide, with a more button that copies the handle", async () => {
+    const { user } = renderWithProviders(<ProfileCard profile={person() as never} onMessage={vi.fn()} />);
+    expect(screen.getByRole("article").className).toContain("w-[300px]");
     await user.click(screen.getByRole("button", { name: "More" }));
     await user.click(await screen.findByRole("menuitem", { name: "Copy handle" }));
     expect(await navigator.clipboard.readText()).toBe("bo@localhost:7575");

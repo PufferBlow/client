@@ -1,4 +1,4 @@
-import { lookOf, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
+import { lookOf, type ProfileSettings, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { groupByRole } from "../../features/members/groups";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
@@ -8,12 +8,14 @@ import { useProfileCard } from "../profile/profileCardContext";
 import { shownBadge } from "../../features/users/roles";
 import { Avatar } from "./Avatar";
 
-/** One person. Their frame and name style follow them here; their card theme and banner stay on the card. */
-function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
-  const profileCard = useProfileCard();
-  const look = lookOf(member);
+/**
+ * A person as the member list shows them: their frame, name style and nameplate follow them here, their card theme
+ * stays on the card. `draft` and `avatarSrc` draw choices that are not saved yet (the profile editor's preview).
+ */
+export function MemberFace({ member, home, draft, avatarSrc }: { member: UserProfile; home?: string; draft?: ProfileSettings; avatarSrc?: string }) {
+  const look = lookOf(member, draft);
   const offline = member.status === "offline";
-  const colour = offline ? undefined : nameColour(member);
+  const colour = offline ? undefined : draft ? look.hex : nameColour(member);
   const customFont = look.settings.name_font !== "barlow";
   const badge = shownBadge(member);
   // Local people show no host; remote ones always do. It goes under the name, which needs the whole row to be readable.
@@ -22,33 +24,58 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
   const detail = [member.custom_status, remoteHost && `@${remoteHost}`].filter(Boolean).join(" · ");
 
   return (
+    <>
+      {look.nameplate && !offline && (
+        // Faded towards the text, which starts on the left.
+        <span
+          data-testid="nameplate"
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 opacity-45"
+          style={{ background: look.nameplate, maskImage: "linear-gradient(90deg, transparent 25%, black)", WebkitMaskImage: "linear-gradient(90deg, transparent 25%, black)" }}
+        />
+      )}
+      <Avatar name={member.username} src={member.avatar_url} resolvedSrc={avatarSrc} seed={member.user_id} size={32} presence={member.status} frame={look.ringSmall} />
+      <span className="block min-w-0 leading-tight">
+        <span className="flex items-center gap-1.5">
+          <span
+            className={`truncate text-sm font-semibold ${offline ? "text-text-muted" : "text-text-body"}`}
+            style={{
+              color: colour,
+              ...(customFont && { font: look.nameStyle.fontSmall, letterSpacing: look.nameStyle.letterSpacing, textTransform: look.nameStyle.textTransform }),
+              ...(!offline && look.namePaint),
+            }}
+          >
+            {member.username}
+          </span>
+          {badge && <RoleBadge badge={badge.badge} size={20} label={badge.name} />}
+        </span>
+        {detail && (
+          <span className="pb-meta block truncate" title={detail}>
+            {detail}
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
+const memberRowClass = "relative isolate flex w-full items-center gap-2.5 overflow-hidden rounded-sm border-0 bg-transparent p-1.5 text-left";
+
+function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
+  const profileCard = useProfileCard();
+  return (
     <li>
-      <Button variant="plain"
+      <Button
+        variant="plain"
         type="button"
         aria-label={`View ${member.username}'s profile`}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
-          profileCard.open(member.user_id, { x: rect.left - 308, y: rect.top });
+          profileCard.open(member.user_id, { x: rect.left - 316, y: rect.top });
         }}
-        className="flex w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent p-1.5 text-left transition-colors duration-(--motion-fast) hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-focus"
+        className={`${memberRowClass} cursor-pointer transition-colors duration-(--motion-fast) hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-focus`}
       >
-        <Avatar name={member.username} src={member.avatar_url} seed={member.user_id} size={32} presence={member.status} frame={look.ringSmall} />
-        <div className="min-w-0 leading-tight">
-          <div className="flex items-center gap-1.5">
-            <span
-              className={`truncate text-sm font-semibold ${offline ? "text-text-muted" : "text-text-body"}`}
-              style={customFont ? { color: colour, font: look.nameStyle.fontSmall, letterSpacing: look.nameStyle.letterSpacing, textTransform: look.nameStyle.textTransform } : { color: colour }}
-            >
-              {member.username}
-            </span>
-            {badge && <RoleBadge badge={badge.badge} size={20} label={badge.name} />}
-          </div>
-          {detail && (
-            <div className="pb-meta truncate" title={detail}>
-              {detail}
-            </div>
-          )}
-        </div>
+        <MemberFace member={member} home={home} />
       </Button>
     </li>
   );
@@ -61,7 +88,7 @@ function MemberGroup({ label, members, home }: { label: string; members: UserPro
       <h3 className="pb-section-label m-0 px-1.5 pb-1.5 pt-3">
         {label} — {members.length}
       </h3>
-      <ul className="m-0 list-none p-0">
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {members.map((member) => (
           <MemberRow key={member.user_id} member={member} home={home} />
         ))}

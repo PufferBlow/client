@@ -8,6 +8,8 @@ interface AvatarProps {
   name: string;
   /** Backend `/storage/...` path or absolute URL. Falls back to the fish for the name. */
   src?: string | null;
+  /** A picture that is already an address (art from the app itself), used instead of `src`. */
+  resolvedSrc?: string;
   /** Keeps the fallback fish stable across renames; defaults to the name. */
   seed?: string;
   size?: number;
@@ -34,9 +36,9 @@ interface AvatarProps {
  * out of the surface by a 3px ring of its colour; idle is hollow; offline has none and dims the
  * avatar to 55%.
  */
-export function Avatar({ name, src, seed, size = 40, presence, activity, ringColor = "var(--color-surface)", speaking, muted, bristle, bristleColour, frame, className }: AvatarProps) {
+export function Avatar({ name, src, resolvedSrc, seed, size = 40, presence, activity, ringColor = "var(--color-surface)", speaking, muted, bristle, bristleColour, frame, className }: AvatarProps) {
   const [failedSrc, setFailedSrc] = useState<string>();
-  const url = resolveAssetUrl(src);
+  const url = resolvedSrc ?? resolveAssetUrl(src);
   const showImage = url !== undefined && url !== failedSrc;
   const dot = Math.max(10, Math.round(size * 0.3));
   const look = presence ? PRESENCE[presence] : undefined;
