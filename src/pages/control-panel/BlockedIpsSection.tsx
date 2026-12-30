@@ -26,7 +26,7 @@ export function BlockedIpsSection() {
   };
 
   return (
-    <Panel title="Blocked IP addresses" description="Requests from these addresses are turned away before they reach the server. Add one when someone keeps causing trouble from the same place." grow>
+    <Panel description="Requests from these addresses are turned away before they reach the server. Add one when someone keeps causing trouble from the same place.">
       <div className="flex flex-col gap-4">
         <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_auto]">
           <Input aria-label="IP address" placeholder="203.0.113.7" value={ip} maxLength={45} onChange={(e) => setIp(e.target.value)} />

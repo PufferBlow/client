@@ -46,7 +46,6 @@ export function AuditSection() {
     <Panel
       title={`${shown.length} ${shown.length === 1 ? "entry" : "entries"}`}
       description="Newest first. The log keeps the most recent 200 entries."
-      grow
       flush
       action={
         filtered ? (

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import { ArrowLeft, Lock } from "lucide-react";
-import { ErrorState, LoadingState, RoleTag, SpaceIcon } from "@pufferblow/spines";
+import { ArrowLeft } from "lucide-react";
+import { ErrorState, LoadingState, SpaceIcon } from "@pufferblow/spines";
 import { getStoredInstance } from "../../services/instance";
 import { useServerInfo } from "../../features/server/hooks";
 import { useServerAppearance } from "../../features/server/look";
@@ -114,11 +114,10 @@ export function ControlPanelPage() {
       <aside className="flex w-[244px] shrink-0 flex-col overflow-hidden rounded-lg bg-background-secondary max-md:hidden">
         <div className="flex items-center gap-3 px-3.5 pb-1.5 pt-4">
           <SpaceIcon id={appearance.id} name={name} src={appearance.avatar} look={{ iconStyle: appearance.look.iconStyle, tone: appearance.look.tone }} size={40} />
-          <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <span className="pb-panel-header truncate leading-tight">{server?.server_name ?? " "}</span>
-            <span className="pb-meta flex items-center gap-1.5 text-xs">
-              <RoleTag name={owner ? "Owner" : "Moderator"} colour="#dadada" dot={false} />
-              {server?.version ? `Pufferblow ${server.version}` : host}
+            <span className="pb-meta truncate text-xs">
+              {owner ? "Owner" : "Moderator"} · {server?.version || host}
             </span>
           </div>
         </div>
@@ -157,16 +156,12 @@ export function ControlPanelPage() {
           ))}
         </nav>
 
-        <p className="m-2 flex items-start gap-2.5 rounded-lg bg-surface-secondary px-3 py-2.5 text-xs leading-snug text-text-tertiary">
-          <Lock size={14} aria-hidden="true" className="mt-px shrink-0" />
-          {owner ? `Only the owner of ${host || "this instance"} can open all of this panel.` : "You can decide who joins here. The rest is for the owner."}
-        </p>
+        {!owner && <p className="pb-meta m-0 px-4 pb-4 pt-2 text-xs leading-snug">You can decide who joins here. The rest is for the owner.</p>}
       </aside>
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-lg bg-surface px-5 py-[22px] sm:px-6">
-        <div className="mx-auto flex min-h-full w-full max-w-[1680px] flex-col gap-4">
-          <header className="flex flex-col gap-2">
-            <span className="pb-section-label">{GROUPS.find((g) => g.ids.includes(active))?.name}</span>
+        <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-4">
+          <header className="flex flex-col gap-1">
             <h1 className="pb-display m-0">{current.label}</h1>
             <p className="m-0 text-sm text-text-tertiary">{current.description}</p>
           </header>

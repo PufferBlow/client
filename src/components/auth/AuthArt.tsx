@@ -1,7 +1,6 @@
-import { Flame } from "lucide-react";
 import { previewAssetUrl } from "../../features/instance/preview";
 import type { ServerInfo } from "../../features/server/types";
-import { bannerCss, BrandLockup, defaultBannerCss, fishUrl, identity } from "@pufferblow/spines";
+import { bannerCss, BrandLockup, defaultBannerCss, identity } from "@pufferblow/spines";
 import type { InstanceConfig } from "../../services/types";
 
 const count = (n: number | null | undefined) => (n === null || n === undefined ? null : n.toLocaleString());
@@ -21,28 +20,13 @@ export function AuthArt({ instance, info }: { instance: InstanceConfig | null; i
 
   return (
     <aside aria-label={info ? `${info.server_name} on ${host}` : "Pufferblow"} className="relative hidden overflow-hidden rounded-lg lg:block" style={{ background }}>
-      <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(242,242,242,0.035)_0_2px,transparent_2px_16px)]" />
       <BrandLockup size={34} tone="ink" className="absolute left-7 top-7 text-on-primary" />
 
       <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-background/90 to-transparent px-8 pb-8 pt-32">
         {info && instance ? (
           <>
-            <span className="inline-flex items-center gap-1.5 rounded-pill bg-text px-2.5 py-[5px] text-xs font-semibold leading-none text-on-primary">
-              <Flame size={12} aria-hidden="true" />
-              Your instance
-            </span>
-            <h2 className="mb-2 mt-3.5 font-display text-5xl font-normal leading-[1.05]">{info.server_name}</h2>
+            <h2 className="mb-2 mt-0 font-display text-5xl font-normal leading-[1.05]">{info.server_name}</h2>
             <div className="flex items-center gap-3.5 text-sm text-text-tertiary">
-              <span className="flex" aria-hidden="true">
-                {(["happy", "wink", "default"] as const).map((face, i) => (
-                  <img
-                    key={face}
-                    src={fishUrl(face, (["violet", "coral", "sky"] as const)[i]!)}
-                    alt=""
-                    className={`size-[26px] rounded-full border-2 border-background ${i > 0 ? "-ml-2" : ""}`}
-                  />
-                ))}
-              </span>
               <span>
                 {online && (
                   <>

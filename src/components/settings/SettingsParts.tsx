@@ -12,7 +12,7 @@ export function SettingsCard({
   children: ReactNode;
 }) {
   return (
-    <Card asChild padding="none" className="rounded-lg bg-surface-secondary p-5">
+    <Card asChild padding="none" className="rounded-none border-b border-border-secondary bg-transparent pb-8 last:border-b-0">
       <section>
         <CardTitle className="text-xl">{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}

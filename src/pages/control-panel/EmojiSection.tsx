@@ -82,7 +82,7 @@ function AddForm({ kind }: { kind: CatalogKind }) {
   return (
     <form
       aria-label={`Add ${emoji ? "an emoji" : "a sticker"}`}
-      className="flex flex-wrap items-end gap-3 rounded-lg bg-surface-secondary p-4"
+      className="flex flex-wrap items-end gap-3 border-b border-border-secondary pb-5"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -206,7 +206,6 @@ export function EmojiSection() {
     <Panel
       title={current.label}
       description={current.blurb}
-      grow
       action={
         <div role="group" aria-label="Kind" className="flex gap-1.5">
           {KINDS.map((k) => (

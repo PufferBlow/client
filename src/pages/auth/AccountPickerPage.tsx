@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowRight, KeyRound, Lock, Plus, X } from "lucide-react";
+import { ArrowRight, Lock, Plus, X } from "lucide-react";
 import { BrandLockup, Button, defaultAvatarUrl, Input } from "@pufferblow/spines";
 import { previewAssetUrl } from "../../features/instance/preview";
 import { listPeople, removeAccount, switchAccount, type Account } from "../../services/accounts";
@@ -67,7 +67,7 @@ export function AccountPickerPage() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col items-center overflow-y-auto bg-[radial-gradient(80%_70%_at_50%_0%,#222222_0%,#121212_60%,#0a0a0a_100%)] px-10 py-7 text-text">
+    <div className="flex h-full w-full flex-col items-center overflow-y-auto bg-background px-10 py-7 text-text">
       <header className="flex w-full items-center justify-between">
         <BrandLockup size={32} />
         {accounts.length > 0 && (
@@ -77,8 +77,7 @@ export function AccountPickerPage() {
         )}
       </header>
 
-      <p className="pb-section-label mt-14 text-text">Choose an account</p>
-      <h1 className="pb-display mb-10 mt-3 text-5xl">Who&apos;s playing?</h1>
+      <h1 className="pb-display mb-10 mt-14">Choose an account</h1>
 
       <ul className="m-0 flex list-none flex-wrap justify-center gap-5 p-0">
         {accounts.map((account) => {
@@ -156,9 +155,6 @@ export function AccountPickerPage() {
             <Button type="submit" loading={busy}>
               Enter
               {!busy && <ArrowRight size={15} aria-hidden="true" />}
-            </Button>
-            <Button type="button" variant="secondary" disabled title="Passkeys are not available on this instance yet" aria-label="Use a passkey">
-              <KeyRound size={18} aria-hidden="true" />
             </Button>
           </div>
           {error && (

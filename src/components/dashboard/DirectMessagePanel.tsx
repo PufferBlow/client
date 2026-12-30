@@ -1,3 +1,5 @@
+import { chatLook } from "../../features/users/nameColour";
+import { MentionDirectoryContext, type MentionDirectory } from "../../lib/mentions";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { AtSign, Phone } from "lucide-react";
 import { isCallActive, useCall } from "../../features/calls/callContext";
@@ -104,6 +106,13 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
   // A brand-new conversation is not in the list yet, but the person is on this instance's member list.
   const peerUserId = conversation?.peerUserId ?? (peer.includes("@") ? undefined : users?.find((u) => u.username === peer)?.user_id);
 
+  // The person may live on another instance and so be missing from the member list: then the conversation says enough.
+  const directory = useMemo<MentionDirectory>(() => {
+    const listed = users?.find((u) => u.user_id === peerUserId);
+    const them = listed ?? (peerUserId ? { user_id: peerUserId, username: name, origin_server: conversation?.peerHost ?? "", avatar_url: conversation?.peerAvatarUrl ?? null, profile_settings: null } : undefined);
+    return { known: new Set(), looks: new Map([me, them].flatMap((u) => (u ? [[u.user_id, chatLook(u)] as const] : []))) };
+  }, [users, peerUserId, name, me, conversation?.peerHost, conversation?.peerAvatarUrl]);
+
   // The two of you are who `from:` and `mentions:` can name here.
   const searchPeople = useMemo(
     () => [
@@ -116,6 +125,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
   const avatar = <Avatar name={name} src={conversation?.peerAvatarUrl ?? null} seed={conversation?.peerUserId ?? peer} size={80} />;
 
   return (
+    <MentionDirectoryContext.Provider value={directory}>
     <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface" aria-label={`Conversation with ${name}`}>
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border-secondary px-[18px]">
         <SidebarToggle label="Conversations" />
@@ -194,5 +204,6 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
       />
 
     </section>
+    </MentionDirectoryContext.Provider>
   );
 }

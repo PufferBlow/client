@@ -346,15 +346,15 @@ describe("FriendsView", () => {
     friendsBackend();
     const { user: u } = renderFriends();
 
-    await within(main()).findByText("2 friends");
+    await within(main()).findByText("Online — 2");
     expect(within(main()).getByText("grace")).toBeInTheDocument();
     expect(within(main()).getByText("ken")).toBeInTheDocument();
     expect(within(main()).queryByText("linus")).not.toBeInTheDocument();
 
     await u.click(screen.getByRole("tab", { name: /^All/ }));
     expect(await within(main()).findByText("linus")).toBeInTheDocument();
-    expect(within(main()).getByText("@linus@kiln.social")).toBeInTheDocument();
-    expect(within(main()).getByText("3 friends")).toBeInTheDocument();
+    expect(within(main()).getByText("@kiln.social")).toBeInTheDocument();
+    expect(within(main()).getByText("All friends — 3")).toBeInTheDocument();
   });
 
   it("badges the Pending tab with the incoming request count", async () => {
@@ -466,7 +466,7 @@ describe("FriendsView", () => {
     const { user: u } = renderFriends();
 
     await u.click(await screen.findByRole("tab", { name: "Blocked" }));
-    expect(await screen.findByText("@troll@bad.example")).toBeInTheDocument();
+    expect(await screen.findByText("@bad.example")).toBeInTheDocument();
 
     await u.click(screen.getByRole("button", { name: "Unblock" }));
     await waitFor(() => expect(requestLog(fetchMock)).toContain("DELETE /api/v1/friends/blocks/u9"));

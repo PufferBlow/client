@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { AuthArt } from "../../components/auth/AuthArt";
 import { resolveInstance } from "../../services/instance";
 import { jsonResponse, routeFetch } from "../../test/helpers";
@@ -97,10 +97,9 @@ describe("the login screen", () => {
     expect(screen.queryByText("Found")).not.toBeInTheDocument();
   });
 
-  it("offers a passkey button that is off until instances support it", async () => {
+  it("offers no passkey button while no instance supports passkeys", async () => {
     renderInLayout();
-    const passkey = await screen.findByRole("button", { name: /Use a passkey/ });
-    expect(passkey).toBeDisabled();
-    await waitFor(() => expect(passkey).toHaveAttribute("title", expect.stringContaining("not available")));
+    await screen.findByRole("button", { name: /Sign in/ });
+    expect(screen.queryByRole("button", { name: /passkey/ })).not.toBeInTheDocument();
   });
 });

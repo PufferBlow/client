@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
-import { ArrowRight, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { Panel, StatCard, Tag } from "../../components/control-panel/Panel";
 import { ErrorState, LoadingState } from "@pufferblow/spines";
 import { useChannels } from "../../features/channels/hooks";
@@ -49,14 +48,13 @@ export function OverviewSection() {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Members" value={formatCount(memberCount)} hint="Accounts on this server" />
+        <StatCard label="Members" value={formatCount(memberCount)} />
         <StatCard label="Online now" value={formatCount(onlineCount)} />
-        <StatCard label="Channels" value={formatCount(channels.data?.length)} hint="Text, voice and mixed" />
-        <StatCard label="Version" value={<span className="font-sans text-2xl">{info.version || "–"}</span>} />
+        <StatCard label="Channels" value={formatCount(channels.data?.length)} />
+        <StatCard label="Version" value={info.version || "–"} />
       </div>
 
-      <div className="grid flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel title="Server details" description="What members see when they join." grow>
+              <Panel title="Server details" description="What members see when they join.">
           <dl className="m-0">
             <DetailRow label="Name">{info.server_name}</DetailRow>
             <DetailRow label="Address">
@@ -71,29 +69,6 @@ export function OverviewSection() {
             <DetailRow label="Max attachments per message">{formatMegabytes(info.max_total_attachment_size)}</DetailRow>
           </dl>
         </Panel>
-
-        <Panel title="Jump to" description="The parts of the server you can manage." grow>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {(
-              [
-                ["channels", "Review channels"],
-                ["members", "Review members"],
-                ["settings", "Server settings"],
-              ] as const
-            ).map(([id, label]) => (
-              <li key={id}>
-                <Link
-                  to={`/control-panel/${id}`}
-                  className="flex h-10 items-center justify-between rounded-md px-3 text-sm text-text-secondary no-underline hover:bg-surface-tertiary hover:text-text"
-                >
-                  {label}
-                  <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
     </div>
   );
 }

@@ -64,13 +64,11 @@ export function InvitesSection() {
   const mode = data?.join_mode;
   return (
     <Panel
-      title="Invitations"
       description={
         mode === "open"
           ? "The server is open to everyone right now, so codes are not needed. They work once you set it to Invite only or Request to join (Settings, Who can join)."
           : "People join with a code. Make one for a friend, a group or an event, with limits if you want."
       }
-      grow
     >
       <div className="flex flex-col gap-4">
         <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_160px_auto]">

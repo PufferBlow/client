@@ -14,7 +14,7 @@ export function Group({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-/** One pick from a short list: white when chosen. */
+/** One pick from a short list: outlined when chosen, so the one white button on a screen stays the one that saves. */
 export function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <Toggle
@@ -22,7 +22,7 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
       pressed={selected}
       onPressedChange={onClick}
       className={`pb-label-button inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border-0 px-3 text-xs transition-colors duration-(--motion-fast) ${
-        selected ? "bg-text text-on-primary" : "bg-surface-tertiary text-text-body hover:bg-active"
+        selected ? "bg-active text-text shadow-[inset_0_0_0_1.5px_var(--color-text-tertiary)]" : "bg-surface-tertiary text-text-body hover:bg-active"
       }`}
     >
       {children}

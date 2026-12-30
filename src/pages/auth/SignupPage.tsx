@@ -107,10 +107,7 @@ export function SignupPage() {
   return (
     <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-[18px]">
       <div>
-        <div className="text-xs font-semibold text-primary">
-          Get started
-        </div>
-        <h1 className="mt-2 font-display text-2xl font-normal leading-[1.1] tracking-normal ">
+        <h1 className="m-0 font-display text-2xl font-normal leading-[1.1] tracking-normal ">
           Create your account
         </h1>
       </div>
