@@ -1,14 +1,16 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Globe, Lock, UserCheck, Users } from "lucide-react";
-import { Button, Input, Modal, SpaceIcon, Label } from "@pufferblow/spines";
+import { Globe, Lock, UserCheck } from "lucide-react";
+import { Button, Input, Modal, Label } from "@pufferblow/spines";
 import { previewAssetUrl, useDebounced, useInstancePreview } from "../../features/instance/preview";
 import type { JoinMode, ServerInfo } from "../../features/server/types";
+import { serverLookOf } from "../../lib/serverLook";
 import { homeOf, listAccounts, switchAccount } from "../../services/accounts";
 import { getActiveAccountId } from "../../services/auth";
 import { resolveInstance } from "../../services/instance";
 import { HomeSessionExpired, joinServer, resolveHome, WrongAddress } from "../../services/servers";
 import type { InstanceConfig } from "../../services/types";
 import { classifyAuthError } from "../../utils/authErrors";
+import { ServerCard } from "../server/ServerCard";
 
 const ACCESS: Record<JoinMode, { label: string; hint: string; icon: typeof Globe }> = {
   open: { label: "Open to everyone", hint: "You can join right away.", icon: Globe },
@@ -24,39 +26,21 @@ const ACCESS: Record<JoinMode, { label: string; hint: string; icon: typeof Globe
   },
 };
 
-const count = (n: number | null | undefined) =>
-  n === null || n === undefined ? null : n.toLocaleString();
-
-function ServerCard({ instance, info }: { instance: InstanceConfig; info: ServerInfo }) {
-  const members = count(info.members_count);
-  const online = count(info.online_members);
+/** The server as it says it looks, before joining it. */
+function FoundServer({ instance, info }: { instance: InstanceConfig; info: ServerInfo }) {
+  const id = info.server_id || instance.raw;
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-surface-secondary p-3">
-      <SpaceIcon
-        id={info.server_id || instance.raw}
-        name={info.server_name}
-        src={info.avatar_kind === "image" ? previewAssetUrl(instance, info.avatar_url) : undefined}
-        look={{ iconStyle: info.look?.icon_style as never, tone: info.look?.tone as never }}
-        size={48}
-      />
-      <div className="min-w-0 flex-1 leading-snug">
-        <div className="truncate text-base font-semibold">{info.server_name}</div>
-        <div className="truncate text-xs text-text-muted">{instance.raw}</div>
-        {info.server_description && (
-          <p className="m-0 mt-1 line-clamp-2 text-sm text-text-tertiary">
-            {info.server_description}
-          </p>
-        )}
-        {(members || online) && (
-          <p className="m-0 mt-1 flex items-center gap-1.5 text-xs text-text-muted">
-            <Users size={12} aria-hidden="true" />
-            {members && `${members} ${info.members_count === 1 ? "member" : "members"}`}
-            {members && online && " · "}
-            {online && `${online} online`}
-          </p>
-        )}
-      </div>
-    </div>
+    <ServerCard
+      label={info.server_name}
+      id={id}
+      name={info.server_name}
+      address={instance.raw}
+      look={serverLookOf(id, info.look)}
+      avatar={info.avatar_kind === "image" ? previewAssetUrl(instance, info.avatar_url) : null}
+      banner={info.banner_kind === "image" ? previewAssetUrl(instance, info.banner_url) : null}
+      info={info}
+      description={info.server_description}
+    />
   );
 }
 
@@ -191,7 +175,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
 
         {instance && info && !settling && (
           <>
-            <ServerCard instance={instance} info={info} />
+            <FoundServer instance={instance} info={info} />
             {ownServer ? (
               <p className="m-0 text-sm text-text-tertiary">That is your own server.</p>
             ) : alreadyJoined ? (

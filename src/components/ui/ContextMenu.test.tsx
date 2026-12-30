@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 
@@ -23,6 +24,19 @@ describe("ContextMenu", () => {
 
   it("focuses the first available action on open", () => {
     render(<ContextMenu x={0} y={0} label="m" entries={entries()} onClose={vi.fn()} />);
+    expect(screen.getByRole("menuitem", { name: "Copy text" })).toHaveFocus();
+  });
+
+  it("stays open in development, where everything mounts twice", async () => {
+    const onClose = vi.fn();
+    render(
+      <StrictMode>
+        <button autoFocus>before</button>
+        <ContextMenu x={0} y={0} label="m" entries={entries()} onClose={onClose} />
+      </StrictMode>,
+    );
+    await act(async () => {});
+    expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("menuitem", { name: "Copy text" })).toHaveFocus();
   });
 
@@ -132,7 +146,7 @@ describe("ContextMenu", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("returns focus to where it was when it closes", () => {
+  it("returns focus to where it was when it closes", async () => {
     const ui = (open: boolean) => (
       <div>
         <button>opener</button>
@@ -145,7 +159,7 @@ describe("ContextMenu", () => {
     rerender(ui(true));
     expect(screen.getByRole("menuitem", { name: "Copy text" })).toHaveFocus();
     rerender(ui(false));
-    expect(screen.getByText("opener")).toHaveFocus();
+    await waitFor(() => expect(screen.getByText("opener")).toHaveFocus());
   });
 
   it("removes its document listeners on unmount", () => {
