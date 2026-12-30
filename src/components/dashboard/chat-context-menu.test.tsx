@@ -226,14 +226,6 @@ describe("message context menu", () => {
     });
   });
 
-  it("stays open when the press that opened it then focuses the message", async () => {
-    await open();
-    rightClick("second");
-    await act(async () => rowOf("second").focus());
-    expect(menu()).toBeInTheDocument();
-    expect(menu()).toContainElement(document.activeElement as HTMLElement);
-  });
-
   it("does not offer editing a forwarded message, whose words are someone else's", async () => {
     await open({}, profile(), [msg("m1", "passed on", { sender_user_id: "me", sender_username: "ada", forwarded_from_message_id: "x" })]);
     rightClick("passed on");

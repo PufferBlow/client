@@ -14,11 +14,6 @@ export type MenuEntry =
   | { kind: "choices"; id: string; label: string; choices: { id: string; label: string; content: ReactNode; pressed?: boolean; onSelect: () => void }[] }
   | { kind: "separator"; id: string };
 
-/** How long after opening the press that opened the menu can still move the focus. */
-const OPENING_MS = 150;
-
-const focusFirst = (menu: HTMLElement | null) => menu?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
-
 export interface ContextMenuProps {
   /** Where the pointer was (or the anchor's corner), in viewport coordinates. */
   x: number;
@@ -69,8 +64,6 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
     };
   }, []);
 
-  const [openedAt] = useState(() => performance.now());
-
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Tab") return onClose();
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -98,15 +91,6 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
         onKeyDown={onKeyDown}
         onContextMenu={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
-        // On Linux and macOS the menu opens as the button goes down, and the press then focuses what is under it. That is
-        // not someone leaving the menu, which would close it as soon as it opened.
-        onFocusOutside={(e) => {
-          if (performance.now() - openedAt > OPENING_MS) return;
-          e.preventDefault();
-          focusFirst(menu.current);
-        }}
-        // Letting go of that same press over an entry must not pick it.
-        onPointerUpCapture={(e) => e.button === 2 && e.stopPropagation()}
       >
         {entries.map((entry) => {
           if (entry.kind === "separator") return <DropdownMenuSeparator key={entry.id} />;
@@ -152,7 +136,7 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
 
 function FocusFirst({ menu }: { menu: React.RefObject<HTMLDivElement | null> }) {
   useEffect(() => {
-    focusFirst(menu.current);
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
   }, [menu]);
   return null;
 }

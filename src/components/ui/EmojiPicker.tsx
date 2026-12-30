@@ -176,8 +176,8 @@ export default function EmojiPicker({ onSelect, onCustom }: Props) {
   const { id: serverId, avatar, look } = useServerAppearance();
   const { data: server } = useServerInfo();
   const serverName = server?.server_name ?? "This server";
-  const { iconStyle, tone: serverTone } = look;
-  const serverIcon = useMemo(() => <SpaceIcon id={serverId} name={serverName} src={avatar} look={{ iconStyle, tone: serverTone }} size={20} />, [serverId, serverName, avatar, iconStyle, serverTone]);
+  const { iconStyle, tone: serverTone, face } = look.icon;
+  const serverIcon = useMemo(() => <SpaceIcon id={serverId} name={serverName} src={avatar} look={{ iconStyle, tone: serverTone, face }} size={20} />, [serverId, serverName, avatar, iconStyle, serverTone, face]);
   const wantsCustom = onCustom !== undefined;
   const { data: catalog } = useCatalog(wantsCustom);
 
