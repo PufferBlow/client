@@ -240,7 +240,7 @@ const VALUES: Record<string, Record<string, string>> = {
 const EMPTY: Record<string, string> = { audio_quality: "Server default", category: "No category" };
 /** Choices from a short list, stored as a bare word. Unset, they are what the server's own look gives. */
 const CHOICES =
-  /^(tone2?|theme|name_font|icon_(style|face)|banner_(pattern|fill|height|focus|line|kind)|avatar_kind|badge_(tone|glyph))$/;
+  /^(tone2?|theme|name_font|icon_(style|face)|banner_(pattern|fill|height|focus|line|kind)|avatar_kind|badge_(tone|glyph)|audio_quality)$/;
 const OFF_AT_ZERO: Record<string, string> = { slow_mode_seconds: "Off", user_limit: "No limit" };
 
 /** A value as someone would say it: "On", "10 MB", "Nothing". */
