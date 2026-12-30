@@ -1,6 +1,7 @@
 import { Select } from "../ui/Select";
+import { ChoiceRow } from "../ui/ChoiceRow";
 import { useState, type FormEvent } from "react";
-import { Button, Input, Modal, Checkbox, RadioGroup, RadioGroupItem, Label } from "@pufferblow/spines";
+import { Button, Input, Modal, Checkbox, Label } from "@pufferblow/spines";
 import type { NewChannel } from "../../features/channels/api";
 import { useCategories } from "../../features/channels/categories";
 import { TOPIC_MAX } from "../../features/channels/types";
@@ -81,25 +82,12 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
 
         {channel ? (
           <p className="m-0 text-sm text-text-tertiary">
-            Type: {TYPES.find((t) => t.value === channel.channel_type)?.label}. It can't be changed; delete and recreate the channel to switch.
+            This is a {TYPES.find((t) => t.value === channel.channel_type)?.label.toLowerCase()} channel. The type can't be changed later.
           </p>
         ) : (
           <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
             <legend className="mb-1.5 p-0 text-sm text-text-secondary">Type</legend>
-            <RadioGroup value={type} onValueChange={(next) => setType(next as typeof type)} className="flex gap-2">
-              {TYPES.map((t) => (
-                <Label
-                  key={t.value}
-                  className={[
-                    "flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl border text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus",
-                    type === t.value ? "border-primary/60 bg-primary/10 text-text" : "border-border text-text-secondary hover:border-border-secondary",
-                  ].join(" ")}
-                >
-                  <RadioGroupItem value={t.value} className="sr-only" />
-                  {t.label}
-                </Label>
-              ))}
-            </RadioGroup>
+            <ChoiceRow label="Type" value={type} onChange={setType} options={TYPES} />
           </fieldset>
         )}
 

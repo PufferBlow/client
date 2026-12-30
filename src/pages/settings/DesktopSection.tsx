@@ -1,6 +1,5 @@
-import { Button } from "@pufferblow/spines";
-import { Switch } from "../../components/auth/AuthFields";
-import { SettingsCard } from "../../components/settings/SettingsParts";
+import { Button, Progress } from "@pufferblow/spines";
+import { SettingsCard, SwitchRow } from "../../components/settings/SettingsParts";
 import { useDesktopSettings, useUpdates } from "../../features/desktop/hooks";
 import type { UpdateState } from "../../../electron/updates";
 
@@ -14,7 +13,7 @@ function describe(state: UpdateState | null): string {
     case "downloading":
       return `Downloading ${state.version}… ${state.percent}%`;
     case "ready":
-      return `${state.version} is ready. Restart to use it, or it installs the next time you quit.`;
+      return `${state.version} is ready. It installs when you restart or quit.`;
     case "error":
       return `Couldn't check for updates: ${state.message}`;
     case "idle":
@@ -30,29 +29,31 @@ export function DesktopSection() {
 
   return (
     <>
-      <SettingsCard title="Tray" description="Pufferblow keeps a tray icon while it runs.">
-        <Switch checked={settings?.closeToTray ?? true} onChange={(closeToTray) => void update({ closeToTray })}>
-          Closing the window hides Pufferblow to the tray. Quit from the tray icon.
-        </Switch>
+      <SettingsCard title="Window">
+        <SwitchRow
+          label="Keep running when closed"
+          hint="Closing the window hides Pufferblow to the tray. Quit from the tray icon."
+          checked={settings?.closeToTray ?? true}
+          onChange={(closeToTray) => void update({ closeToTray })}
+        />
+        {window.electron?.platform !== "linux" && (
+          <SwitchRow
+            label="Open at sign-in"
+            hint="Start Pufferblow when you sign in to this computer."
+            checked={settings?.openAtLogin ?? false}
+            onChange={(openAtLogin) => void update({ openAtLogin })}
+          />
+        )}
       </SettingsCard>
 
-      {window.electron?.platform !== "linux" && (
-        <SettingsCard title="Startup" description="Takes effect in the installed app.">
-          <Switch checked={settings?.openAtLogin ?? false} onChange={(openAtLogin) => void update({ openAtLogin })}>
-            Start Pufferblow when you sign in to this computer.
-          </Switch>
-        </SettingsCard>
-      )}
-
-      <SettingsCard
-        title="Updates"
-        description="New versions download in the background while you use the app, and install when you restart."
-      >
-        <p className="m-0 text-sm text-text-body" role="status">
-          {settings ? `Pufferblow ${settings.version}. ` : ""}
-          {describe(state)}
-        </p>
-        <div className="flex gap-2">
+      <SettingsCard title="Updates">
+        <div className="flex items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-sm font-medium text-text">Pufferblow {settings?.version}</p>
+            <p className="m-0 mt-0.5 text-sm text-text-tertiary" role="status">
+              {describe(state)}
+            </p>
+          </div>
           {state?.status === "ready" ? (
             <Button onClick={() => void install()}>Restart to update</Button>
           ) : (
@@ -61,6 +62,7 @@ export function DesktopSection() {
             </Button>
           )}
         </div>
+        {state?.status === "downloading" && <Progress value={state.percent} aria-label="Download progress" />}
       </SettingsCard>
     </>
   );

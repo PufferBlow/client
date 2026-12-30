@@ -1,4 +1,7 @@
 import { useEffect, useRef } from "react";
+import { isRunning, useCall } from "../../features/calls/callContext";
+import { useCallPlace, useCallShownIn } from "../../features/calls/places";
+import { CallStrip } from "./CallParts";
 import { UserPanel } from "./UserPanel";
 import { VoiceCard } from "./VoiceCard";
 
@@ -9,6 +12,11 @@ import { VoiceCard } from "./VoiceCard";
  */
 export function UserDock() {
   const dock = useRef<HTMLDivElement>(null);
+
+  const call = useCall();
+  useCallPlace("dock");
+  const inConversation = useCallShownIn("conversation");
+  const showCall = isRunning(call) && !inConversation;
 
   useEffect(() => {
     const element = dock.current;
@@ -26,6 +34,11 @@ export function UserDock() {
 
   return (
     <div ref={dock} data-dock className="pointer-events-auto rounded-lg bg-surface-secondary shadow-modal">
+      {showCall && (
+        <div className="border-b border-border-secondary">
+          <CallStrip />
+        </div>
+      )}
       <VoiceCard />
       <UserPanel />
     </div>

@@ -1,5 +1,5 @@
 import { useChannelAdmin } from "../../features/channels/hooks";
-import type { Channel, ChannelType } from "../../features/channels/types";
+import { hasText, type Channel, type ChannelType } from "../../features/channels/types";
 import { classifyAuthError } from "../../utils/authErrors";
 import { Button, Modal } from "@pufferblow/spines";
 import { ChannelForm } from "./ChannelForm";
@@ -90,7 +90,7 @@ function ActiveDialog({ dialog, onClose, onDeleted, onDone }: Props & { dialog: 
     <Modal
       isOpen
       onClose={onClose}
-      title={`Delete ${channel.channel_name}?`}
+      title={`Delete ${hasText(channel) ? "#" : ""}${channel.channel_name}?`}
       description="This removes the channel and its messages for everyone. It can't be undone."
       footer={
         <>
@@ -98,7 +98,7 @@ function ActiveDialog({ dialog, onClose, onDeleted, onDone }: Props & { dialog: 
             Cancel
           </Button>
           <Button
-            variant="danger"
+            variant="destructive"
             loading={remove.isPending}
             onClick={() =>
               remove.mutate(channel.channel_id, {

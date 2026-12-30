@@ -7,7 +7,7 @@ const preview = (message: Message) => (message.text.trim() || (message.attachmen
 
 function MessagePreview({ message }: { message: Message }) {
   return (
-    <blockquote className="m-0 mb-1 rounded-lg border-l-2 border-border bg-background/50 px-3 py-2 text-sm text-text-secondary">
+    <blockquote className="m-0 mb-1 rounded-md bg-surface-secondary px-3 py-2 text-sm text-text-secondary">
       <span className="font-semibold text-text">{message.authorName}</span>
       <span className="block break-words">{preview(message)}</span>
     </blockquote>
@@ -35,7 +35,7 @@ export function DeleteMessageDialog({ message, busy, error, onConfirm, onClose }
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" loading={busy} onClick={onConfirm}>
+          <Button variant="destructive" loading={busy} onClick={onConfirm}>
             Delete
           </Button>
         </>
@@ -91,7 +91,7 @@ export function ReportMessageDialog({ message, busy, error, onSubmit, onClose }:
             onChange={(e) => setDescription(e.target.value)}
             maxLength={500}
             rows={3}
-            className="resize-none rounded-xl border border-border bg-surface-secondary px-3 py-2 text-sm text-text outline-none focus:border-primary/60"
+            className="resize-none rounded-md border-0 bg-surface-secondary px-3 py-2 text-sm text-text outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />
         </Label>
         {error && (

@@ -2,8 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AtSign, Check, Copy, Plus, X } from "lucide-react";
 import { useNavigate } from "react-router";
-import { AuthField, PasswordField, Switch } from "../../components/auth/AuthFields";
-import { FeedbackLine, SettingsCard } from "../../components/settings/SettingsParts";
+import { AuthField, PasswordField } from "../../components/auth/AuthFields";
+import { FeedbackLine, SettingsCard, SwitchRow } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
 import { Button } from "@pufferblow/spines";
 import { Avatar } from "../../components/dashboard/Avatar";
@@ -252,17 +252,17 @@ function DeviceAccountsCard() {
 function SoundsCard() {
   const [on, setOn] = useState(soundsEnabled);
   return (
-    <SettingsCard title="Sounds" description="Calls ringing, answered and ended, joining and leaving a voice channel, and being pinged.">
-      <Switch
+    <SettingsCard title="Sounds">
+      <SwitchRow
+        label="Play sounds"
+        hint="For calls, people joining and leaving voice channels, and pings."
         checked={on}
         onChange={(next) => {
           setSoundsEnabled(next);
           setOn(next);
           if (next) playSound("ping");
         }}
-      >
-        Play sounds
-      </Switch>
+      />
     </SettingsCard>
   );
 }

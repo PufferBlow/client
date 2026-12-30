@@ -309,14 +309,14 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sendingTo && onClose()}>
-      <DialogContent aria-describedby={undefined} className="w-full max-w-sm rounded-2xl border border-border-secondary bg-surface p-5 text-text shadow-modal" overlayClassName="z-[60]">
+      <DialogContent aria-describedby={undefined} className="max-w-sm text-text" overlayClassName="z-[60]">
         <div className="mb-1 flex items-center justify-between">
-          <DialogTitle className="m-0 font-sans text-base font-semibold">Forward to</DialogTitle>
+          <DialogTitle>Forward to</DialogTitle>
           <Button variant="plain" type="button" aria-label="Cancel" title="Cancel" onClick={onClose} disabled={sendingTo !== null} className="grid h-8 w-8 place-items-center rounded-lg border-0 bg-transparent text-text-secondary hover:bg-hover hover:text-text disabled:opacity-40">
             <X size={16} aria-hidden="true" />
           </Button>
         </div>
-        <p className="m-0 mb-3 text-xs text-text-muted">Posted as a new message, with its text and attachments.</p>
+        <p className="m-0 mb-4 text-sm text-text-tertiary">Posted as a new message, with its text and attachments.</p>
         {failure && (
           <p role="alert" className="m-0 mb-2 text-sm text-error">
             {failure}
@@ -325,8 +325,8 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
 
         {channels.length > 0 && (
           <>
-            <h3 className="m-0 px-2.5 pb-1 text-xs font-bold text-text-muted">Channels</h3>
-            <ul className="m-0 mb-2 flex max-h-40 list-none flex-col gap-0.5 overflow-y-auto p-0">
+            <h3 className="pb-section-label m-0 pb-1 text-text-tertiary">Channels</h3>
+            <ul className="-mx-2.5 mb-3 mt-0 flex max-h-40 list-none flex-col gap-0.5 overflow-y-auto p-0">
               {channels.map((channel) => (
                 <li key={channel.channel_id}>
                   <Button variant="plain"
@@ -335,7 +335,9 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
                     onClick={() => void forward({ channelId: channel.channel_id }, `channel:${channel.channel_id}`, `#${channel.channel_name}`)}
                     className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-sm text-text outline-none hover:bg-hover focus-visible:bg-hover disabled:opacity-50"
                   >
-                    <Hash size={16} aria-hidden="true" className="shrink-0 text-text-muted" />
+                    <span className="grid w-7 shrink-0 place-items-center text-text-muted">
+                      <Hash size={16} aria-hidden="true" />
+                    </span>
                     <span className="min-w-0 flex-1 truncate">{channel.channel_name}</span>
                     {sendingTo === `channel:${channel.channel_id}` && <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin" />}
                   </Button>
@@ -345,7 +347,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
           </>
         )}
 
-        <h3 className="m-0 px-2.5 pb-1 text-xs font-bold text-text-muted">Direct messages</h3>
+        <h3 className="pb-section-label m-0 pb-1 text-text-tertiary">Direct messages</h3>
         {isPending ? (
           <LoadingState message="Loading conversations…" />
         ) : error ? (
@@ -355,7 +357,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
         ) : conversations.length === 0 ? (
           <p className="m-0 py-3 text-sm text-text-secondary">No conversations yet. Enter an address below.</p>
         ) : (
-          <ul className="m-0 flex max-h-56 list-none flex-col gap-0.5 overflow-y-auto p-0">
+          <ul className="-mx-2.5 my-0 flex max-h-56 list-none flex-col gap-0.5 overflow-y-auto p-0">
             {conversations.map((conversation) => {
               const peer = peerHandle({ username: conversation.peerUsername, host: conversation.peerHost }, me?.origin_server);
               const remote = peer.includes("@");
@@ -381,7 +383,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
         )}
 
         <form
-          className="mt-3 flex items-center gap-2 border-t border-border-secondary pt-3"
+          className="mt-4 flex items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             const peer = address.trim();
@@ -398,7 +400,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="min-w-0 flex-1 rounded-lg border border-border-secondary bg-surface-secondary px-3 py-2 text-sm text-text outline-none placeholder:text-text-muted focus-visible:border-focus"
+            className="min-w-0 flex-1 h-9 rounded-md border-0 bg-surface-secondary px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-focus"
           />
           <Button variant="plain"
             type="submit"

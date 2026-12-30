@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import { CallOverlay } from "../../components/dashboard/CallOverlay";
+import { CallPanel } from "../../components/dashboard/CallPanel";
+import { UserDock } from "../../components/dashboard/UserDock";
 import { jsonResponse, requestLog, routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
 import { useCall } from "./callContext";
@@ -118,6 +120,38 @@ describe("incoming calls", () => {
   });
 });
 
+describe("where a running call shows", () => {
+  const dial = async (peerId: string, dock = false) => {
+    backend();
+    const { user } = renderWithProviders(
+      <CallProvider deps={deps} keyStore={memoryKeyStore()} pinStore={() => memoryPinStore()}>
+        <Dial />
+        {dock && <UserDock />}
+        <CallPanel peerId={peerId} peerAvatarUrl={null} />
+        <CallOverlay />
+      </CallProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "dial" }));
+  };
+
+  it("in its own conversation, once and with no card over it", async () => {
+    await dial("u2");
+    expect(await screen.findAllByRole("status", { name: "Call with grace" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Cancel call" })).toHaveLength(1);
+  });
+
+  it("on the user card while another conversation is open", async () => {
+    await dial("someone-else", true);
+    const strip = await screen.findByRole("status", { name: "Call with grace" });
+    expect(strip.closest("[data-dock]")).not.toBeNull();
+  });
+
+  it("as a card of its own where there is neither", async () => {
+    await dial("someone-else");
+    expect(await screen.findByRole("status", { name: "Call with grace" })).toHaveTextContent("Calling…");
+  });
+});
+
 describe("outgoing calls", () => {
   it("rings the other person, then offers once they accept, signed", async () => {
     const fetchMock = backend();
@@ -127,6 +161,8 @@ describe("outgoing calls", () => {
     expect(await screen.findByRole("status", { name: "Call with grace" })).toHaveTextContent("Calling…");
     expect(requestLog(fetchMock)).toContain("POST /api/v1/dm-calls/u2/invite");
     expect(requestLog(fetchMock)).not.toContain("POST /api/v1/dm-calls/call-1/signal"); // nothing is offered while it rings
+    // The offer is made by an engine that needs our key first; an answer cannot come before that outside a test.
+    await waitFor(() => expect(requestLog(fetchMock)).toContain("PUT /api/v1/identity-keys"));
 
     act(() => callSignals.emit({ kind: "accepted", callId: "call-1" }));
 
