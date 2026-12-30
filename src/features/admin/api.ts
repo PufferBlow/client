@@ -12,12 +12,21 @@ export interface Role {
   role_id: string;
   role_name: string;
   privileges_ids: string[];
-  /** Built in: owner, admin, moderator and member cannot be edited or deleted. */
+  /** Comes with every server: owner, moderator and user. */
   is_system: boolean;
+  /** Instances from before these were sent let nobody edit a built-in role, or delete one people hold. */
+  can_edit?: boolean;
+  can_delete?: boolean;
   user_count: number;
   /** The mark after the name of whoever holds the role; instances before role badges send none. */
   badge?: RoleBadgeData | null;
 }
+
+/** The role everyone has: what it allows, every member can do. */
+export const EVERYONE_ROLE_ID = "user";
+
+export const mayEditRole = (role: Role) => role.can_edit ?? !role.is_system;
+export const mayDeleteRole = (role: Role) => role.can_delete ?? (!role.is_system && role.user_count === 0);
 
 export interface Privilege {
   privilege_id: string;

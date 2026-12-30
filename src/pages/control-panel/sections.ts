@@ -26,6 +26,8 @@ export interface ControlPanelSection {
   description: string;
   /** Sections without a built screen show a "coming soon" panel. */
   planned?: string[];
+  /** The screen draws its own title, because it has pages of its own under it. */
+  ownTitle?: boolean;
 }
 
 export const SECTIONS = [
@@ -47,7 +49,8 @@ export const SECTIONS = [
     id: "roles",
     label: "Roles",
     icon: Key,
-    description: "Decide who can do what.",
+    description: "Give people a title, a badge, or a hand in running the server.",
+    ownTitle: true,
   },
   { id: "peers", label: "Peers", icon: Globe, description: "The instances this one federates with, and the rules for each." },
   {
