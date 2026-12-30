@@ -52,8 +52,18 @@ class FakePeer {
   constructor(public config: RTCConfiguration) {
     FakePeer.last = this;
   }
+  sender = {
+    parameters: { encodings: [{}] as { maxBitrate?: number }[] },
+    getParameters() {
+      return structuredClone(this.parameters);
+    },
+    async setParameters(next: { encodings: { maxBitrate?: number }[] }) {
+      this.parameters = next;
+    },
+  };
   addTrack(track: unknown) {
     this.tracks.push(track);
+    return this.sender;
   }
   async createOffer() {
     return { type: "offer", sdp: "local-offer" };
@@ -123,8 +133,8 @@ describe("VoiceTransport", () => {
     },
   });
 
-  const start = async () => {
-    const transport = new VoiceTransport(grant, { userId: "me", username: "ada" }, events, makeDeps());
+  const start = async (over: Partial<VoiceSessionGrant> = {}) => {
+    const transport = new VoiceTransport({ ...grant, ...over }, { userId: "me", username: "ada" }, events, makeDeps());
     const connecting = transport.connect();
     await flush();
     FakeSocket.last.open();
@@ -146,6 +156,20 @@ describe("VoiceTransport", () => {
     stopWatching = vi.fn<() => void>();
   });
   afterEach(() => vi.useRealTimers());
+
+  it("sends the microphone at the channel's sound quality once the server has answered", async () => {
+    await start({ audioKbps: 24 });
+    FakeSocket.last.receive({ type: "answer", session_id: "s", answer: { type: "answer", sdp: "remote" } });
+    await flush();
+    expect(FakePeer.last.sender.parameters.encodings).toEqual([{ maxBitrate: 24_000 }]);
+  });
+
+  it("leaves the rate to the browser when the instance gives none", async () => {
+    await start();
+    FakeSocket.last.receive({ type: "answer", session_id: "s", answer: { type: "answer", sdp: "remote" } });
+    await flush();
+    expect(FakePeer.last.sender.parameters.encodings).toEqual([{}]);
+  });
 
   it("connects with the one-time token in the URL, offers the microphone and joins", async () => {
     await start();

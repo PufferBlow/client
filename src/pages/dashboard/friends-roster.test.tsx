@@ -25,7 +25,7 @@ const backend = (extra: Record<string, unknown> = {}) =>
     "GET /api/v1/friends/requests": { incoming: [], outgoing: [] },
     "GET /api/v1/friends/blocks": { blocks: [] },
     "POST /api/v1/channels/list/": { channels: [{ channel_id: "v1", channel_name: "Ranked Grind", channel_type: "voice", is_private: false, created_at: "t" }] },
-    "GET /api/v2/voice/channels/v1/participants": { participants: [{ user_id: "u1", username: "grace", is_muted: false, is_deafened: false, is_speaking: true }] },
+    "GET /api/v1/voice/channels/v1/participants": { participants: [{ user_id: "u1", username: "grace", is_muted: false, is_deafened: false, is_speaking: true }] },
     "GET /api/v1/dms/conversations": { conversations: [] },
     ...extra,
   });
@@ -55,7 +55,7 @@ describe("friends: instances and who is active", () => {
   });
 
   it("leaves the panel out when nobody is in a room", async () => {
-    backend({ "GET /api/v2/voice/channels/v1/participants": { participants: [] } });
+    backend({ "GET /api/v1/voice/channels/v1/participants": { participants: [] } });
     render();
     await within(main()).findByText("grace");
     expect(screen.queryByRole("complementary", { name: "Active now" })).not.toBeInTheDocument();

@@ -1,8 +1,8 @@
 import { authed } from "../../services/authed";
 import type { IceServer, QualityProfile, VoiceParticipant, VoiceSessionGrant } from "./types";
 
-const channelPath = (channelId: string) => `/api/v2/voice/channels/${encodeURIComponent(channelId)}`;
-const sessionPath = (sessionId: string) => `/api/v2/voice/sessions/${encodeURIComponent(sessionId)}`;
+const channelPath = (channelId: string) => `/api/v1/voice/channels/${encodeURIComponent(channelId)}`;
+const sessionPath = (sessionId: string) => `/api/v1/voice/sessions/${encodeURIComponent(sessionId)}`;
 
 interface JoinResponse {
   session_id: string;
@@ -12,11 +12,16 @@ interface JoinResponse {
   ice_servers?: IceServer[];
   participant_count?: number;
   quality_profile?: QualityProfile;
+  media_quality?: { audio?: { profiles?: Partial<Record<QualityProfile, { bitrate_kbps?: number }>> } };
 }
 
-/** Create the channel's voice session or join it. The grant is good for one connection to the media server. */
-export async function joinVoiceSession(channelId: string, qualityProfile: QualityProfile = "balanced"): Promise<VoiceSessionGrant> {
-  const res = await authed.body<JoinResponse>("POST", `${channelPath(channelId)}/sessions`, { quality_profile: qualityProfile });
+/**
+ * Create the channel's voice session or join it. The grant is good for one connection to the media server. The quality
+ * is the channel's own, or the instance's when the channel has none and nothing is asked for here.
+ */
+export async function joinVoiceSession(channelId: string, qualityProfile?: QualityProfile): Promise<VoiceSessionGrant> {
+  const res = await authed.body<JoinResponse>("POST", `${channelPath(channelId)}/sessions`, qualityProfile ? { quality_profile: qualityProfile } : {});
+  const quality = res.quality_profile ?? qualityProfile ?? "balanced";
   return {
     sessionId: res.session_id,
     channelId: res.channel_id,
@@ -24,7 +29,8 @@ export async function joinVoiceSession(channelId: string, qualityProfile: Qualit
     signalingUrl: res.signaling_url,
     iceServers: res.ice_servers ?? [],
     participantCount: res.participant_count ?? 0,
-    qualityProfile: res.quality_profile ?? qualityProfile,
+    qualityProfile: quality,
+    audioKbps: res.media_quality?.audio?.profiles?.[quality]?.bitrate_kbps ?? null,
   };
 }
 

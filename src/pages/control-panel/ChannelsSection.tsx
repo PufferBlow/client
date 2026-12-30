@@ -1,15 +1,14 @@
 import { useState } from "react";
-import { Hash, Lock, Pencil, Plus, Trash2, Volume2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { Button, EmptyState, ErrorState, LoadingState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@pufferblow/spines";
 import { useCategories } from "../../features/channels/categories";
 import { useChannels } from "../../features/channels/hooks";
-import type { Channel } from "../../features/channels/types";
+import { TYPE_LABEL } from "../../features/channels/types";
+import { ChannelIcon } from "../../components/channels/ChannelIcon";
 import { classifyAuthError } from "../../utils/authErrors";
 import { ChannelDialogs, type ChannelDialog } from "../../components/channels/ChannelDialogs";
 import { CategoriesPanel } from "./CategoriesPanel";
-
-const TYPE_LABEL: Record<Channel["channel_type"], string> = { text: "Text", voice: "Voice", mixed: "Text + voice" };
 
 const formatDate = (iso: string) => {
   const date = new Date(iso);
@@ -57,12 +56,11 @@ export function ChannelsSection() {
             </TableHeader>
             <TableBody>
               {data.map((channel) => {
-                const Icon = channel.channel_type === "voice" ? Volume2 : channel.is_private ? Lock : Hash;
                 return (
                   <TableRow key={channel.channel_id}>
                     <TableCell>
                       <span className="inline-flex items-center gap-2 font-semibold">
-                        <Icon size={15} className="text-text-tertiary" aria-hidden="true" />
+                        <ChannelIcon type={channel.channel_type} isPrivate={channel.is_private} size={15} className="text-text-tertiary" />
                         {channel.channel_name}
                       </span>
                     </TableCell>
