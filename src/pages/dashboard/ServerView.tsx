@@ -57,7 +57,7 @@ export function ServerView() {
   let main: ReactNode;
   if (isPending) {
     main = <MainPane><LoadingState message="Loading channels…" shape="messages" /></MainPane>;
-  } else if (error) {
+  } else if (error && !channels) {
     main = (
       <MainPane>
         <ErrorState title="Couldn't load channels" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />

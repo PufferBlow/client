@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, ErrorState, Input, LoadingState, RoleBadge, type RoleBadgeData, sameBadge } from "@pufferblow/spines";
+import { Button, ErrorState, Input, LoadingState, RoleBadge, type RoleBadgeData, sameBadge, Checkbox, Label } from "@pufferblow/spines";
 import type { Privilege, Role } from "../../features/admin/api";
 import { usePrivileges, useRoleAdmin, useRoles } from "../../features/admin/hooks";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -56,10 +56,10 @@ function RoleEditor({ role, privileges, onDone }: { role: Role | null; privilege
 
   return (
     <div className="flex flex-col gap-5">
-      <label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+      <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
         Role name
         <Input aria-label="Role name" value={name} maxLength={40} disabled={readOnly} onChange={(e) => setName(e.target.value)} />
-      </label>
+      </Label>
 
       {readOnly && <p className="m-0 text-[13px] text-text-tertiary">This role is built in, so it cannot be changed or deleted. It grants what is ticked below.</p>}
 
@@ -91,16 +91,10 @@ function RoleEditor({ role, privileges, onDone }: { role: Role | null; privilege
             <legend className="pb-section-label mb-2 p-0">{label(category)}</legend>
             <div className="grid gap-1.5 sm:grid-cols-2">
               {items.map((p) => (
-                <label key={p.privilege_id} className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-[13.5px] text-text-body has-[:disabled]:cursor-default">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-[var(--color-primary)]"
-                    checked={picked.has(p.privilege_id)}
-                    disabled={readOnly}
-                    onChange={() => toggle(p.privilege_id)}
-                  />
+                <Label key={p.privilege_id} className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-[13.5px] text-text-body has-[:disabled]:cursor-default">
+                  <Checkbox checked={picked.has(p.privilege_id)} disabled={readOnly} onCheckedChange={() => toggle(p.privilege_id)} />
                   {p.privilege_name}
-                </label>
+                </Label>
               ))}
             </div>
           </fieldset>
@@ -172,7 +166,7 @@ export function RolesSection() {
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {roles.data.map((role) => (
             <li key={role.role_id}>
-              <button
+              <Button variant="plain"
                 type="button"
                 aria-pressed={editing === role.role_id}
                 onClick={() => setSelected(role.role_id)}
@@ -188,7 +182,7 @@ export function RolesSection() {
                   </span>
                 </span>
                 {role.is_system && <Tag>Built in</Tag>}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

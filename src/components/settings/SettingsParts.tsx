@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AlertCircle, Check } from "lucide-react";
+import { Card, CardContent, CardDescription, CardTitle, Label, Textarea } from "@pufferblow/spines";
 
 export function SettingsCard({
   title,
@@ -11,11 +12,13 @@ export function SettingsCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-lg bg-surface-secondary p-5">
-      <h2 className="pb-title m-0 text-[22px]">{title}</h2>
-      {description && <p className="m-0 mt-1 text-[13px] text-text-tertiary">{description}</p>}
-      <div className="mt-4 flex flex-col gap-4">{children}</div>
-    </section>
+    <Card asChild padding="none" className="rounded-lg bg-surface-secondary p-5">
+      <section>
+        <CardTitle className="text-[22px]">{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+        <CardContent className="mt-4 flex flex-col gap-4">{children}</CardContent>
+      </section>
+    </Card>
   );
 }
 
@@ -51,14 +54,15 @@ export function TextArea({
   placeholder?: string;
 }) {
   return (
-    <label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+    <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
       <span className="flex justify-between">
         {label}
         <span className="text-text-muted">
           {value.length}/{maxLength}
         </span>
       </span>
-      <textarea
+      <Textarea
+        variant="plain"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         maxLength={maxLength}
@@ -66,6 +70,6 @@ export function TextArea({
         rows={4}
         className="resize-y rounded-xl border border-border-secondary bg-background px-3.5 py-3 text-[15px] text-text outline-none placeholder:text-text-muted focus:border-primary/55 focus:ring-4 focus:ring-primary/10"
       />
-    </label>
+    </Label>
   );
 }

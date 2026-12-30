@@ -17,7 +17,11 @@ export function notifyIncomingCall(name: string): () => void {
   try {
     if (typeof Notification === "undefined" || Notification.permission !== "granted" || !document.hidden) return () => undefined;
     const notification = new Notification(`${name} is calling`, { body: "Pufferblow · end-to-end encrypted call", tag: "pufferblow-call", requireInteraction: true });
-    notification.onclick = () => window.focus();
+    notification.onclick = () => {
+      // In the desktop app the window may be hidden in the tray, which focusing alone doesn't undo.
+      window.electron?.desktop?.show();
+      window.focus();
+    };
     return () => notification.close();
   } catch {
     return () => undefined;

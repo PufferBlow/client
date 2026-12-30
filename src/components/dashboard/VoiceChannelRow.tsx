@@ -6,6 +6,7 @@ import { useVoice } from "../../features/voice/voiceContext";
 import type { VoiceParticipant } from "../../features/voice/types";
 import type { Channel } from "../../features/channels/types";
 import { Avatar } from "./Avatar";
+import { Button } from "@pufferblow/spines";
 
 interface VoiceChannelRowProps {
   channel: Channel;
@@ -67,7 +68,7 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
     >
       {/* Its own box, so the buttons on the right centre on this line however long the roster below grows. */}
       <div className="relative">
-        <button
+        <Button variant="plain"
           type="button"
           aria-expanded={count > 0 ? open : undefined}
           aria-label={`${channel.channel_name}${connected ? ", connected" : ""}${inCall}`}
@@ -84,7 +85,7 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
             </time>
           )}
           {count > 0 && <Chevron size={12} className="shrink-0 text-text-muted" aria-hidden="true" />}
-        </button>
+        </Button>
         {count > 0 && (
           <span
             aria-hidden="true"
@@ -101,7 +102,7 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
             <span className="sr-only">Connected</span>
           </span>
         ) : (
-          <button
+          <Button variant="plain"
             type="button"
             disabled={connecting}
             aria-label={`Join voice channel ${channel.channel_name}${inCall}`}
@@ -110,7 +111,7 @@ export function VoiceChannelRow({ channel, onMenu, moreButton }: VoiceChannelRow
             className="absolute right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md bg-surface-secondary text-text-body hover:bg-active hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
           >
             <Phone size={14} aria-hidden="true" />
-          </button>
+          </Button>
         )}
         {moreButton}
       </div>

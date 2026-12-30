@@ -1,6 +1,6 @@
 import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
-import { Button, Input, Modal } from "@pufferblow/spines";
+import { Button, Input, Modal, Checkbox, RadioGroup, RadioGroupItem, Label } from "@pufferblow/spines";
 import type { NewChannel } from "../../features/channels/api";
 import { useCategories } from "../../features/channels/categories";
 import { TOPIC_MAX } from "../../features/channels/types";
@@ -51,12 +51,12 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
       description={channel ? "Rename it or change who can see it." : "Add a place for people to talk."}
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5">
+        <Label className="flex flex-col gap-1.5">
           <span className="text-[13px] text-text-secondary">Name</span>
           <Input value={name} onChange={(e) => setName(e.target.value)} error={nameError} autoFocus aria-label="Channel name" placeholder="general" />
-        </label>
+        </Label>
 
-        <label className="flex flex-col gap-1.5">
+        <Label className="flex flex-col gap-1.5">
           <span className="flex justify-between text-[13px] text-text-secondary">
             Topic
             <span className="text-text-muted">
@@ -64,10 +64,10 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
             </span>
           </span>
           <Input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={TOPIC_MAX} aria-label="Channel topic" placeholder="What is this channel for?" />
-        </label>
+        </Label>
 
         {categories.length > 0 && (
-          <label className="flex flex-col gap-1.5">
+          <Label className="flex flex-col gap-1.5">
             <span className="text-[13px] text-text-secondary">Category</span>
             <Select
               label="Channel category"
@@ -76,7 +76,7 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
               onChange={setCategoryId}
               options={[{ value: "", label: "No category" }, ...categories.map((c) => ({ value: c.category_id, label: c.name }))]}
             />
-          </label>
+          </Label>
         )}
 
         {channel ? (
@@ -86,30 +86,30 @@ export function ChannelForm({ channel, template, busy, error, onSubmit, onClose 
         ) : (
           <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
             <legend className="mb-1.5 p-0 text-[13px] text-text-secondary">Type</legend>
-            <div className="flex gap-2">
+            <RadioGroup value={type} onValueChange={(next) => setType(next as typeof type)} className="flex gap-2">
               {TYPES.map((t) => (
-                <label
+                <Label
                   key={t.value}
                   className={[
-                    "flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl border text-sm",
+                    "flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl border text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus",
                     type === t.value ? "border-primary/60 bg-primary/10 text-text" : "border-border text-text-secondary hover:border-border-secondary",
                   ].join(" ")}
                 >
-                  <input type="radio" name="channel-type" value={t.value} checked={type === t.value} onChange={() => setType(t.value)} className="sr-only" />
+                  <RadioGroupItem value={t.value} className="sr-only" />
                   {t.label}
-                </label>
+                </Label>
               ))}
-            </div>
+            </RadioGroup>
           </fieldset>
         )}
 
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
+        <Label className="flex items-start gap-3 text-sm">
+          <Checkbox checked={isPrivate} onCheckedChange={(checked) => setIsPrivate(checked === true)} className="mt-0.5" />
           <span>
             Private channel
             <span className="block text-[13px] text-text-tertiary">Only people you add can see it.</span>
           </span>
-        </label>
+        </Label>
 
         {error && (
           <p role="alert" className="m-0 text-[13px] text-error">

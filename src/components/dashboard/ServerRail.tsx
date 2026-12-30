@@ -13,11 +13,10 @@ import { useServerInfo } from "../../features/server/hooks";
 import { useServerAppearance } from "../../features/server/look";
 import { useMyProfile } from "../../features/users/hooks";
 import { isServerOwner } from "../../features/users/roles";
-import { useToast } from "../../hooks/useToast";
+import { showToast } from "../../lib/toast";
 import { useSortable } from "../../lib/useSortable";
-import { PufferblowBrand, SpaceIcon } from "@pufferblow/spines";
+import { PufferblowBrand, SpaceIcon, Button } from "@pufferblow/spines";
 import { usePublicHealth } from "../../features/health/hooks";
-import { ToastRegion } from "../ui/Toast";
 import { CountBadge } from "./Avatar";
 import { useServerMenu } from "./useSidebarMenus";
 import { AddServerDialog } from "./AddServerDialog";
@@ -61,8 +60,7 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
   const { data: unread } = useUnreadCounts();
   const { data: me } = useMyProfile();
   const isOwner = isServerOwner(me);
-  const { toast, show } = useToast();
-  const serverMenu = useServerMenu(show);
+  const serverMenu = useServerMenu(showToast);
 
   const muted = useMutedChannels();
   const pings = useChannelPings();
@@ -166,7 +164,7 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
       )}
 
       <div className="group/tile relative flex w-full justify-center">
-        <button
+        <Button variant="plain"
           type="button"
           aria-label="Join a server"
           title="Join a server"
@@ -174,7 +172,7 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
           className={`${iconTileBase} rounded-full bg-surface-secondary text-text-tertiary hover:rounded-lg hover:bg-surface-tertiary hover:text-text`}
         >
           <Plus size={20} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
       {mayDecide && (
@@ -193,7 +191,6 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
       )}
       {serverMenu.node}
       {adding && <AddServerDialog onClose={() => setAdding(false)} />}
-      <ToastRegion toast={toast} />
     </nav>
   );
 }

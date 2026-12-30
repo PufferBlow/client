@@ -131,7 +131,7 @@ function Row({ label, value, copy }: { label: string; value: string; copy?: bool
       <span className="w-28 shrink-0 text-[13px] text-text-tertiary">{label}</span>
       <span className="min-w-0 flex-1 break-all text-[14px] text-text">{value}</span>
       {copy && (
-        <button
+        <Button variant="plain"
           type="button"
           aria-label={`Copy ${label.toLowerCase()}`}
           title={`Copy ${label.toLowerCase()}`}
@@ -144,7 +144,7 @@ function Row({ label, value, copy }: { label: string; value: string; copy?: bool
           className="grid size-7 shrink-0 place-items-center rounded-md border-0 bg-transparent text-text-tertiary hover:bg-active hover:text-text"
         >
           {copied ? <Check size={14} className="text-success" aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -215,7 +215,7 @@ function DeviceAccountsCard() {
                   <Button size="sm" variant="secondary" onClick={() => void choose(account)}>
                     Switch
                   </Button>
-                  <button
+                  <Button variant="plain"
                     type="button"
                     aria-label={`Remove ${account.username} from this device`}
                     onClick={async () => {
@@ -225,7 +225,7 @@ function DeviceAccountsCard() {
                     className="grid size-7 place-items-center rounded-md border-0 bg-transparent text-text-muted hover:bg-active hover:text-text"
                   >
                     <X size={14} aria-hidden="true" />
-                  </button>
+                  </Button>
                 </>
               )}
             </li>

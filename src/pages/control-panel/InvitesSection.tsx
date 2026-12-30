@@ -1,10 +1,10 @@
+import { Select } from "../../components/ui/Select";
 import { useState, type FormEvent } from "react";
 import { Copy } from "lucide-react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
-import { tableClasses } from "../../components/control-panel/tableClasses";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, ErrorState, Input, LoadingState } from "@pufferblow/spines";
+import { Button, ErrorState, Input, LoadingState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@pufferblow/spines";
 import { useInviteAdmin, useInvites, type Invite } from "../../features/admin/access";
 import { copyToClipboard } from "../../lib/clipboard";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -76,13 +76,7 @@ export function InvitesSection() {
         <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_160px_auto]">
           <Input aria-label="Who is it for" placeholder="Who is it for? (optional)" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
           <Input aria-label="How many people can use it" placeholder="Uses" inputMode="numeric" value={uses} onChange={(e) => setUses(e.target.value.replace(/\D/g, "").slice(0, 6))} />
-          <select aria-label="When it expires" value={expiry} onChange={(e) => setExpiry(e.target.value)} className="h-11 rounded-md border border-border bg-surface-secondary px-3 text-sm text-text">
-            {EXPIRY.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Select label="When it expires" value={expiry} onChange={setExpiry} options={EXPIRY} className="h-11 text-sm" />
           <Button type="submit" loading={make.loading}>
             Make a code
           </Button>
@@ -96,33 +90,33 @@ export function InvitesSection() {
         ) : data.invites.length === 0 ? (
           <p className="pb-meta m-0 text-[13px]">No codes yet.</p>
         ) : (
-          <table className={tableClasses.table}>
-            <thead>
-              <tr>
-                <th scope="col" className={tableClasses.head}>Code</th>
-                <th scope="col" className={tableClasses.head}>For</th>
-                <th scope="col" className={`${tableClasses.head} text-right`}>Used</th>
-                <th scope="col" className={tableClasses.head}>Expires</th>
-                <th scope="col" className={tableClasses.head}>State</th>
-                <th scope="col" className={tableClasses.head}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Code</TableHead>
+                <TableHead scope="col">For</TableHead>
+                <TableHead scope="col" className="text-right">Used</TableHead>
+                <TableHead scope="col">Expires</TableHead>
+                <TableHead scope="col">State</TableHead>
+                <TableHead scope="col">
                   <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {data.invites.map((invite) => (
-                <tr key={invite.code} className={tableClasses.row}>
-                  <td className={`${tableClasses.cell} font-mono text-[13px] tracking-wider`}>{grouped(invite.code)}</td>
-                  <td className={`${tableClasses.cell} text-text-tertiary`}>{invite.note ?? ""}</td>
-                  <td className={`${tableClasses.cell} text-right tabular-nums`}>
+                <TableRow key={invite.code}>
+                  <TableCell className="font-mono text-[13px] tracking-wider">{grouped(invite.code)}</TableCell>
+                  <TableCell className="text-text-tertiary">{invite.note ?? ""}</TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {invite.uses}
                     {invite.max_uses !== null ? ` / ${invite.max_uses}` : ""}
-                  </td>
-                  <td className={`${tableClasses.cell} text-text-tertiary`}>{invite.expires_at ? new Date(invite.expires_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Never"}</td>
-                  <td className={tableClasses.cell}>
+                  </TableCell>
+                  <TableCell className="text-text-tertiary">{invite.expires_at ? new Date(invite.expires_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Never"}</TableCell>
+                  <TableCell>
                     <Tag tone={TONES[invite.state].tone}>{TONES[invite.state].label}</Tag>
-                  </td>
-                  <td className={`${tableClasses.cell} text-right`}>
+                  </TableCell>
+                  <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
                       <Button size="sm" variant="secondary" aria-label={`Copy code ${grouped(invite.code)}`} onClick={() => void copy(invite.code)}>
                         <Copy size={13} aria-hidden="true" />
@@ -134,11 +128,11 @@ export function InvitesSection() {
                         </Button>
                       )}
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
       </div>
     </Panel>

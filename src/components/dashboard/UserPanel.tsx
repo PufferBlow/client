@@ -6,6 +6,7 @@ import { useRememberAccount } from "../../features/users/useRememberAccount";
 import { useVoice } from "../../features/voice/voiceContext";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { Avatar } from "./Avatar";
+import { Button } from "@pufferblow/spines";
 
 const iconButton =
   "grid h-8 w-8 place-items-center rounded-md text-text-tertiary transition-colors duration-(--motion-fast) hover:bg-active hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:text-text-faint disabled:hover:bg-transparent";
@@ -21,7 +22,7 @@ export function UserPanel() {
   return (
     <div className="relative flex items-center gap-2.5 px-3 py-2.5">
       {me ? (
-        <button
+        <Button variant="plain"
           type="button"
           aria-label="Your profile"
           onClick={(e) => {
@@ -37,14 +38,14 @@ export function UserPanel() {
             <div className="truncate text-sm font-bold">{me.username}</div>
             <div className="pb-meta truncate text-[11px]">{me.origin_server}</div>
           </div>
-        </button>
+        </Button>
       ) : (
         <>
           <div className="h-[34px] w-[34px] animate-pulse rounded-full bg-surface-tertiary" />
           <div className="flex-1" />
         </>
       )}
-      <button
+      <Button variant="plain"
         type="button"
         className={`${iconButton} ${voice.isMuted ? "text-error-text" : ""}`}
         aria-label={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
@@ -53,8 +54,8 @@ export function UserPanel() {
         onClick={voice.toggleMute}
       >
         {voice.isMuted ? <MicOff size={16} /> : <Mic size={16} />}
-      </button>
-      <button
+      </Button>
+      <Button variant="plain"
         type="button"
         className={`${iconButton} ${voice.isDeafened ? "text-error-text" : ""}`}
         aria-label={voice.isDeafened ? "Undeafen" : "Deafen"}
@@ -63,13 +64,13 @@ export function UserPanel() {
         onClick={voice.toggleDeafen}
       >
         {voice.isDeafened ? <HeadphoneOff size={16} /> : <Headphones size={16} />}
-      </button>
+      </Button>
       <AccountSwitcher className={iconButton}>
         <ArrowLeftRight size={16} aria-hidden="true" />
       </AccountSwitcher>
-      <button type="button" className={iconButton} aria-label="Settings" onClick={() => navigate("/settings")}>
+      <Button variant="plain" type="button" className={iconButton} aria-label="Settings" onClick={() => navigate("/settings")}>
         <Settings size={16} />
-      </button>
+      </Button>
     </div>
   );
 }

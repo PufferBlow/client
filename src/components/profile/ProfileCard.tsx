@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy, Fingerprint, Globe, Home, MessageCircle, MoreHorizontal, Pencil } from "lucide-react";
 import { ContextMenu, type MenuEntry } from "../ui/ContextMenu";
-import { defaultAvatarUrl, type Look, lookOf, type ProfileSettings, RoleTag } from "@pufferblow/spines";
+import { defaultAvatarUrl, type Look, lookOf, type ProfileSettings, RoleTag, Button } from "@pufferblow/spines";
 import { rolesOf } from "../../features/users/roles";
 import { copyToClipboard } from "../../lib/clipboard";
 import { PRESENCE } from "../../features/members/presence";
@@ -198,7 +198,7 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
         {(onMessage || onEdit) && (
           <div className="flex gap-2">
             {onMessage && (
-              <button
+              <Button variant="plain"
                 type="button"
                 onClick={onMessage}
                 className="pb-label-button flex h-[34px] flex-1 items-center justify-center gap-2 rounded-[9px] border-0 text-[12px] text-on-primary transition-transform active:scale-[0.97]"
@@ -206,10 +206,10 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
               >
                 <MessageCircle size={14} aria-hidden="true" />
                 Message
-              </button>
+              </Button>
             )}
             {onEdit && (
-              <button
+              <Button variant="plain"
                 type="button"
                 onClick={onEdit}
                 className="pb-label-button flex h-[34px] flex-1 items-center justify-center gap-2 rounded-[9px] border-0 text-[12px] text-on-primary transition-transform active:scale-[0.97]"
@@ -217,7 +217,7 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
               >
                 <Pencil size={14} aria-hidden="true" />
                 Edit profile
-              </button>
+              </Button>
             )}
             <MoreActions profile={profile} />
           </div>
@@ -237,7 +237,7 @@ function MoreActions({ profile }: { profile: CardProfile }) {
   ];
   return (
     <>
-      <button
+      <Button variant="plain"
         type="button"
         aria-label="More"
         aria-haspopup="menu"
@@ -248,7 +248,7 @@ function MoreActions({ profile }: { profile: CardProfile }) {
         className="grid size-[34px] shrink-0 place-items-center rounded-[9px] border-0 bg-surface-tertiary text-text-body transition-colors hover:text-text"
       >
         <MoreHorizontal size={16} aria-hidden="true" />
-      </button>
+      </Button>
       {at && <ContextMenu x={at.x} y={at.y} entries={entries} label={`Actions for ${profile.username}`} onClose={() => setAt(null)} />}
     </>
   );

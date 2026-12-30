@@ -6,7 +6,7 @@ import { PictureUploader } from "../../components/settings/PictureUploader";
 import { Chip, Group, Swatches } from "../../components/settings/Pickers";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { BANNER_CHOICES, bannerCss, Button, CARD_THEMES, DEFAULT_SETTINGS, EXPRESSIONS, fishUrl, FRAMES, LIMITS, lookOf, MOTIONS, NAME_FONTS, type ProfileSettings, randomSettings, type SectionName, settingsOf, settingsPatch } from "@pufferblow/spines";
+import { BANNER_CHOICES, bannerCss, Button, CARD_THEMES, DEFAULT_SETTINGS, EXPRESSIONS, fishUrl, FRAMES, LIMITS, lookOf, MOTIONS, NAME_FONTS, type ProfileSettings, randomSettings, type SectionName, settingsOf, settingsPatch, Input, Textarea } from "@pufferblow/spines";
 import { PRESENCE } from "../../features/members/presence";
 import { uploadPicture, type PictureKind } from "../../features/pictures/upload";
 import { updateAbout, updateAppearance, updateProfileText, updateStatus } from "../../features/users/api";
@@ -127,11 +127,11 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
         <div className="grid items-start gap-x-8 gap-y-6 2xl:grid-cols-2">
         <Group label="Identity">
           <div className="grid grid-cols-[minmax(0,1fr)_140px] gap-2">
-            <input aria-label="Custom status" className={inputClass} value={customStatus} maxLength={LIMITS.custom_status} placeholder="Custom status" onChange={(e) => setCustomStatus(e.target.value)} />
-            <input aria-label="Pronouns" className={inputClass} value={pronouns} maxLength={LIMITS.pronouns} placeholder="Pronouns" onChange={(e) => setPronouns(e.target.value)} />
+            <Input variant="plain" aria-label="Custom status" className={inputClass} value={customStatus} maxLength={LIMITS.custom_status} placeholder="Custom status" onChange={(e) => setCustomStatus(e.target.value)} />
+            <Input variant="plain" aria-label="Pronouns" className={inputClass} value={pronouns} maxLength={LIMITS.pronouns} placeholder="Pronouns" onChange={(e) => setPronouns(e.target.value)} />
           </div>
           <div className="relative">
-            <textarea
+            <Textarea variant="plain"
               aria-label="About me"
               value={about}
               maxLength={ABOUT_MAX}
@@ -160,7 +160,7 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
           <Group label="Avatar">
             <div className="flex flex-wrap gap-2">
               {EXPRESSIONS.map((expression) => (
-                <button
+                <Button variant="plain"
                   key={expression}
                   type="button"
                   aria-label={`Face: ${expression}`}
@@ -170,7 +170,7 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
                   className="cursor-pointer rounded-full border-0 bg-transparent p-0 aria-pressed:shadow-[0_0_0_3px_var(--color-surface-secondary),0_0_0_5px_var(--color-text)]"
                 >
                   <img src={fishUrl(expression, look.tone)} alt="" width={40} height={40} className="block size-10" />
-                </button>
+                </Button>
               ))}
             </div>
           </Group>
@@ -234,7 +234,7 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
               {BANNER_CHOICES.map((b) => {
                 const selected = look.bannerPattern === b.id;
                 return (
-                  <button
+                  <Button variant="plain"
                     key={b.id}
                     type="button"
                     aria-label={`Banner: ${b.label}`}
@@ -244,7 +244,7 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
                     style={{ background: b.id === "duo" ? `linear-gradient(120deg, ${look.hex} 0%, ${look.hex2} 100%)` : bannerCss(look.hex, b.id, b.id === "crowd" ? undefined : "16% 130%") }}
                   >
                     <span className="rounded-[5px] bg-black/60 px-1.5 py-[3px] font-heading text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-text">{b.label}</span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>

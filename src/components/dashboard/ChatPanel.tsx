@@ -12,12 +12,11 @@ import { useServerInfo } from "../../features/server/hooks";
 import { useTypingUsers } from "../../features/typing/store";
 import { useTypingNotifier } from "../../features/typing/useTypingNotifier";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
-import { lookOf } from "@pufferblow/spines";
+import { lookOf, Button } from "@pufferblow/spines";
 import { canMentionEveryone, isServerOwner, shownBadge } from "../../features/users/roles";
 import { EVERYONE, MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
-import { useToast } from "../../hooks/useToast";
+import { showToast } from "../../lib/toast";
 import { HealthBanner } from "../instance/HealthBanner";
-import { ToastRegion } from "../ui/Toast";
 import { classifyAuthError } from "../../utils/authErrors";
 import { ChannelSearch } from "./ChannelSearch";
 import { PinnedMessages } from "./PinnedMessages";
@@ -84,7 +83,6 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
   const react = useToggleReaction(channelId);
   const report = useReportMessage();
   const markRead = useMarkChannelRead();
-  const { toast, show: showToast } = useToast();
   const log = useRef<MessageLogHandle>(null);
 
   const [reportId, setReportId] = useState<string | null>(null);
@@ -150,7 +148,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         onSuccess: () => showToast(pinIt ? "Message pinned." : "Message unpinned."),
         onError: (err) => showToast(classifyAuthError(err, pinIt ? "Couldn't pin the message." : "Couldn't unpin the message.").message, "error"),
       }),
-    [pin, unpin, showToast],
+    [pin, unpin],
   );
 
   return (
@@ -161,7 +159,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         <h1 className="m-0 font-heading text-[19px] font-semibold">{channel.channel_name}</h1>
         {channel.topic && <p className="m-0 min-w-0 flex-1 truncate text-[13px] text-text-tertiary">{channel.topic}</p>}
         <div className="ml-auto flex items-center gap-1">
-          <button
+          <Button variant="plain"
             type="button"
             aria-label={muted ? "Unmute channel" : "Mute channel"}
             aria-pressed={muted}
@@ -170,7 +168,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
             className={`grid h-8 w-8 place-items-center rounded-md transition-colors duration-(--motion-fast) hover:bg-surface-secondary hover:text-text focus-visible:outline-2 focus-visible:outline-focus ${muted ? "text-text" : "text-text-tertiary"}`}
           >
             {muted ? <BellOff size={17} aria-hidden="true" /> : <Bell size={17} aria-hidden="true" />}
-          </button>
+          </Button>
           <PinnedMessages channelId={channelId} canUnpin={canPin} onUnpin={(id) => togglePin(id, false)} onJump={(message) => log.current?.jumpTo(message.id)} />
           <ChannelSearch
             channelId={channelId}
@@ -180,7 +178,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
             onPick={(message: Message) => (message.channelId === channelId ? log.current?.jumpTo(message.id) : navigate(`/dashboard/channels/${encodeURIComponent(message.channelId)}`))}
           />
           {onToggleMembers && (
-            <button
+            <Button variant="plain"
               type="button"
               aria-label={membersOpen ? "Hide member list" : "Show member list"}
               aria-pressed={membersOpen}
@@ -191,7 +189,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
               }`}
             >
               <Users size={17} aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -267,7 +265,6 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         />
       )}
 
-      <ToastRegion toast={toast} />
     </section>
   );
 }

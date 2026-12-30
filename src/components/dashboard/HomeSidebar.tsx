@@ -27,7 +27,7 @@ export function HomeSidebar({ activeConversationId }: { activeConversationId?: s
           to="/dashboard/friends"
           end
           className={({ isActive }) =>
-            `flex h-10 items-center gap-2.5 rounded-md px-3 text-[14.5px] font-semibold transition-colors ${
+            `flex h-9 items-center gap-2.5 rounded-md px-3 text-[14.5px] font-semibold transition-colors ${
               isActive ? "bg-surface-tertiary text-text" : "text-text-tertiary hover:bg-surface-secondary hover:text-text"
             }`
           }
@@ -50,7 +50,7 @@ export function HomeSidebar({ activeConversationId }: { activeConversationId?: s
                   <NavLink
                     to={conversationPath(c, me?.origin_server)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-[46px] items-center gap-2.5 rounded-md px-2 transition-colors ${
+                    className={`flex h-[42px] items-center gap-2.5 rounded-md px-2 transition-colors ${
                       active ? "bg-surface-tertiary" : "hover:bg-surface-secondary"
                     }`}
                   >

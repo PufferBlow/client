@@ -36,6 +36,14 @@ export function DesktopSection() {
         </Switch>
       </SettingsCard>
 
+      {window.electron?.platform !== "linux" && (
+        <SettingsCard title="Startup" description="Takes effect in the installed app.">
+          <Switch checked={settings?.openAtLogin ?? false} onChange={(openAtLogin) => void update({ openAtLogin })}>
+            Start Pufferblow when you sign in to this computer.
+          </Switch>
+        </SettingsCard>
+      )}
+
       <SettingsCard
         title="Updates"
         description="New versions download in the background while you use the app, and install when you restart."

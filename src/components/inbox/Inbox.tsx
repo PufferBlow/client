@@ -1,5 +1,5 @@
-import { LoadingState } from "@pufferblow/spines";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LoadingState, Button, Popover, PopoverTrigger, PopoverContent, Tabs, TabsList, TabsTrigger, TabsContent } from "@pufferblow/spines";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Bell, BellOff, Check, CheckCheck, ChevronDown, ChevronRight, Hash, Inbox as InboxIcon, Paperclip } from "lucide-react";
 import { useCategories } from "../../features/channels/categories";
@@ -51,7 +51,6 @@ function formatWhen(iso: string): string {
  */
 export function InboxButton() {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
   const mentions = useUnreadNotificationCount();
   const { data: unread } = useUnreadCounts();
   const muted = useMutedChannels();
@@ -62,31 +61,15 @@ export function InboxButton() {
   const badge = mentions + unreadDms;
   const hasUnreadChannels = unreadChannels > 0;
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={root} className="relative flex h-full items-center">
-      <button
+    <div className="flex h-full items-center">
+      <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+      <Button
+        variant="plain"
         type="button"
         aria-label={badge > 0 ? `Inbox, ${badge} unread` : "Inbox"}
-        aria-haspopup="dialog"
-        aria-expanded={open}
         title="Inbox"
-        onClick={() => setOpen((value) => !value)}
         className={`relative flex h-full w-11 items-center justify-center text-text-secondary transition-colors duration-150 hover:bg-hover hover:text-text ${open ? "bg-hover text-text" : ""}`}
       >
         <InboxIcon className="h-4 w-4" aria-hidden="true" />
@@ -97,8 +80,10 @@ export function InboxButton() {
         ) : (
           hasUnreadChannels && <span aria-hidden="true" className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-text" />
         )}
-      </button>
+      </Button>
+      </PopoverTrigger>
       {open && <InboxPanel onClose={() => setOpen(false)} />}
+      </Popover>
     </div>
   );
 }
@@ -115,17 +100,17 @@ function InboxPanel({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <div
-      role="dialog"
+    <PopoverContent
       aria-label="Inbox"
-      className="fixed right-2 top-11 z-[80] flex max-h-[min(640px,calc(100vh-60px))] w-[min(420px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-border-secondary bg-surface text-text shadow-popover"
+      align="end"
+      className="z-[80] flex max-h-[min(640px,calc(100vh-60px))] w-[min(420px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-border-secondary bg-surface text-text shadow-popover"
     >
       <header className="flex items-center justify-between gap-3 px-4 pb-1 pt-4">
         <h2 className="m-0 flex items-center gap-2 text-lg font-bold">
           <InboxIcon size={20} aria-hidden="true" />
           Inbox
         </h2>
-        <button
+        <Button variant="plain"
           type="button"
           aria-label="Mark everything as read"
           title="Mark everything as read"
@@ -136,33 +121,29 @@ function InboxPanel({ onClose }: { onClose: () => void }) {
           }}
         >
           <CheckCheck size={16} aria-hidden="true" />
-        </button>
+        </Button>
       </header>
 
-      <div role="tablist" aria-label="Inbox sections" className="flex border-b border-border-secondary px-2">
+      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} className="flex min-h-0 flex-1 flex-col">
+      <TabsList aria-label="Inbox sections" className="gap-0 border-b border-border-secondary px-2">
         {tabs.map(({ id, label, count }) => (
-          <button
+          <TabsTrigger
             key={id}
-            type="button"
-            role="tab"
-            id={`inbox-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls="inbox-body"
-            onClick={() => setTab(id)}
-            className={`-mb-px flex flex-1 items-center justify-center gap-1.5 border-0 border-b-2 bg-transparent px-3 py-3 text-sm font-semibold outline-none focus-visible:bg-hover ${
-              tab === id ? "border-primary text-text" : "border-transparent text-text-muted hover:text-text-secondary"
-            }`}
+            value={id}
+            variant="plain"
+            className="-mb-px flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-3 py-3 text-sm font-semibold text-text-muted outline-none hover:text-text-secondary focus-visible:bg-hover data-[state=active]:border-primary data-[state=active]:text-text"
           >
             {label}
             {count !== undefined && <CountBadge count={count} />}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      <div id="inbox-body" role="tabpanel" aria-labelledby={`inbox-tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto p-3">
+      <TabsContent value={tab} className="min-h-0 flex-1 overflow-y-auto p-3">
         {tab === "unreads" ? <UnreadsList onNavigate={onClose} /> : <MentionsList onNavigate={onClose} />}
-      </div>
-    </div>
+      </TabsContent>
+      </Tabs>
+    </PopoverContent>
   );
 }
 
@@ -249,9 +230,9 @@ function UnreadMessages({ channelId, count, onOpen }: { channelId: string; count
     <ul aria-label="Unread messages" className="m-0 flex list-none flex-col p-0">
       {shown.map((m) => (
         <li key={m.id}>
-          <button type="button" onClick={onOpen} className="block w-full rounded-lg border-0 bg-transparent px-4 py-2 text-left outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+          <Button variant="plain" type="button" onClick={onOpen} className="block w-full rounded-lg border-0 bg-transparent px-4 py-2 text-left outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
             <MessagePreview name={m.authorName} avatarUrl={m.authorAvatarUrl} seed={m.authorId} when={formatWhen(m.sentAt)} text={m.text} hasAttachments={m.attachments.length > 0} unread />
-          </button>
+          </Button>
         </li>
       ))}
       {count > shown.length && <li className="px-4 pb-2 pt-1 text-[12px] text-text-muted">and {count - shown.length} more</li>}
@@ -296,7 +277,7 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
         return (
           <li key={channel.channel_id} className="overflow-hidden rounded-xl border border-border-secondary bg-surface-secondary">
             <div className="flex items-center gap-2 p-2 pl-2.5">
-              <button
+              <Button variant="plain"
                 type="button"
                 aria-expanded={open}
                 aria-label={`${open ? "Hide" : "Show"} the unread messages in ${channel.channel_name}`}
@@ -304,8 +285,8 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
                 className="grid h-6 w-6 shrink-0 place-items-center rounded-md border-0 bg-transparent text-text-muted outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
               >
                 {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-              </button>
-              <button type="button" onClick={goTo} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus">
+              </Button>
+              <Button variant="plain" type="button" onClick={goTo} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus">
                 <Hash size={16} aria-hidden="true" className="shrink-0 text-text-muted" />
                 <span className="min-w-0 leading-tight">
                   <span className="flex items-center gap-2">
@@ -314,13 +295,13 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
                   </span>
                   {subtitle && <span className="block truncate text-[12px] text-text-muted">{subtitle}</span>}
                 </span>
-              </button>
-              <button type="button" aria-label={`Mute ${channel.channel_name}`} title="Mute channel" className={iconButton} onClick={() => mute.mutate({ channelId: channel.channel_id, muted: true })}>
+              </Button>
+              <Button variant="plain" type="button" aria-label={`Mute ${channel.channel_name}`} title="Mute channel" className={iconButton} onClick={() => mute.mutate({ channelId: channel.channel_id, muted: true })}>
                 <Bell size={15} aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={`Mark ${channel.channel_name} as read`} title="Mark as read" className={iconButton} onClick={() => markRead.mutate(channel.channel_id)}>
+              </Button>
+              <Button variant="plain" type="button" aria-label={`Mark ${channel.channel_name} as read`} title="Mark as read" className={iconButton} onClick={() => markRead.mutate(channel.channel_id)}>
                 <Check size={15} aria-hidden="true" />
-              </button>
+              </Button>
             </div>
             {open && (
               <div className="border-t border-border-secondary py-1">
@@ -332,7 +313,7 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
       })}
       {dms.map(({ conversation, count }) => (
         <li key={conversation.id} className="flex items-center gap-2 rounded-xl border border-border-secondary bg-surface-secondary p-2 pl-3">
-          <button
+          <Button variant="plain"
             type="button"
             onClick={() => {
               navigate(`/dashboard/dms/${encodeURIComponent(conversation.id)}?peer=${encodeURIComponent(conversation.peerUsername)}`);
@@ -349,8 +330,8 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
               unread
             />
             <span className="ml-[48px] mt-0.5 block text-[12px] text-text-muted">Direct message · {count} new</span>
-          </button>
-          <button
+          </Button>
+          <Button variant="plain"
             type="button"
             aria-label={`Mark the conversation with ${conversation.peerUsername} as read`}
             title="Mark as read"
@@ -358,7 +339,7 @@ function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
             onClick={() => me && markDmRead(me.user_id, conversation.id)}
           >
             <Check size={15} aria-hidden="true" />
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -395,7 +376,7 @@ function MentionsList({ onNavigate }: { onNavigate: () => void }) {
         const subtitle = where(channel);
         return (
           <li key={notification.id} className="flex items-start gap-2 rounded-xl border border-border-secondary bg-surface-secondary p-2 pl-3">
-            <button type="button" onClick={() => open(notification)} className="min-w-0 flex-1 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus">
+            <Button variant="plain" type="button" onClick={() => open(notification)} className="min-w-0 flex-1 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus">
               <span className={`mb-1.5 flex items-center gap-1.5 text-[12.5px] ${notification.read ? "text-text-muted" : "text-text-secondary"}`}>
                 <Hash size={13} aria-hidden="true" className="shrink-0" />
                 <span className="truncate">
@@ -421,9 +402,9 @@ function MentionsList({ onNavigate }: { onNavigate: () => void }) {
               <span aria-hidden="true" className="ml-[48px] mt-1 block text-[12px] text-text-muted">
                 {notification.type === "reply" ? "Replied to you" : "Mentioned you"}
               </span>
-            </button>
+            </Button>
             {!notification.read && (
-              <button
+              <Button variant="plain"
                 type="button"
                 aria-label={`Mark ${notification.type === "reply" ? "the reply" : "the mention"} from ${name} as read`}
                 title="Mark as read"
@@ -431,7 +412,7 @@ function MentionsList({ onNavigate }: { onNavigate: () => void }) {
                 onClick={() => markRead.mutate(notification.id)}
               >
                 <Check size={15} aria-hidden="true" />
-              </button>
+              </Button>
             )}
           </li>
         );

@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { parseExtensions } from "../../features/admin/extensions";
+import { Button, Input } from "@pufferblow/spines";
 
 export interface ExtensionListProps {
   label: string;
@@ -68,17 +69,17 @@ export function ExtensionList({ label, hint, value, onChange, suggestions = [] }
         {value.map((ext) => (
           <span key={ext} className="inline-flex h-7 items-center gap-1 rounded-sm bg-active pl-2.5 pr-1 font-mono text-[12.5px] text-text">
             .{ext}
-            <button
+            <Button variant="plain"
               type="button"
               aria-label={`Remove ${ext} from ${label}`}
               onClick={() => onChange(value.filter((e) => e !== ext))}
               className="grid size-5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-text-tertiary hover:bg-hover hover:text-text"
             >
               <X size={12} aria-hidden="true" />
-            </button>
+            </Button>
           </span>
         ))}
-        <input
+        <Input variant="plain"
           aria-label={`Add a type to ${label}`}
           aria-invalid={error ? true : undefined}
           spellCheck={false}
@@ -113,7 +114,7 @@ export function ExtensionList({ label, hint, value, onChange, suggestions = [] }
       {missing.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label={`Common ${label.toLowerCase()} types`}>
           {missing.map((ext) => (
-            <button
+            <Button variant="plain"
               key={ext}
               type="button"
               aria-label={`Add ${ext} to ${label}`}
@@ -122,7 +123,7 @@ export function ExtensionList({ label, hint, value, onChange, suggestions = [] }
             >
               <Plus size={11} aria-hidden="true" />
               {ext}
-            </button>
+            </Button>
           ))}
         </div>
       )}

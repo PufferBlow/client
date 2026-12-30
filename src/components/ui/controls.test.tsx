@@ -66,15 +66,16 @@ describe("Select", () => {
   });
 
   it("closes on a press outside", async () => {
-    const user = userEvent.setup();
+    // The open list takes pointer events from the rest of the page, so the press is sent without that check.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(
       <>
         <Chosen />
-        <button type="button">elsewhere</button>
+        <p>elsewhere</p>
       </>,
     );
     await user.click(screen.getByRole("combobox", { name: "Action" }));
-    await user.click(screen.getByRole("button", { name: "elsewhere" }));
+    await user.click(screen.getByText("elsewhere"));
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 });
@@ -89,7 +90,7 @@ describe("DatePicker", () => {
     await user.click(screen.getByRole("button", { name: "From" }));
     expect(screen.getByRole("grid", { name: "January 2030" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("gridcell", { name: "January 3, 2030" }));
+    await user.click(screen.getByRole("button", { name: /January 3, 2030/ }));
     expect(onChange).toHaveBeenCalledWith("2030-01-03");
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
   });
@@ -100,7 +101,7 @@ describe("DatePicker", () => {
     expect(screen.getByRole("button", { name: "From" })).toHaveTextContent("Jan 3, 2030");
 
     await user.click(screen.getByRole("button", { name: "From" }));
-    expect(screen.getByRole("gridcell", { name: "January 3, 2030" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /January 3, 2030/ }).closest('[role="gridcell"]')).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("button", { name: "Next month" }));
     expect(screen.getByRole("grid", { name: "February 2030" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Previous month" }));
@@ -114,10 +115,10 @@ describe("DatePicker", () => {
     render(<DatePicker label="To" value="" initialMonth="2030-01-15" min="2030-01-10" max="2030-01-20" onChange={onChange} />);
     await user.click(screen.getByRole("button", { name: "To" }));
 
-    expect(screen.getByRole("gridcell", { name: "January 9, 2030" })).toBeDisabled();
-    expect(screen.getByRole("gridcell", { name: "January 21, 2030" })).toBeDisabled();
-    expect(screen.getByRole("gridcell", { name: "January 10, 2030" })).toBeEnabled();
-    await user.click(screen.getByRole("gridcell", { name: "January 9, 2030" }));
+    expect(screen.getByRole("button", { name: /January 9, 2030/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /January 21, 2030/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /January 10, 2030/ })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /January 9, 2030/ }));
     expect(onChange).not.toHaveBeenCalled();
   });
 

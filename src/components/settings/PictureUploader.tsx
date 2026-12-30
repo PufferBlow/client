@@ -2,7 +2,7 @@ import { useRef, useState, type DragEvent } from "react";
 import { ImagePlus } from "lucide-react";
 import { checkPicture, mayAnimate, PICTURE_ACCEPT, type PictureKind } from "../../features/pictures/upload";
 import { classifyAuthError } from "../../utils/authErrors";
-import { Button, ProgressBar } from "@pufferblow/spines";
+import { Button, ProgressBar, Input } from "@pufferblow/spines";
 import { FeedbackLine, type Feedback } from "./SettingsParts";
 
 export interface PictureUploaderProps {
@@ -109,7 +109,7 @@ export function PictureUploader({ label, kind, current, custom, upload, revert, 
                 Use the default
               </Button>
             )}
-            <input ref={input} type="file" hidden accept={PICTURE_ACCEPT} aria-label={`${label} file`} onChange={(e) => void send(e.target.files?.[0])} />
+            <Input variant="plain" ref={input} type="file" hidden accept={PICTURE_ACCEPT} aria-label={`${label} file`} onChange={(e) => void send(e.target.files?.[0])} />
           </div>
           {progress && <ProgressBar loaded={progress.loaded} total={progress.total} label={`Uploading the ${label.toLowerCase()}`} />}
           <p className="pb-meta m-0 text-[12.5px]">

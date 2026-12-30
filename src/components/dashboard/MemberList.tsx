@@ -1,4 +1,4 @@
-import { HostPill, lookOf, RoleBadge, SkeletonRow } from "@pufferblow/spines";
+import { HostPill, lookOf, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { groupByRole } from "../../features/members/groups";
 import { PRESENCE } from "../../features/members/presence";
@@ -18,7 +18,7 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
 
   return (
     <li>
-      <button
+      <Button variant="plain"
         type="button"
         aria-label={`View ${member.username}'s profile`}
         onClick={(e) => {
@@ -42,7 +42,7 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
           </div>
           <div className="pb-meta truncate text-[11.5px]">{member.custom_status || PRESENCE[member.status].label}</div>
         </div>
-      </button>
+      </Button>
     </li>
   );
 }
@@ -79,7 +79,7 @@ export function MemberList() {
             <SkeletonRow key={i} index={i} avatar={32} />
           ))}
         </div>
-      ) : error ? (
+      ) : error && !users ? (
         <p className="pb-error px-2 pt-2">Couldn&apos;t load members.</p>
       ) : (
         <>

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowRight, KeyRound, Lock, Plus, X } from "lucide-react";
-import { BrandLockup, Button, defaultAvatarUrl } from "@pufferblow/spines";
+import { BrandLockup, Button, defaultAvatarUrl, Input } from "@pufferblow/spines";
 import { previewAssetUrl } from "../../features/instance/preview";
 import { listPeople, removeAccount, switchAccount, type Account } from "../../services/accounts";
 import { login } from "../../services/auth";
@@ -71,9 +71,9 @@ export function AccountPickerPage() {
       <header className="flex w-full items-center justify-between">
         <BrandLockup size={32} />
         {accounts.length > 0 && (
-          <button type="button" aria-pressed={managing} onClick={() => setManaging((m) => !m)} className="text-[13px] text-text-tertiary hover:text-text">
+          <Button variant="plain" type="button" aria-pressed={managing} onClick={() => setManaging((m) => !m)} className="text-[13px] text-text-tertiary hover:text-text">
             {managing ? "Done" : "Manage accounts"}
-          </button>
+          </Button>
         )}
       </header>
 
@@ -86,7 +86,7 @@ export function AccountPickerPage() {
           const needsPassword = !account.snapshot;
           return (
             <li key={account.id} className="relative">
-              <button
+              <Button variant="plain"
                 type="button"
                 onClick={() => void pick(account)}
                 aria-pressed={active}
@@ -107,16 +107,16 @@ export function AccountPickerPage() {
                   <span className="block truncate font-heading text-[19px] font-semibold">{account.username}</span>
                   <span className="pb-meta block truncate text-xs text-text-tertiary">{account.instance.raw}</span>
                 </span>
-              </button>
+              </Button>
               {managing && (
-                <button
+                <Button variant="plain"
                   type="button"
                   aria-label={`Remove ${account.username} from this device`}
                   onClick={() => void remove(account)}
                   className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-surface-tertiary text-text-body hover:bg-active"
                 >
                   <X size={14} aria-hidden="true" />
-                </button>
+                </Button>
               )}
             </li>
           );
@@ -142,7 +142,7 @@ export function AccountPickerPage() {
           <div className="flex items-center gap-2.5">
             <div className="flex h-11 flex-1 items-center gap-2.5 rounded-md bg-surface-secondary px-3.5 text-text-tertiary shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]">
               <Lock size={16} aria-hidden="true" />
-              <input
+              <Input variant="plain"
                 type="password"
                 autoFocus
                 value={password}

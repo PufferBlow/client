@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Panel } from "../../components/control-panel/Panel";
-import { EmptyState, ErrorState, HostPill, LoadingState } from "@pufferblow/spines";
+import { EmptyState, ErrorState, HostPill, LoadingState, Button } from "@pufferblow/spines";
 import { useInstanceHealth } from "../../features/health/hooks";
 import {
   ago,
@@ -158,9 +158,9 @@ function Checks({ checks, health }: { checks: InstanceHealth["checks"]; health: 
         <span className={label}>Checks</span>
         <div role="group" aria-label="Checks view" className="flex gap-1">
           {([["Checks", false], ["JSON", true]] as const).map(([name, on]) => (
-            <button key={name} type="button" aria-pressed={json === on} onClick={() => setJson(on)} className={`pb-label-button h-8 rounded-sm border-0 px-3 text-[11.5px] ${json === on ? "bg-text text-on-primary" : "bg-surface-tertiary text-text-body hover:bg-active"}`}>
+            <Button variant="plain" key={name} type="button" aria-pressed={json === on} onClick={() => setJson(on)} className={`pb-label-button h-8 rounded-sm border-0 px-3 text-[11.5px] ${json === on ? "bg-text text-on-primary" : "bg-surface-tertiary text-text-body hover:bg-active"}`}>
               {name}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

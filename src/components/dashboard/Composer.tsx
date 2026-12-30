@@ -21,6 +21,7 @@ import {
 import { Emoji } from "../ui/Emoji";
 import { Avatar } from "./Avatar";
 import { TypingIndicator } from "./TypingIndicator";
+import { Button, Input, Textarea } from "@pufferblow/spines";
 
 /** One row of the suggestion list: a person to mention or an emoji to insert. */
 type Suggestion = { kind: "mention"; item: Mentionable } | { kind: "emoji"; item: ShortcodeSuggestion };
@@ -367,7 +368,7 @@ export function Composer({
               Replying to <span className="font-semibold text-text-secondary">{replyingTo.authorName}</span>
             </span>
             {onCancelReply && (
-              <button
+              <Button variant="plain"
                 type="button"
                 aria-label="Cancel reply"
                 title="Cancel reply (Esc)"
@@ -375,7 +376,7 @@ export function Composer({
                 className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full text-text-muted transition-colors hover:bg-surface-tertiary hover:text-text"
               >
                 <X size={14} />
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -402,16 +403,16 @@ export function Composer({
           </>
         )}
         <div className="flex items-end gap-3 py-1.75 pl-3 pr-2">
-          <input ref={fileInput} type="file" multiple hidden onChange={handleFiles} />
-          <button
+          <Input variant="plain" ref={fileInput} type="file" multiple hidden onChange={handleFiles} />
+          <Button variant="plain"
             type="button"
             aria-label="Attach files"
             onClick={() => fileInput.current?.click()}
             className="mb-0.75 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-tertiary hover:text-text"
           >
             <Paperclip size={15} />
-          </button>
-          <textarea
+          </Button>
+          <Textarea variant="plain"
             ref={textInput}
             rows={1}
             value={text}
@@ -450,7 +451,7 @@ export function Composer({
               {remaining}
             </span>
           )}
-          <button
+          <Button variant="plain"
             type="button"
             aria-label="Add emoji"
             aria-haspopup="dialog"
@@ -470,15 +471,15 @@ export function Composer({
             className={`grid h-9 w-9 shrink-0 place-items-center rounded-md transition-colors hover:bg-surface-tertiary hover:text-text ${picker ? "bg-surface-tertiary text-primary" : ""}`}
           >
             <Smile size={18} />
-          </button>
-          <button
+          </Button>
+          <Button variant="plain"
             type="submit"
             aria-label="Send message"
             disabled={!canSend}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-on-primary transition-[opacity,transform] active:scale-95 disabled:opacity-40"
           >
             <Send size={16} />
-          </button>
+          </Button>
         </div>
       </form>
       {/* Lives in the space under the field, so it never moves the layout. */}
@@ -552,7 +553,7 @@ function AttachmentPreview({
       </p>
       <p className="m-0 text-[11px] text-text-muted">{formatBytes(file.size)}</p>
       <div className="absolute -right-2 -top-2 flex overflow-hidden rounded-lg border border-border-secondary bg-surface-secondary shadow-popover">
-        <button
+        <Button variant="plain"
           ref={editButton}
           type="button"
           aria-label={`Edit ${name}`}
@@ -562,8 +563,8 @@ function AttachmentPreview({
           className={`${action} ${description ? "text-primary" : ""}`}
         >
           <Pencil size={14} />
-        </button>
-        <button
+        </Button>
+        <Button variant="plain"
           type="button"
           aria-label={spoiler ? `Unmark ${name} as spoiler` : `Mark ${name} as spoiler`}
           aria-pressed={spoiler}
@@ -572,10 +573,10 @@ function AttachmentPreview({
           className={`${action} ${spoiler ? "text-primary" : ""}`}
         >
           {spoiler ? <EyeOff size={14} /> : <Eye size={14} />}
-        </button>
-        <button type="button" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove} className={`${action} hover:text-error`}>
+        </Button>
+        <Button variant="plain" type="button" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove} className={`${action} hover:text-error`}>
           <Trash2 size={14} />
-        </button>
+        </Button>
       </div>
       {editing && <AttachmentEditor anchor={editButton} originalName={displayName(file.name)} describable={kind === "image" || kind === "video"} value={{ name, description }} onSave={onEdit} onClose={() => setEditing(false)} />}
     </li>

@@ -34,7 +34,7 @@ export function OtherServerTile({
   return (
     <div className="group/tile relative flex w-full justify-center">
       {indicator}
-      <button
+      <Button variant="plain"
         type="button"
         onClick={() => void open()}
         onContextMenu={(e) => {
@@ -60,7 +60,7 @@ export function OtherServerTile({
             <Clock size={11} />
           </span>
         )}
-      </button>
+      </Button>
       {waiting && <WaitingDialog account={account} name={name} onClose={() => setWaiting(false)} />}
     </div>
   );

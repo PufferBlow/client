@@ -1,7 +1,7 @@
 import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
 import type { Message } from "../../features/messages/types";
-import { Button, Modal } from "@pufferblow/spines";
+import { Button, Modal, Textarea, Label } from "@pufferblow/spines";
 
 const preview = (message: Message) => (message.text.trim() || (message.attachments.length > 0 ? "[attachment]" : "")).slice(0, 140);
 
@@ -80,20 +80,20 @@ export function ReportMessageDialog({ message, busy, error, onSubmit, onClose }:
     <Modal isOpen onClose={onClose} title="Report message" description="Moderators will review it. The author isn't told who reported them.">
       <form onSubmit={submit} className="flex flex-col gap-3">
         <MessagePreview message={message} />
-        <label className="flex flex-col gap-1.5">
+        <Label className="flex flex-col gap-1.5">
           <span className="text-[13px] text-text-secondary">Reason</span>
           <Select label="Reason" className="h-10! w-full text-sm!" value={category} onChange={setCategory} options={REPORT_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
-        </label>
-        <label className="flex flex-col gap-1.5">
+        </Label>
+        <Label className="flex flex-col gap-1.5">
           <span className="text-[13px] text-text-secondary">Details (optional)</span>
-          <textarea
+          <Textarea variant="plain"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={500}
             rows={3}
             className="resize-none rounded-xl border border-border bg-surface-secondary px-3 py-2 text-sm text-text outline-none focus:border-primary/60"
           />
-        </label>
+        </Label>
         {error && (
           <p role="alert" className="m-0 text-[13px] text-error">
             {error}

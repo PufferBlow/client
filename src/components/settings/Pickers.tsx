@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type Tone, TONE_HEX, TONES } from "@pufferblow/spines";
+import { type Tone, TONE_HEX, TONES, Toggle } from "@pufferblow/spines";
 
 /** The ring that sets a picked swatch apart is cut out of whatever surface it sits on. */
 const RING = "aria-pressed:shadow-[0_0_0_3px_var(--ground,var(--color-surface-secondary)),0_0_0_5px_var(--color-text)]";
@@ -17,16 +17,16 @@ export function Group({ label, children }: { label: string; children: ReactNode 
 /** One pick from a short list: white when chosen. */
 export function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
+    <Toggle
       type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`pb-label-button inline-flex h-8 items-center gap-1.5 rounded-sm border-0 px-3 text-[11.5px] transition-colors duration-(--motion-fast) ${
+      pressed={selected}
+      onPressedChange={onClick}
+      className={`pb-label-button inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border-0 px-3 text-[11.5px] transition-colors duration-(--motion-fast) ${
         selected ? "bg-text text-on-primary" : "bg-surface-tertiary text-text-body hover:bg-active"
       }`}
     >
       {children}
-    </button>
+    </Toggle>
   );
 }
 
@@ -35,13 +35,13 @@ export function Swatches({ label, value, onChange, ground }: { label: string; va
   return (
     <div className="flex flex-wrap gap-2.5" style={ground ? ({ ["--ground" as string]: ground } as React.CSSProperties) : undefined}>
       {TONES.map((tone) => (
-        <button
+        <Toggle
           key={tone}
           type="button"
           aria-label={`${label}: ${tone}`}
-          aria-pressed={value === tone}
+          pressed={value === tone}
           title={tone}
-          onClick={() => onChange(tone)}
+          onPressedChange={() => onChange(tone)}
           className={`size-[30px] cursor-pointer rounded-full border-0 transition-shadow ${RING}`}
           style={{ background: TONE_HEX[tone] }}
         />

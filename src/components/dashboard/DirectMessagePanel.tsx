@@ -15,9 +15,8 @@ import { useServerInfo } from "../../features/server/hooks";
 import { useTypingUsers } from "../../features/typing/store";
 import { useTypingNotifier } from "../../features/typing/useTypingNotifier";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
-import { useToast } from "../../hooks/useToast";
+import { showToast } from "../../lib/toast";
 import { classifyAuthError } from "../../utils/authErrors";
-import { ToastRegion } from "../ui/Toast";
 import { Avatar } from "./Avatar";
 import { ChannelSearch } from "./ChannelSearch";
 import { Composer } from "./Composer";
@@ -25,6 +24,7 @@ import { MessageLog, type MessageLogHandle } from "./MessageLog";
 import { PinnedMessages } from "./PinnedMessages";
 import type { MessagePermissions } from "./messageMenu";
 import { SidebarToggle } from "../../features/navigation/sidebarDrawer";
+import { Button } from "@pufferblow/spines";
 
 /** In a private conversation you can edit and delete only your own messages; there is no one to report to. */
 const DM_PERMISSIONS: MessagePermissions = {
@@ -50,7 +50,6 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
   const edit = useEditDirectMessage(conversationId);
   const remove = useDeleteDirectMessage(conversationId);
   const react = useToggleDirectReaction(conversationId);
-  const { toast, show: showToast } = useToast();
   const call = useCall();
   const { data: users } = useUsers();
   const log = useRef<MessageLogHandle>(null);
@@ -82,7 +81,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
         onSuccess: () => showToast(pinIt ? "Message pinned." : "Message unpinned."),
         onError: (err) => showToast(classifyAuthError(err, pinIt ? "Couldn't pin the message." : "Couldn't unpin the message.").message, "error"),
       }),
-    [pin, unpin, showToast],
+    [pin, unpin],
   );
 
   const handleSend = async (input: { text: string; files: File[] }) => {
@@ -118,7 +117,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
           <PinnedMessages dm channelId={conversationId} canUnpin onUnpin={(id) => togglePin(id, false)} onJump={(message) => log.current?.jumpTo(message.id)} />
           <ChannelSearch dm channelId={conversationId} label={`@${name}`} people={searchPeople} onPick={(message) => log.current?.jumpTo(message.id)} />
           {peerUserId && (
-            <button
+            <Button variant="plain"
               type="button"
               aria-label={`Call ${name}`}
               title={isCallActive(call) ? "You are already on a call" : `Start an end-to-end encrypted call with ${name}`}
@@ -127,7 +126,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
               className="grid h-8 w-8 place-items-center rounded-md border-0 bg-transparent text-text-tertiary transition-colors duration-(--motion-fast) hover:bg-surface-secondary hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40"
             >
               <Phone size={17} aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -183,7 +182,6 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
         typingNames={typingNames}
       />
 
-      <ToastRegion toast={toast} />
     </section>
   );
 }

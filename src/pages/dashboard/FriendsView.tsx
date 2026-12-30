@@ -5,7 +5,7 @@ import { SidebarToggle } from "../../features/navigation/sidebarDrawer";
 import { AlertCircle, AtSign, Check, MessageCircle, UserMinus, UserPlus, Users, Volume2, X } from "lucide-react";
 import { Avatar, CountBadge } from "../../components/dashboard/Avatar";
 import { HomeSidebar } from "../../components/dashboard/HomeSidebar";
-import { Button, EmptyState, ErrorState, HostPill, LoadingState } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, HostPill, LoadingState, Tabs, TabsList, TabsTrigger, TabsContent, Input } from "@pufferblow/spines";
 import {
   useAcceptFriendRequest,
   useBlocks,
@@ -79,7 +79,7 @@ function AddFriendForm({ onClose }: { onClose: () => void }) {
       <div className="flex gap-2.5">
         <div className="flex h-11 flex-1 items-center gap-2.5 rounded-md bg-surface px-3.5 text-[14.5px] text-text-tertiary shadow-[0_0_0_2px_var(--color-surface-secondary),0_0_0_4px_var(--color-text)]">
           <AtSign size={16} aria-hidden="true" />
-          <input
+          <Input variant="plain"
             autoFocus
             value={handle}
             onChange={(e) => {
@@ -134,12 +134,12 @@ function FriendsList({ friends, empty, voice }: { friends: Friend[]; empty: stri
           const activity = activityOf(f, voice);
           return (
             <PersonRow key={f.userId} person={f} subtitle={activity.text} live={activity.live}>
-              <button type="button" className={circleButton} aria-label={`Message ${f.username}`} title="Message" disabled={openDm.isPending} onClick={() => openDm.mutate(peerHandle(f, me?.origin_server))}>
+              <Button variant="plain" type="button" className={circleButton} aria-label={`Message ${f.username}`} title="Message" disabled={openDm.isPending} onClick={() => openDm.mutate(peerHandle(f, me?.origin_server))}>
                 <MessageCircle size={16} />
-              </button>
-              <button type="button" className={`${circleButton} hover:text-error-text`} aria-label={`Remove ${f.username} from friends`} disabled={remove.isPending} onClick={() => remove.mutate(f.userId)}>
+              </Button>
+              <Button variant="plain" type="button" className={`${circleButton} hover:text-error-text`} aria-label={`Remove ${f.username} from friends`} disabled={remove.isPending} onClick={() => remove.mutate(f.userId)}>
                 <UserMinus size={16} />
-              </button>
+              </Button>
             </PersonRow>
           );
         })}
@@ -166,12 +166,12 @@ function PendingList() {
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {data.incoming.map((r) => (
               <PersonRow key={r.friendshipId} person={r} subtitle="Wants to be friends">
-                <button type="button" className={circleButton} aria-label={`Decline ${r.username}`} disabled={busy} onClick={() => dismiss.mutate(r.friendshipId)}>
+                <Button variant="plain" type="button" className={circleButton} aria-label={`Decline ${r.username}`} disabled={busy} onClick={() => dismiss.mutate(r.friendshipId)}>
                   <X size={16} />
-                </button>
-                <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary transition-colors hover:bg-white disabled:opacity-50" aria-label={`Accept ${r.username}`} disabled={busy} onClick={() => accept.mutate(r.friendshipId)}>
+                </Button>
+                <Button variant="plain" type="button" className="grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary transition-colors hover:bg-white disabled:opacity-50" aria-label={`Accept ${r.username}`} disabled={busy} onClick={() => accept.mutate(r.friendshipId)}>
                   <Check size={16} />
-                </button>
+                </Button>
               </PersonRow>
             ))}
           </ul>
@@ -183,9 +183,9 @@ function PendingList() {
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {data.outgoing.map((r) => (
               <PersonRow key={r.friendshipId} person={r} subtitle="Waiting for a response">
-                <button type="button" className={circleButton} aria-label={`Cancel request to ${r.username}`} disabled={busy} onClick={() => dismiss.mutate(r.friendshipId)}>
+                <Button variant="plain" type="button" className={circleButton} aria-label={`Cancel request to ${r.username}`} disabled={busy} onClick={() => dismiss.mutate(r.friendshipId)}>
                   <X size={16} />
-                </button>
+                </Button>
               </PersonRow>
             ))}
           </ul>
@@ -295,6 +295,7 @@ export function FriendsView() {
   return (
     <>
       <HomeSidebar />
+      <Tabs asChild value={tab} onValueChange={(next) => setTab(next as typeof tab)}>
       <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface" aria-label="Friends">
         <header className="flex h-[60px] shrink-0 items-center gap-3.5 border-b border-border-secondary px-[18px]">
           <SidebarToggle label="Conversations" />
@@ -302,22 +303,20 @@ export function FriendsView() {
             <Users size={19} aria-hidden="true" />
             <span className="max-lg:sr-only">Friends</span>
           </h1>
-          <div role="tablist" className="flex gap-1 rounded-lg bg-background p-1">
+          <TabsList className="rounded-lg bg-background p-1">
             {tabs.map(({ id, label, badge, count }) => (
-              <button
+              <TabsTrigger
                 key={id}
-                role="tab"
-                type="button"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={["flex items-center gap-1.5 rounded-[9px] px-3.5 py-[7px] text-[13.5px]", tab === id ? "bg-surface-tertiary font-semibold text-text" : "text-text-tertiary hover:text-text"].join(" ")}
+                value={id}
+                variant="plain"
+                className="flex cursor-pointer items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-3.5 py-[7px] text-[13.5px] text-text-tertiary hover:text-text data-[state=active]:bg-surface-tertiary data-[state=active]:font-semibold data-[state=active]:text-text"
               >
                 {label}
                 {badge !== undefined && <CountBadge count={badge} />}
                 {count !== undefined && <span className="min-w-5 rounded-pill bg-surface-secondary px-1.5 py-px text-center text-xs font-semibold tabular-nums text-text-body">{count}</span>}
-              </button>
+              </TabsTrigger>
             ))}
-          </div>
+          </TabsList>
           <div className="ml-auto flex items-center gap-2">
             {hosts.length > 1 && (
               <Select label="Instance" className="rounded-pill! bg-transparent! px-3.5! text-[13.5px]! text-text-tertiary! shadow-[inset_0_0_0_1px_var(--color-border)]" value={instance} onChange={setInstance} options={[{ value: "", label: "All instances" }, ...hosts.map((h) => ({ value: h, label: h }))]} />
@@ -329,11 +328,12 @@ export function FriendsView() {
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-[18px]">
+        <TabsContent value={tab} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-[18px]">
           {adding && <AddFriendForm onClose={() => setAdding(false)} />}
           {body}
-        </div>
+        </TabsContent>
       </section>
+      </Tabs>
       <ActiveNow friends={everyone} voice={voice} />
     </>
   );

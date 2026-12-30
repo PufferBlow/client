@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, EmptyState, ErrorState, Input, LoadingState, SpaceIcon } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, Input, LoadingState, SpaceIcon, Textarea } from "@pufferblow/spines";
 import { type ImportResult, parseHostList, peerHost, usePeerAdmin, usePeers } from "../../features/federation/peers";
 import { classifyAuthError } from "../../utils/authErrors";
 
@@ -84,7 +84,7 @@ export function BlocklistSection() {
       <aside aria-label="Import a list" className="flex flex-col gap-3 rounded-lg bg-background-secondary p-4">
         <span className="pb-section-label text-text-tertiary">Import a shared blocklist</span>
         <form onSubmit={importList} className="flex flex-col gap-3">
-          <textarea
+          <Textarea variant="plain"
             aria-label="Hosts to block"
             rows={8}
             value={list}

@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Avatar } from "../../components/dashboard/Avatar";
 import { Panel, Tag } from "../../components/control-panel/Panel";
-import { tableClasses } from "../../components/control-panel/tableClasses";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, EmptyState, ErrorState, Input, LoadingState, Modal } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, Input, LoadingState, Modal, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Checkbox, Label } from "@pufferblow/spines";
 import {
   useModerationAdmin,
   useModerationStates,
@@ -73,18 +72,13 @@ function RolesDialog({ member, onClose }: { member: UserProfile; onClose: () => 
       ) : (
         <div className="flex flex-col gap-1.5">
           {roles.data.map((role) => (
-            <label
+            <Label
               key={role.role_id}
               className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-[13.5px] text-text-body"
             >
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--color-primary)]"
-                checked={picked.has(role.role_id)}
-                onChange={() => toggle(role.role_id)}
-              />
+              <Checkbox checked={picked.has(role.role_id)} onCheckedChange={() => toggle(role.role_id)} />
               {role.role_name}
-            </label>
+            </Label>
           ))}
           <FeedbackLine feedback={feedback} />
         </div>
@@ -181,7 +175,7 @@ function ModerationDialog({ action, onClose }: { action: Action; onClose: () => 
           </div>
         )}
         {asksWhy && (
-          <label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+          <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
             Reason (kept in the audit log)
             <Input
               aria-label="Reason"
@@ -189,7 +183,7 @@ function ModerationDialog({ action, onClose }: { action: Action; onClose: () => 
               maxLength={500}
               onChange={(e) => setReason(e.target.value)}
             />
-          </label>
+          </Label>
         )}
         <FeedbackLine feedback={feedback} />
       </div>
@@ -241,24 +235,24 @@ export function MembersSection() {
           </div>
         }
       >
-        <table className={tableClasses.table}>
-          <thead>
-            <tr>
-              <th scope="col" className={tableClasses.head}>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">
                 Member
-              </th>
-              <th scope="col" className={tableClasses.head}>
+              </TableHead>
+              <TableHead scope="col">
                 Status
-              </th>
-              <th scope="col" className={tableClasses.head}>
+              </TableHead>
+              <TableHead scope="col">
                 Roles
-              </th>
-              <th scope="col" className={`${tableClasses.head} text-right`}>
+              </TableHead>
+              <TableHead scope="col" className="text-right">
                 Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {shown.map((member) => {
               const state = known?.get(member.user_id);
               const isOwner = (member.roles_ids ?? []).includes(OWNER_ROLE_ID);
@@ -270,8 +264,8 @@ export function MembersSection() {
               const mayRemove = mayKick && !isOwner && !self && (viewerIsOwner || !staff);
               const act = (kind: Action["kind"]) => setAction({ kind, member });
               return (
-                <tr key={member.user_id} className={tableClasses.row}>
-                  <td className={tableClasses.cell}>
+                <TableRow key={member.user_id}>
+                  <TableCell>
                     <span className="inline-flex items-center gap-3">
                       <Avatar
                         name={member.username}
@@ -284,8 +278,8 @@ export function MembersSection() {
                       <span className="font-semibold">{member.username}</span>
                       {self && <span className="text-xs text-text-muted">you</span>}
                     </span>
-                  </td>
-                  <td className={`${tableClasses.cell} text-text-tertiary`}>
+                  </TableCell>
+                  <TableCell className="text-text-tertiary">
                     <span className="inline-flex flex-wrap items-center gap-2">
                       {PRESENCE[member.status].label}
                       {state?.banned && <Tag tone="red">Banned</Tag>}
@@ -297,8 +291,8 @@ export function MembersSection() {
                         </Tag>
                       )}
                     </span>
-                  </td>
-                  <td className={tableClasses.cell}>
+                  </TableCell>
+                  <TableCell>
                     <span className="inline-flex flex-wrap gap-1.5">
                       {roleNames(member).map((name) => (
                         <Tag key={name} tone={name.toLowerCase() === "owner" ? "brass" : "neutral"}>
@@ -306,8 +300,8 @@ export function MembersSection() {
                         </Tag>
                       ))}
                     </span>
-                  </td>
-                  <td className={`${tableClasses.cell} text-right`}>
+                  </TableCell>
+                  <TableCell className="text-right">
                     <span className="inline-flex flex-wrap justify-end gap-1.5">
                       <Button
                         size="sm"
@@ -381,19 +375,19 @@ export function MembersSection() {
                         </>
                       )}
                     </span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
             {shown.length === 0 && (
-              <tr>
-                <td colSpan={4} className={`${tableClasses.cell} text-center text-text-tertiary`}>
+              <TableRow>
+                <TableCell colSpan={4} className="text-center text-text-tertiary">
                   No one called &ldquo;{query}&rdquo;.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </Panel>
       {action?.kind === "roles" && (
         <RolesDialog member={action.member} onClose={() => setAction(null)} />

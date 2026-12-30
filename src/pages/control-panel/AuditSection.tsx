@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Panel } from "../../components/control-panel/Panel";
-import { tableClasses } from "../../components/control-panel/tableClasses";
-import { Button, EmptyState, ErrorState, LoadingState } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, LoadingState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@pufferblow/spines";
 import { DatePicker } from "../../components/ui/DatePicker";
 import { Select } from "../../components/ui/Select";
 import { useAudit } from "../../features/admin/hooks";
@@ -82,30 +81,30 @@ export function AuditSection() {
       {shown.length === 0 ? (
         <EmptyState title={filtered ? "Nothing matches" : "Nothing recorded yet"} description={filtered ? "Try a wider range or another person." : undefined} />
       ) : (
-        <table className={tableClasses.table}>
-          <thead>
-            <tr>
-              <th scope="col" className={tableClasses.head}>When</th>
-              <th scope="col" className={tableClasses.head}>Who</th>
-              <th scope="col" className={tableClasses.head}>What</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">When</TableHead>
+              <TableHead scope="col">Who</TableHead>
+              <TableHead scope="col">What</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {shown.map((entry) => (
-              <tr key={entry.id} className={tableClasses.row}>
-                <td className={`${tableClasses.cell} whitespace-nowrap text-text-tertiary`}>
+              <TableRow key={entry.id}>
+                <TableCell className="whitespace-nowrap text-text-tertiary">
                   <time dateTime={entry.timestamp}>{new Date(entry.timestamp).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
-                </td>
-                <td className={`${tableClasses.cell} font-semibold`}>{entry.user?.username ?? <span className="font-normal text-text-muted">System</span>}</td>
-                <td className={tableClasses.cell}>
+                </TableCell>
+                <TableCell className="font-semibold">{entry.user?.username ?? <span className="font-normal text-text-muted">System</span>}</TableCell>
+                <TableCell>
                   <div className="font-semibold">{entry.title}</div>
                   <div className="text-[13px] text-text-tertiary">{actionLabel(entry.type)}</div>
                   {details(entry) && <div className="mt-0.5 break-words font-mono text-xs text-text-muted">{details(entry)}</div>}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </Panel>
   );

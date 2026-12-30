@@ -16,6 +16,7 @@ import { classifyAuthError } from "../../utils/authErrors";
 import { Chip } from "../settings/Pickers";
 import { DatePicker } from "../ui/DatePicker";
 import { Avatar } from "./Avatar";
+import { Button, Input, Label } from "@pufferblow/spines";
 
 const DEBOUNCE_MS = 300;
 const MAX_SUGGESTIONS = 6;
@@ -189,7 +190,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
     <div ref={root} className="relative">
       <div role="search" className="flex h-8 w-[190px] max-w-full items-center gap-2 rounded-pill bg-surface-secondary pl-3 pr-1 transition-[width,box-shadow] duration-(--motion-base) focus-within:w-[260px] focus-within:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]">
         <Search size={15} className="shrink-0 text-text-tertiary" aria-hidden="true" />
-        <input
+        <Input variant="plain"
           ref={field}
           type="search"
           value={text}
@@ -210,9 +211,9 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
           className="min-w-0 flex-1 bg-transparent text-[13.5px] text-text outline-none placeholder:text-text-muted [&::-webkit-search-cancel-button]:hidden"
         />
         {text.length > 0 && (
-          <button type="button" aria-label="Clear search" onClick={clear} className="grid h-6 w-6 place-items-center rounded-md text-text-tertiary hover:bg-active hover:text-text">
+          <Button variant="plain" type="button" aria-label="Clear search" onClick={clear} className="grid h-6 w-6 place-items-center rounded-md text-text-tertiary hover:bg-active hover:text-text">
             <X size={14} aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -220,7 +221,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
         <div role="region" aria-label="Search filters" className="absolute right-0 top-[calc(100%+8px)] z-30 max-h-[440px] w-[min(380px,calc(100vw-48px))] overflow-y-auto rounded-lg bg-surface-tertiary p-1.5 shadow-popover">
           <h2 className="pb-section-label m-0 px-2.5 pb-1 pt-2 text-text-tertiary">Filters</h2>
           {MENU.filter((item) => item.key !== "in" || channels).map(({ key, icon: Icon, title, hint }) => (
-            <button
+            <Button variant="plain"
               key={key}
               type="button"
               onClick={() => startFilter(key)}
@@ -231,9 +232,9 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
                 <span className="block text-[13.5px] font-semibold text-text">{title}</span>
                 <span className="block text-[12.5px] text-text-muted">{hint}</span>
               </span>
-            </button>
+            </Button>
           ))}
-          <button
+          <Button variant="plain"
             type="button"
             aria-expanded={more}
             onClick={() => setMore((v) => !v)}
@@ -244,18 +245,18 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
               <span className="block text-[13.5px] font-semibold text-text">More filters</span>
               <span className="block text-[12.5px] text-text-muted">dates, author type, and more</span>
             </span>
-          </button>
+          </Button>
           {more && (
             <div className="mx-1.5 mb-1.5 mt-1 flex flex-col gap-3 rounded-md bg-surface-secondary p-3">
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="flex min-w-0 flex-col gap-1 text-[12px] text-text-muted">
+                <Label className="flex min-w-0 flex-col gap-1 text-[12px] text-text-muted">
                   Sent after
                   <DatePicker label="Sent after" value={live.after ?? ""} max={live.before} onChange={(day) => edit(withFilter(text, "after", day))} placeholder="Any day" />
-                </label>
-                <label className="flex min-w-0 flex-col gap-1 text-[12px] text-text-muted">
+                </Label>
+                <Label className="flex min-w-0 flex-col gap-1 text-[12px] text-text-muted">
                   Sent before
                   <DatePicker label="Sent before" value={live.before ?? ""} min={live.after} onChange={(day) => edit(withFilter(text, "before", day))} placeholder="Any day" />
-                </label>
+                </Label>
               </div>
               <div role="group" aria-label="Author type" className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-1 text-[12px] text-text-muted">Author</span>
@@ -281,7 +282,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
             </p>
           ) : (
             suggestions.map((s) => (
-              <button
+              <Button variant="plain"
                 key={s.value}
                 type="button"
                 onClick={() => pick(s.value)}
@@ -290,7 +291,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
                 {s.avatar && <Avatar name={s.avatar.name} src={s.avatar.src ?? null} seed={s.avatar.seed} size={22} />}
                 <span className="text-[13.5px] font-semibold text-text">{s.title}</span>
                 {s.hint && <span className="text-[12.5px] text-text-muted">{s.hint}</span>}
-              </button>
+              </Button>
             ))
           )}
         </div>
@@ -324,7 +325,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
               <ul className="m-0 list-none p-0">
                 {results.map((m) => (
                   <li key={m.id}>
-                    <button
+                    <Button variant="plain"
                       type="button"
                       onClick={() => {
                         onPick(m);
@@ -340,7 +341,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
                         </span>
                         <span className="line-clamp-2 block break-words text-[13.5px] text-text-secondary">{highlight(m.text, parsed.text)}</span>
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

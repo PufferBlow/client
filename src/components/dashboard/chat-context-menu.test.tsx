@@ -128,7 +128,9 @@ describe("message context menu", () => {
     expect(menu()).not.toBeInTheDocument();
 
     rightClick("second");
-    fireEvent.pointerDown(screen.getByRole("heading", { name: "general" }));
+    // Radix starts watching for outside presses on the next tick.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "general", hidden: true }));
     expect(menu()).not.toBeInTheDocument();
   });
 
@@ -237,7 +239,7 @@ describe("message context menu", () => {
       rightClick("second");
       await user.click(item("Add Puffed reaction"));
 
-      expect(await screen.findByRole("status")).toHaveTextContent(/./);
+      await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).toHaveTextContent(/./));
     });
   });
 
@@ -334,7 +336,8 @@ describe("message context menu", () => {
       await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
       expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
-      expect(screen.getAllByRole("article", { name: /grace/ })).toHaveLength(2);
+      // Behind the open dialog, so hidden from assistive tech but still there.
+      expect(screen.getAllByRole("article", { name: /grace/, hidden: true })).toHaveLength(2);
     });
   });
 

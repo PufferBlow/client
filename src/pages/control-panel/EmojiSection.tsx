@@ -3,7 +3,7 @@ import { Smile, Sticker } from "lucide-react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { Chip } from "../../components/settings/Pickers";
 import { FeedbackLine, type Feedback } from "../../components/settings/SettingsParts";
-import { Button, EmptyState, ErrorState, Input, LoadingState, ProgressBar } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, Input, LoadingState, ProgressBar, Label } from "@pufferblow/spines";
 import { kindOf, type CatalogItem, type CatalogKind } from "../../features/catalog/api";
 import { catalogSrc, useAllCatalog, useCatalogAdmin } from "../../features/catalog/hooks";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -88,21 +88,21 @@ function AddForm({ kind }: { kind: CatalogKind }) {
         void submit();
       }}
     >
-      <button
+      <Button variant="plain"
         type="button"
         aria-label={`Choose a picture for the ${noun}`}
         onClick={() => input.current?.click()}
         className={`grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-surface-tertiary text-[11px] text-text-muted hover:border-solid ${emoji ? "size-14" : "size-20"}`}
       >
         {preview ? <img src={preview} alt="" onLoad={() => URL.revokeObjectURL(preview)} className="size-full object-contain p-1" /> : "Picture"}
-      </button>
-      <input ref={input} type="file" hidden accept={ACCEPT} aria-label={`${emoji ? "Emoji" : "Sticker"} file`} onChange={(e) => choose(e.target.files?.[0])} />
+      </Button>
+      <Input variant="plain" ref={input} type="file" hidden accept={ACCEPT} aria-label={`${emoji ? "Emoji" : "Sticker"} file`} onChange={(e) => choose(e.target.files?.[0])} />
 
-      <label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
+      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
         Name
         <Input aria-label="Name" value={name} maxLength={64} placeholder={emoji ? "Party parrot" : "Big hello"} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
+      </Label>
+      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
         {emoji ? "Shortcode" : "Shortcode (optional)"}
         <Input
           aria-label="Shortcode"
@@ -114,7 +114,7 @@ function AddForm({ kind }: { kind: CatalogKind }) {
           error={alias !== "" && !ALIAS.test(alias) ? "2 to 32 lowercase letters, digits or underscores." : undefined}
           onChange={(e) => setAlias(e.target.value.toLowerCase())}
         />
-      </label>
+      </Label>
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={!ready} loading={progress !== null}>

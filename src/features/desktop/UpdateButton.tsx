@@ -1,12 +1,13 @@
 import { Download } from "lucide-react";
 import { useUpdates } from "./hooks";
+import { Button } from "@pufferblow/spines";
 
 /** Shown in the title bar only once a new version has finished downloading: one press restarts into it. */
 export function UpdateButton() {
   const { state, install } = useUpdates();
   if (state?.status !== "ready") return null;
   return (
-    <button
+    <Button variant="plain"
       type="button"
       onClick={() => void install()}
       title={`Pufferblow ${state.version} is ready. Restart to update.`}
@@ -14,6 +15,6 @@ export function UpdateButton() {
     >
       <Download size={13} aria-hidden="true" />
       Update ready · Restart
-    </button>
+    </Button>
   );
 }

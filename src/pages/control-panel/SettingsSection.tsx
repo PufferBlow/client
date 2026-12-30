@@ -7,7 +7,7 @@ import { PictureUploader } from "../../components/settings/PictureUploader";
 import { Group, Swatches } from "../../components/settings/Pickers";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, ErrorState, Input, LoadingState, SpaceIcon } from "@pufferblow/spines";
+import { Button, ErrorState, Input, LoadingState, SpaceIcon, RadioGroup, RadioGroupItem, Textarea, Label } from "@pufferblow/spines";
 import { useServerSettingsAdmin } from "../../features/admin/hooks";
 import type { ServerSettingsChange } from "../../features/admin/api";
 import { uploadPicture, type PictureKind } from "../../features/pictures/upload";
@@ -28,11 +28,11 @@ const textarea =
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
+    <Label className="flex flex-col gap-[7px] text-[13px] text-text-tertiary">
       {label}
       {children}
       {hint && <span className="text-xs text-text-muted">{hint}</span>}
-    </label>
+    </Label>
   );
 }
 
@@ -118,25 +118,27 @@ function GeneralPanel({ info, draft, onDraft }: { info: ServerInfo; draft: Draft
           <Input aria-label="Server name" value={draft.name} maxLength={NAME_MAX} onChange={(e) => onDraft({ name: e.target.value })} />
         </Field>
         <Field label="Description" hint={`${draft.description.length}/${DESCRIPTION_MAX}`}>
-          <textarea aria-label="Description" value={draft.description} maxLength={DESCRIPTION_MAX} rows={3} onChange={(e) => onDraft({ description: e.target.value })} className={textarea} />
+          <Textarea variant="plain" aria-label="Description" value={draft.description} maxLength={DESCRIPTION_MAX} rows={3} onChange={(e) => onDraft({ description: e.target.value })} className={textarea} />
         </Field>
         <Field label="Welcome message" hint={`Shown to people who join. ${draft.welcome.length}/${WELCOME_MAX}`}>
-          <textarea aria-label="Welcome message" value={draft.welcome} maxLength={WELCOME_MAX} rows={3} onChange={(e) => onDraft({ welcome: e.target.value })} className={textarea} />
+          <Textarea variant="plain" aria-label="Welcome message" value={draft.welcome} maxLength={WELCOME_MAX} rows={3} onChange={(e) => onDraft({ welcome: e.target.value })} className={textarea} />
         </Field>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="mb-1 p-0 text-[13px] text-text-secondary">Who can join</legend>
+          <RadioGroup value={joinMode} onValueChange={(next) => setJoinMode(next as typeof joinMode)} className="flex flex-col gap-2">
           {JOIN_CHOICES.map(({ value, label, hint }) => (
-            <label
+            <Label
               key={value}
               className={["flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3", joinMode === value ? "border-primary/60 bg-primary/10" : "border-border hover:border-border-secondary"].join(" ")}
             >
-              <input type="radio" name="join-mode" value={value} checked={joinMode === value} onChange={() => setJoinMode(value)} className="mt-1 accent-primary" />
+              <RadioGroupItem value={value} className="mt-1" />
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-semibold">{label}</span>
                 <span className="text-[13px] text-text-tertiary">{hint}</span>
               </span>
-            </label>
+            </Label>
           ))}
+          </RadioGroup>
           <p className="m-0 text-[12.5px] text-text-muted">This covers signing up here and joining with an account from another server. Codes and requests are under Community.</p>
         </fieldset>
         <div className="flex items-center gap-4">
@@ -210,7 +212,7 @@ function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Dr
             {ICON_STYLE_CHOICES.map((choice) => {
               const selected = look.iconStyle === choice.id;
               return (
-                <button
+                <Button variant="plain"
                   key={choice.id}
                   type="button"
                   aria-label={`Icon style: ${choice.label}`}
@@ -220,7 +222,7 @@ function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Dr
                 >
                   <SpaceIcon id={id} name={draft.name.trim() || info.server_name} look={{ iconStyle: choice.id, tone: look.tone }} size={52} radius={16} />
                   <span className="font-heading text-[11px] font-semibold uppercase tracking-[0.1em] text-text-body">{choice.label}</span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -242,7 +244,7 @@ function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Dr
             {SERVER_BANNER_CHOICES.map((choice) => {
               const preview = serverLookOf(id, { ...draft.look, banner_pattern: choice.id });
               return (
-                <button
+                <Button variant="plain"
                   key={choice.id}
                   type="button"
                   aria-label={`Banner: ${choice.label}`}
@@ -252,7 +254,7 @@ function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Dr
                   style={{ background: preview.banner(choice.id === "crowd" ? undefined : "16% 130%") }}
                 >
                   <span className="rounded-[5px] bg-black/60 px-1.5 py-[3px] font-heading text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-text">{choice.label}</span>
-                </button>
+                </Button>
               );
             })}
           </div>

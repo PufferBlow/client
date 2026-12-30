@@ -2,17 +2,29 @@
 export interface DesktopSettings {
   /** The close button hides the window to the tray instead of quitting, as Discord does. */
   closeToTray: boolean;
+  /** Start Pufferblow when the person signs in to their computer. */
+  openAtLogin: boolean;
 }
 
-export const DEFAULT_SETTINGS: DesktopSettings = { closeToTray: true };
+export const DEFAULT_SETTINGS: DesktopSettings = { closeToTray: true, openAtLogin: false };
+
+/** The entries of `value` that are settings of the right type. */
+function knownSettings(value: unknown): Partial<DesktopSettings> {
+  const known: Partial<DesktopSettings> = {};
+  if (!value || typeof value !== "object") return known;
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof DesktopSettings)[]) {
+    const entry = (value as Partial<Record<keyof DesktopSettings, unknown>>)[key];
+    if (typeof entry === "boolean") known[key] = entry;
+  }
+  return known;
+}
 
 /** Reads a settings file, falling back to the defaults for anything missing, unreadable or of the wrong type. */
 export function parseSettings(raw: string | null): DesktopSettings {
   if (!raw) return { ...DEFAULT_SETTINGS };
   try {
     const value: unknown = JSON.parse(raw);
-    const closeToTray = (value as Partial<DesktopSettings> | null)?.closeToTray;
-    return { closeToTray: typeof closeToTray === "boolean" ? closeToTray : DEFAULT_SETTINGS.closeToTray };
+    return { ...DEFAULT_SETTINGS, ...knownSettings(value) };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -36,8 +48,9 @@ export class DesktopSettingsStore {
 
   /** Applies a change from the page, ignoring anything that is not a known setting of the right type. */
   set(patch: unknown): DesktopSettings {
-    if (patch && typeof patch === "object" && typeof (patch as Partial<DesktopSettings>).closeToTray === "boolean") {
-      this.current = { ...this.current, closeToTray: (patch as DesktopSettings).closeToTray };
+    const change = knownSettings(patch);
+    if (Object.keys(change).length > 0) {
+      this.current = { ...this.current, ...change };
       try {
         this.io.write(JSON.stringify(this.current));
       } catch {

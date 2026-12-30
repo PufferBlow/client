@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Globe, KeyRound, Lock, UserCheck, Users } from "lucide-react";
-import { Button, Input, Modal, SpaceIcon } from "@pufferblow/spines";
+import { Button, Input, Modal, SpaceIcon, Label } from "@pufferblow/spines";
 import { previewAssetUrl, useDebounced, useInstancePreview } from "../../features/instance/preview";
 import type { JoinMode, ServerInfo } from "../../features/server/types";
 import { homeOf, listAccounts, switchAccount } from "../../services/accounts";
@@ -160,7 +160,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
       description="Join with your account. Nothing new is created on the server."
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5">
+        <Label className="flex flex-col gap-1.5">
           <span className="text-[13px] text-text-secondary">Server address</span>
           <Input
             value={address}
@@ -177,7 +177,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
             autoCapitalize="none"
             spellCheck={false}
           />
-        </label>
+        </Label>
 
         {instance && settling && <p className="m-0 text-[13px] text-text-muted">Looking…</p>}
         {instance && !settling && preview.isPending && (
@@ -208,7 +208,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
                   </span>
                 </p>
                 {mode !== "open" && (
-                  <label className="flex flex-col gap-1.5">
+                  <Label className="flex flex-col gap-1.5">
                     <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
                       <KeyRound size={13} aria-hidden="true" />
                       {needsCode ? "Invitation code" : "Invitation code (optional)"}
@@ -221,10 +221,10 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
                       autoCapitalize="characters"
                       spellCheck={false}
                     />
-                  </label>
+                  </Label>
                 )}
                 {mode === "request" && (
-                  <label className="flex flex-col gap-1.5">
+                  <Label className="flex flex-col gap-1.5">
                     <span className="text-[13px] text-text-secondary">
                       Note for the moderators (optional)
                     </span>
@@ -235,7 +235,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
                       aria-label="Note for the moderators"
                       placeholder="Who you are, who sent you"
                     />
-                  </label>
+                  </Label>
                 )}
               </>
             )}

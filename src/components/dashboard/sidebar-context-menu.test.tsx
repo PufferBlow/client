@@ -170,6 +170,8 @@ describe("channel context menu", () => {
     expect(menu()).not.toBeInTheDocument();
 
     rightClick(/random/);
+    // Radix starts watching for outside presses on the next tick.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     fireEvent.pointerDown(screen.getByRole("navigation", { name: "Channels" }));
     expect(menu()).not.toBeInTheDocument();
   });
@@ -239,7 +241,7 @@ describe("channel context menu", () => {
       rightClick(/random/);
       await user.click(entry("Mark as read"));
 
-      expect(await screen.findByRole("status")).toHaveTextContent(/./);
+      await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).toHaveTextContent(/./));
     });
   });
 
@@ -278,7 +280,7 @@ describe("channel context menu", () => {
       rightClick(/random/);
       await user.click(entry("Mute channel"));
 
-      expect(await screen.findByRole("status")).toHaveTextContent(/./);
+      await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).toHaveTextContent(/./));
       await waitFor(() => expect(within(link(/random/)).queryByLabelText("Muted")).not.toBeInTheDocument());
       expect(link(/random/)).toHaveTextContent("3");
     });
@@ -386,7 +388,8 @@ describe("channel context menu", () => {
       await user.click(await screen.findByRole("button", { name: "Delete channel" }));
 
       expect(await screen.findByRole("alert")).toBeInTheDocument();
-      expect(link(/random/)).toBeInTheDocument();
+      // Behind the open dialog, so hidden from assistive tech but still there.
+      expect(screen.getByRole("link", { name: /random/, hidden: true })).toBeInTheDocument();
     });
   });
 });

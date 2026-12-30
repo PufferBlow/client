@@ -25,7 +25,7 @@ function Protection({ encryption, route, onOpenSafety }: { encryption: Encryptio
     const verified = encryption.trust === "verified";
     const Icon = verified ? ShieldCheck : Lock;
     return (
-      <button
+      <Button variant="plain"
         type="button"
         onClick={onOpenSafety}
         className={`inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-[12px] font-semibold ${verified ? "text-success" : "text-text-tertiary"} hover:text-text`}
@@ -34,7 +34,7 @@ function Protection({ encryption, route, onOpenSafety }: { encryption: Encryptio
         <Icon size={13} aria-hidden="true" />
         {verified ? "End-to-end encrypted · verified" : "End-to-end encrypted · not verified"}
         {route === "relay" && " · via server"}
-      </button>
+      </Button>
     );
   }
   if (encryption.status === "failed") {
@@ -135,7 +135,7 @@ export function CallOverlay() {
             </div>
           </div>
           {call.phase === "connected" && (
-            <button
+            <Button variant="plain"
               type="button"
               className={`${iconButton} ${call.muted ? "bg-error/14 text-error-text" : "bg-surface-secondary hover:bg-surface"}`}
               aria-label={call.muted ? "Unmute" : "Mute"}
@@ -143,11 +143,11 @@ export function CallOverlay() {
               onClick={call.toggleMute}
             >
               {call.muted ? <MicOff size={17} /> : <Mic size={17} />}
-            </button>
+            </Button>
           )}
-          <button type="button" className={`${iconButton} bg-error/14 text-error-text hover:bg-error/22`} aria-label={call.phase === "calling" ? "Cancel call" : "Hang up"} onClick={() => void call.hangUp()}>
+          <Button variant="plain" type="button" className={`${iconButton} bg-error/14 text-error-text hover:bg-error/22`} aria-label={call.phase === "calling" ? "Cancel call" : "Hang up"} onClick={() => void call.hangUp()}>
             <PhoneOff size={17} />
-          </button>
+          </Button>
         </div>
       </div>
 

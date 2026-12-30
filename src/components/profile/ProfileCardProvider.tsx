@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { Popover, PopoverAnchor, PopoverContent } from "@pufferblow/spines";
 import { peerHandle } from "../../features/dms/api";
 import { useOpenDirectMessage } from "../../features/dms/hooks";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { ProfileCard } from "./ProfileCard";
 import { ProfileCardContext, type CardAnchor, type ProfileCardControls } from "./profileCardContext";
-
-const CARD_WIDTH = 300;
-const MARGIN = 8;
 
 /**
  * Lets any avatar or name open that person's card in a popover. One card at a time; it closes on
@@ -30,33 +27,29 @@ export function ProfileCardProvider({ children }: { children: ReactNode }) {
 
 function CardPopover({ userId, anchor, onClose }: { userId: string; anchor: CardAnchor; onClose: () => void }) {
   const navigate = useNavigate();
-  const root = useRef<HTMLDivElement>(null);
   const { data: users } = useUsers();
   const { data: me } = useMyProfile();
   const openDm = useOpenDirectMessage();
   const person = users?.find((u) => u.user_id === userId) ?? (me?.user_id === userId ? me : undefined);
 
-  useEffect(() => {
-    const dismiss = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("mousedown", dismiss);
-    document.addEventListener("keydown", dismiss);
-    return () => {
-      document.removeEventListener("mousedown", dismiss);
-      document.removeEventListener("keydown", dismiss);
-    };
-  }, [onClose]);
-
   if (!person) return null;
 
-  const left = Math.max(MARGIN, Math.min(anchor.x, window.innerWidth - CARD_WIDTH - MARGIN));
-  // Opening upward from something (the user card): sit the card's bottom edge on it, however tall the card turns out.
-  const place = anchor.bottom !== undefined ? { bottom: Math.max(MARGIN, window.innerHeight - anchor.bottom) } : { top: Math.max(MARGIN, Math.min(anchor.y, window.innerHeight - 460)) };
+  // Opening upward from something (the user card): the card sits on its bottom edge, however tall it turns out.
+  const upward = anchor.bottom !== undefined;
   const isMe = me?.user_id === person.user_id;
 
-  return createPortal(
-    <div ref={root} role="dialog" aria-label={`${person.username}'s profile`} className="fixed z-[70]" style={{ left, ...place, maxHeight: `calc(100vh - ${MARGIN * 2}px)` }}>
+  return (
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverAnchor asChild>
+        <span aria-hidden="true" style={{ position: "fixed", left: anchor.x, top: anchor.bottom ?? anchor.y, width: 0, height: 0 }} />
+      </PopoverAnchor>
+      <PopoverContent
+        key={`${userId}:${anchor.x},${anchor.y}`}
+        aria-label={`${person.username}'s profile`}
+        side={upward ? "top" : "bottom"}
+        sideOffset={0}
+        className="z-[70] max-h-(--radix-popover-content-available-height) rounded-none bg-transparent shadow-none"
+      >
       <ProfileCard
         profile={person}
         size="compact"
@@ -76,7 +69,7 @@ function CardPopover({ userId, anchor, onClose }: { userId: string; anchor: Card
             : undefined
         }
       />
-    </div>,
-    document.body,
+      </PopoverContent>
+    </Popover>
   );
 }

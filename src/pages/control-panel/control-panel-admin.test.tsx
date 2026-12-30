@@ -716,7 +716,7 @@ describe("audit log", () => {
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     await user.click(screen.getByRole("button", { name: "From" }));
-    await user.click(screen.getByRole("gridcell", { name: "January 3, 2030" }));
+    await user.click(screen.getByRole("button", { name: /January 3, 2030/ }));
     expect(screen.getByText("1 entry")).toBeInTheDocument();
     expect(screen.getByText("User grace banned")).toBeInTheDocument();
   });
@@ -727,7 +727,7 @@ describe("audit log", () => {
     renderPanel("audit");
     await screen.findByText("2 entries");
     await user.click(screen.getByRole("button", { name: "To" }));
-    await user.click(screen.getByRole("gridcell", { name: "January 1, 2030" }));
+    await user.click(screen.getByRole("button", { name: /January 1, 2030/ }));
     expect(await screen.findByText("Nothing matches")).toBeInTheDocument();
   });
 });

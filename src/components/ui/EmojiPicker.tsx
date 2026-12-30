@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Picker } from "emoji-mart";
 import spriteSheet from "emoji-datasource-twitter/img/twitter/sheets-256/64.png";
+import { Button } from "@pufferblow/spines";
 
 export interface PickedEmoji {
   /** The emoji as a unicode string, e.g. "👍". */
@@ -178,7 +179,7 @@ export default function EmojiPicker({ onSelect }: { onSelect: (emoji: PickedEmoj
       {state === "failed" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface-secondary text-sm text-text-muted">
           <p className="m-0">Couldn't load emoji.</p>
-          <button
+          <Button variant="plain"
             type="button"
             className="rounded-lg bg-surface-tertiary px-3 py-1.5 text-text hover:bg-hover"
             onClick={() => {
@@ -187,7 +188,7 @@ export default function EmojiPicker({ onSelect }: { onSelect: (emoji: PickedEmoj
             }}
           >
             Try again
-          </button>
+          </Button>
         </div>
       )}
     </div>

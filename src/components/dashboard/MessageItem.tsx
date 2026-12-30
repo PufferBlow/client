@@ -26,7 +26,7 @@ import { resolveAssetUrl } from "../../services/authed";
 import { getApiUrl, getStoredInstance } from "../../services/instance";
 import { useUploadProgress } from "../../features/transfers/store";
 import { useDownload } from "../../features/transfers/useDownload";
-import { HostPill, parsePuff, ProgressBar, PUFF_FACES, PuffFace, puffReaction, RoleBadge } from "@pufferblow/spines";
+import { HostPill, parsePuff, ProgressBar, PUFF_FACES, PuffFace, puffReaction, RoleBadge, Button, Textarea } from "@pufferblow/spines";
 import { useProfileCard } from "../profile/profileCardContext";
 import { Avatar } from "./Avatar";
 
@@ -120,7 +120,7 @@ function FileRow({ href, name, size, kind }: { href: string | undefined; name: s
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 items-center gap-2">
-        <button
+        <Button variant="plain"
           type="button"
           onClick={start}
           disabled={!!progress}
@@ -129,16 +129,16 @@ function FileRow({ href, name, size, kind }: { href: string | undefined; name: s
         >
           {label}
           {!progress && <Download size={14} aria-hidden="true" className="shrink-0 text-text-muted" />}
-        </button>
+        </Button>
         {progress && (
-          <button
+          <Button variant="plain"
             type="button"
             onClick={cancel}
             aria-label={`Cancel download of ${name}`}
             className="grid size-5 shrink-0 place-items-center rounded-full border-0 bg-surface-tertiary p-0 text-text-secondary hover:text-text"
           >
             <X size={12} aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
       {progress && (
@@ -196,14 +196,14 @@ function AttachmentView({ url, filename, type, size }: Attachment) {
       <div aria-hidden="true" inert className="pointer-events-none select-none blur-2xl">
         {body}
       </div>
-      <button
+      <Button variant="plain"
         type="button"
         aria-label={`Spoiler attachment ${name}, select to reveal`}
         onClick={() => setRevealed(true)}
         className="absolute inset-0 grid place-items-center bg-black/35 transition-colors hover:bg-black/25"
       >
         <span className="rounded-full bg-black/75 px-3 py-1 text-[11.5px] font-bold tracking-[0.12em] text-white">SPOILER</span>
-      </button>
+      </Button>
     </div>
   );
 }
@@ -236,7 +236,7 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
       className={`relative overflow-hidden bg-black ${single ? "inline-block max-w-full rounded-xl align-top" : "min-w-0 flex-1"}`}
       style={single ? undefined : { height: ROW_HEIGHT[rowSize] ?? 170 }}
     >
-      <button
+      <Button variant="plain"
         type="button"
         aria-label={hidden ? `Spoiler attachment ${name}, select to reveal` : `Open ${name}`}
         onClick={hidden ? () => setRevealed(true) : onOpen}
@@ -250,7 +250,7 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
             <span className="rounded-full bg-black/75 px-3 py-1 text-[11.5px] font-bold tracking-[0.12em] text-white">SPOILER</span>
           </span>
         )}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -324,7 +324,7 @@ function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: s
       {reply.deleted ? (
         <span className="min-w-0 truncate text-[13px] italic text-text-muted">Original message was deleted</span>
       ) : (
-        <button
+        <Button variant="plain"
           type="button"
           onClick={() => onJumpTo?.(reply.id)}
           aria-label={`Replying to ${reply.authorName || "a message"}: ${snippet || (reply.hasAttachments ? "attachment" : "")}. Jump to it`}
@@ -342,7 +342,7 @@ function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: s
               {reply.hasAttachments && <ImageIcon size={13} aria-hidden="true" />}
             </span>
           )}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -399,7 +399,7 @@ function EditForm({ initial, onSubmit, onCancel }: { initial: string; onSubmit: 
 
   return (
     <form onSubmit={submit} className="flex w-full max-w-[min(100%,720px)] flex-col gap-2 rounded-xl bg-surface-secondary p-2.5 shadow-[inset_0_0_0_1px_rgba(242,242,242,0.08)]">
-      <textarea
+      <Textarea variant="plain"
         ref={field}
         rows={3}
         value={text}
@@ -411,12 +411,12 @@ function EditForm({ initial, onSubmit, onCancel }: { initial: string; onSubmit: 
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="min-w-0 flex-1 text-xs text-text-muted">Escape to cancel · Enter to save · Shift+Enter for a new line</span>
-        <button type="button" onClick={onCancel} disabled={saving} className="pb-label-button rounded-md border-0 bg-transparent px-2.5 py-2 text-text-tertiary hover:text-text">
+        <Button variant="plain" type="button" onClick={onCancel} disabled={saving} className="pb-label-button rounded-md border-0 bg-transparent px-2.5 py-2 text-text-tertiary hover:text-text">
           Cancel
-        </button>
-        <button type="submit" disabled={saving || unchanged} className="pb-label-button rounded-md border-0 bg-text px-3 py-2 text-on-primary disabled:bg-surface-tertiary disabled:text-text-faint">
+        </Button>
+        <Button variant="plain" type="submit" disabled={saving || unchanged} className="pb-label-button rounded-md border-0 bg-text px-3 py-2 text-on-primary disabled:bg-surface-tertiary disabled:text-text-faint">
           Save
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -430,7 +430,7 @@ function ReactionChip({ emoji, count, mine, onToggle }: { emoji: string; count: 
   // A custom emoji (or a sticker) used to react is stored as `sticker:<id>`.
   const custom = emoji.startsWith("sticker:") ? byId.get(emoji.slice("sticker:".length)) : undefined;
   return (
-    <button
+    <Button variant="plain"
       type="button"
       aria-pressed={mine}
       aria-label={puff ? `${puff.label} reaction, ${count}` : custom ? `${custom.alias ? `:${custom.alias}:` : custom.display_name} reaction, ${count}` : undefined}
@@ -446,7 +446,7 @@ function ReactionChip({ emoji, count, mine, onToggle }: { emoji: string; count: 
     >
       {puff ? <PuffFace reaction={emoji} size={18} pop={pop} /> : custom ? <CustomEmoji item={custom} size={18} /> : emoji.startsWith("sticker:") ? <span aria-hidden="true">?</span> : <Emoji char={emoji} size={16} />}
       <span className="text-xs">{count}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -531,9 +531,9 @@ export const MessageItem = memo(function MessageItem({
       {/* Same gutter width for every row so content never shifts horizontally. */}
       <div className="w-10 shrink-0">
         {isGroupStart ? (
-          <button type="button" onClick={showCard} aria-label={`View ${message.authorName}'s profile`} className="block cursor-pointer rounded-full border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-focus">
+          <Button variant="plain" type="button" onClick={showCard} aria-label={`View ${message.authorName}'s profile`} className="block cursor-pointer rounded-full border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-focus">
             <Avatar name={message.authorName} src={authorAvatar} seed={message.authorId} size={40} frame={authorLook?.frame} />
-          </button>
+          </Button>
         ) : (
           <time
             dateTime={message.sentAt}
@@ -546,9 +546,9 @@ export const MessageItem = memo(function MessageItem({
       <div className="min-w-0 flex-1">
         {isGroupStart && (
           <header className="flex flex-wrap items-baseline gap-2">
-            <button type="button" onClick={showCard} className="pb-username cursor-pointer border-0 bg-transparent p-0 text-left outline-none hover:underline focus-visible:underline" style={nameStyle}>
+            <Button variant="plain" type="button" onClick={showCard} className="pb-username cursor-pointer border-0 bg-transparent p-0 text-left outline-none hover:underline focus-visible:underline" style={nameStyle}>
               {message.authorName}
-            </button>
+            </Button>
             {authorRole && <RoleBadge badge={authorRole.badge} size={16} label={authorRole.name} />}
             {remoteHost && <HostPill host={remoteHost} />}
             <time dateTime={message.sentAt} className="pb-timestamp">
@@ -602,14 +602,14 @@ export const MessageItem = memo(function MessageItem({
           <p role="alert" className="m-0 mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-error">
             <span>{message.failure?.message ?? "The message couldn't be sent."}</span>
             {message.failure?.retryable !== false && onRetry && (
-              <button type="button" className="font-semibold underline underline-offset-2" onClick={() => onRetry(message.id)}>
+              <Button variant="plain" type="button" className="font-semibold underline underline-offset-2" onClick={() => onRetry(message.id)}>
                 Retry
-              </button>
+              </Button>
             )}
             {onDiscard && (
-              <button type="button" className="text-text-tertiary underline underline-offset-2 hover:text-text" onClick={() => onDiscard(message.id)}>
+              <Button variant="plain" type="button" className="text-text-tertiary underline underline-offset-2 hover:text-text" onClick={() => onDiscard(message.id)}>
                 Delete
-              </button>
+              </Button>
             )}
           </p>
         )}
@@ -638,7 +638,7 @@ export const MessageItem = memo(function MessageItem({
             const reaction = puffReaction(face);
             const mine = message.reactions.some((r) => r.emoji === reaction && myUserId !== undefined && r.userIds.includes(myUserId));
             return (
-              <button
+              <Button variant="plain"
                 key={face}
                 type="button"
                 className={toolButton}
@@ -647,11 +647,11 @@ export const MessageItem = memo(function MessageItem({
                 onClick={() => onToggleReaction(message.id, reaction, !mine)}
               >
                 <PuffFace reaction={reaction} size={20} />
-              </button>
+              </Button>
             );
           })}
           {onOpenPicker && (
-            <button
+            <Button variant="plain"
               type="button"
               className={toolButton}
               aria-label="Add reaction"
@@ -662,21 +662,21 @@ export const MessageItem = memo(function MessageItem({
               }}
             >
               <SmilePlus size={14} />
-            </button>
+            </Button>
           )}
           {onReply && !isLocal && (
-            <button type="button" className={toolButton} aria-label="Reply" title="Reply" onClick={() => onReply(message.id)}>
+            <Button variant="plain" type="button" className={toolButton} aria-label="Reply" title="Reply" onClick={() => onReply(message.id)}>
               <Reply size={14} />
-            </button>
+            </Button>
           )}
           {/* Delete is deliberately not here: it lives in the menu, behind a confirmation. */}
           {isOwn && !isLocal && (
-            <button type="button" className={toolButton} aria-label="Edit message" onClick={() => setEditing(true)}>
+            <Button variant="plain" type="button" className={toolButton} aria-label="Edit message" onClick={() => setEditing(true)}>
               <Pencil size={14} />
-            </button>
+            </Button>
           )}
           {onOpenMenu && !isLocal && (
-            <button
+            <Button variant="plain"
               type="button"
               className={toolButton}
               aria-label="More actions"
@@ -687,7 +687,7 @@ export const MessageItem = memo(function MessageItem({
               }}
             >
               <MoreHorizontal size={14} />
-            </button>
+            </Button>
           )}
         </div>
       )}

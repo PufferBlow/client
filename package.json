@@ -79,6 +79,14 @@
   "build": {
     "appId": "space.pufferblow.client",
     "productName": "Pufferblow",
+    "protocols": [
+      {
+        "name": "Pufferblow link",
+        "schemes": [
+          "pufferblow"
+        ]
+      }
+    ],
     "copyright": "Pufferblow contributors",
     "artifactName": "Pufferblow-${version}-${os}-${arch}.${ext}",
     "directories": {

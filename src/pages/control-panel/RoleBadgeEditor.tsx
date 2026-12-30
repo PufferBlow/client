@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Chip, Group } from "../../components/settings/Pickers";
 import { FeedbackLine, type Feedback } from "../../components/settings/SettingsParts";
-import { BADGE_GLYPHS, BADGE_PALETTE, BADGE_TONES, badgeColour, type BadgePreset, type BadgeTier, canModerate, GLYPH_NAMES, IMAGE_GLYPH, NEW_BADGE, ProgressBar, ROLE_PRESETS, RoleBadge, type RoleBadgeData, RoleTag } from "@pufferblow/spines";
+import { BADGE_GLYPHS, BADGE_PALETTE, BADGE_TONES, badgeColour, type BadgePreset, type BadgeTier, canModerate, GLYPH_NAMES, IMAGE_GLYPH, NEW_BADGE, ProgressBar, ROLE_PRESETS, RoleBadge, type RoleBadgeData, RoleTag, Button, Input } from "@pufferblow/spines";
 import { uploadBadgeImage } from "../../features/admin/api";
 import { classifyAuthError } from "../../utils/authErrors";
 
@@ -81,7 +81,7 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
             <Group label="Start from">
               <div className="flex flex-wrap gap-1.5">
                 {ROLE_PRESETS.map((preset) => (
-                  <button
+                  <Button variant="plain"
                     key={preset.name}
                     type="button"
                     aria-label={`Start from ${preset.name}`}
@@ -90,7 +90,7 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
                   >
                     <RoleBadge badge={{ tier: preset.tier, tone: preset.tone, glyph: preset.glyph }} size={20} />
                     {preset.name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </Group>
@@ -111,7 +111,7 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
             <Group label="Colour">
               <div className="flex flex-wrap gap-2.5">
                 {BADGE_TONES.map((tone) => (
-                  <button
+                  <Button variant="plain"
                     key={tone}
                     type="button"
                     aria-label={`Badge colour: ${tone}`}
@@ -128,7 +128,7 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
             <Group label="Glyph">
               <div className="grid grid-cols-[repeat(auto-fill,44px)] gap-1.5">
                 {GLYPH_NAMES.map((name) => (
-                  <button
+                  <Button variant="plain"
                     key={name}
                     type="button"
                     aria-label={`Glyph: ${name}`}
@@ -140,11 +140,11 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
                     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
                       <path d={BADGE_GLYPHS[name]} style={{ fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }} />
                     </svg>
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="flex items-center gap-3 rounded-[12px] bg-surface-tertiary p-3">
-                <button
+                <Button variant="plain"
                   type="button"
                   aria-label="Upload an image"
                   aria-pressed={badge.glyph === IMAGE_GLYPH}
@@ -153,8 +153,8 @@ export function RoleBadgeEditor({ roleName, badge, onChange, privileges, onPrese
                   className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border-0 p-0 shadow-[inset_0_0_0_1.5px_rgba(242,242,242,0.25)] ${badge.glyph === IMAGE_GLYPH ? "bg-text text-on-primary" : "bg-transparent text-text-tertiary"}`}
                 >
                   <Upload size={20} aria-hidden="true" />
-                </button>
-                <input ref={file} type="file" hidden accept="image/png,.png" aria-label="Badge picture file" onChange={(e) => void upload(e.target.files?.[0])} />
+                </Button>
+                <Input variant="plain" ref={file} type="file" hidden accept="image/png,.png" aria-label="Badge picture file" onChange={(e) => void upload(e.target.files?.[0])} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-[13.5px] font-semibold">Upload an image</span>
                   <span className="pb-meta text-[12px]">A PNG, 128 × 128, under 256 KB. It is cropped to the tier shape, so keep the subject inside the middle 75%.</span>

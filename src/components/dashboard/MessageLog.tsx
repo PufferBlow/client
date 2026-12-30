@@ -9,7 +9,7 @@ import { copyToClipboard } from "../../lib/clipboard";
 import { recordReaction } from "../../lib/reactionUsage";
 import { ContextMenu } from "../ui/ContextMenu";
 import { EmojiPickerPopover } from "../ui/EmojiPickerPopover";
-import { ErrorState, LoadingState } from "@pufferblow/spines";
+import { ErrorState, LoadingState, Button } from "@pufferblow/spines";
 import { classifyAuthError } from "../../utils/authErrors";
 import { JumpToPresent } from "./JumpToPresent";
 import { DeleteMessageDialog } from "./MessageDialogs";
@@ -164,7 +164,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
         <div ref={scrollerRef} onScroll={scroll.onScroll} data-message-list className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2.5">
           {isPending ? (
             <LoadingState message="Loading messages…" shape="messages" />
-          ) : error ? (
+          ) : error && messages.length === 0 ? (
             <ErrorState title="Couldn't load messages" message={classifyAuthError(error, "Try again.").message} onRetry={onRetryLoad} />
           ) : messages.length === 0 ? (
             empty
@@ -173,7 +173,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
               {/* Older history loads as this comes within reach; the button is the fallback. */}
               <div ref={scroll.topSentinelRef} aria-hidden="true" className="h-px" />
               {hasOlder ? (
-                <button
+                <Button variant="plain"
                   type="button"
                   onClick={scroll.requestOlder}
                   disabled={loadingOlder}
@@ -181,7 +181,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
                 >
                   {loadingOlder && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
                   {loadingOlder ? "Loading older messages…" : "Load older messages"}
-                </button>
+                </Button>
               ) : (
                 intro
               )}
