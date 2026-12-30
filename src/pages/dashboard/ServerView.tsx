@@ -52,7 +52,9 @@ export function ServerView() {
   }, []);
 
   const textChannels = (channels ?? []).filter(hasText);
-  const channel = textChannels.find((c) => c.channel_id === channelId);
+  const chosen = textChannels.find((c) => c.channel_id === channelId);
+  // No channel selected (or a stale link): show the first one, and put it in the address too.
+  const channel = chosen ?? textChannels[0];
 
   let main: ReactNode;
   if (isPending) {
@@ -63,11 +65,8 @@ export function ServerView() {
         <ErrorState title="Couldn't load channels" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />
       </MainPane>
     );
-  } else if (textChannels.length === 0) {
-    main = <MainPane><EmptyState title="No text channels yet" description="An admin can create one from the control panel." /></MainPane>;
   } else if (!channel) {
-    // No channel selected (or a stale link): open the first one.
-    return <Navigate to={`/dashboard/channels/${encodeURIComponent(textChannels[0]!.channel_id)}`} replace />;
+    main = <MainPane><EmptyState title="No text channels yet" description="An admin can create one from the control panel." /></MainPane>;
   } else {
     main = <ChatPanel key={channel.channel_id} channel={channel} membersOpen={membersOpen} onToggleMembers={toggleMembers} />;
   }
@@ -77,6 +76,8 @@ export function ServerView() {
       <ChannelSidebar />
       {main}
       {membersOpen && <MemberList />}
+      {/* Beside the view rather than instead of it, so the window is never empty while the address catches up. */}
+      {channel && !chosen && <Navigate to={`/dashboard/channels/${encodeURIComponent(channel.channel_id)}`} replace />}
     </>
   );
 }

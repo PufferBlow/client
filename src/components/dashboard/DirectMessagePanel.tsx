@@ -9,6 +9,8 @@ import {
   useSendDirectMessage,
   useToggleDirectReaction,
 } from "../../features/dms/hooks";
+import { readDmUnread } from "../../features/dms/unread";
+import { firstMessageAfter } from "../../features/messages/firstUnread";
 import { usePinMessage, usePins } from "../../features/channels/pins";
 import { toReplyPreview } from "../../features/messages/replies";
 import { useServerInfo } from "../../features/server/hooks";
@@ -61,6 +63,14 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
   const [reply, setReply] = useState<{ conversationId: string; id: string } | null>(null);
   const replyTarget = reply?.conversationId === conversationId ? messages.find((m) => m.id === reply.id) : undefined;
   if (reply && !replyTarget) setReply(null);
+
+  // When this conversation was last read, noted before opening it counts as reading it.
+  const [lastRead, setLastRead] = useState<string>();
+  if (lastRead === undefined && me) {
+    const state = readDmUnread(me.user_id);
+    setLastRead(state.read[conversationId] ?? state.since);
+  }
+  const firstUnreadId = useMemo(() => (lastRead ? firstMessageAfter(messages, lastRead, me?.user_id) : undefined), [messages, lastRead, me?.user_id]);
 
   const { mutateAsync: editMessage } = edit;
   const { mutateAsync: toggleReaction } = react;
@@ -159,6 +169,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
             </p>
           </div>
         }
+        firstUnreadId={firstUnreadId}
         onEdit={handleEdit}
         onReact={handleReact}
         deletion={remove}

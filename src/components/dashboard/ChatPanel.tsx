@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, Hash, Lock, Users } from "lucide-react";
 import { useNavigate } from "react-router";
 import { usePinMessage, usePins } from "../../features/channels/pins";
-import { useChannels, useMarkChannelRead } from "../../features/channels/hooks";
+import { useChannels, useMarkChannelRead, useUnreadCounts } from "../../features/channels/hooks";
 import { useChannelPings, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
 import { hasText, type Channel } from "../../features/channels/types";
 import type { Message } from "../../features/messages/types";
+import { useFirstUnread } from "../../features/messages/firstUnread";
 import { toReplyPreview } from "../../features/messages/replies";
 import { useDeleteMessage, useEditMessage, useMessages, useReportMessage, useSendMessage, useToggleReaction } from "../../features/messages/hooks";
 import { useServerInfo } from "../../features/server/hooks";
@@ -34,7 +35,7 @@ interface ChatPanelProps {
 
 export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: ChatPanelProps) {
   const channelId = channel.channel_id;
-  const { messages, isPending, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useMessages(channelId);
+  const { messages, isPending, error, refetch, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useMessages(channelId);
   const { data: me } = useMyProfile();
   const { data: users } = useUsers();
   const { data: allChannels } = useChannels();
@@ -119,12 +120,18 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     setReply(null);
   };
 
+  // Where the reader left off. That needs the server's count and messages, not the copies kept from last time, and
+  // has to be known before the channel is marked read, which clears the count.
+  const unread = useUnreadCounts();
+  const settled = !isFetching && !unread.isFetching;
+  const { known: placeKnown, id: firstUnreadId } = useFirstUnread(messages, settled ? (unread.data?.[channelId] ?? 0) : undefined, me?.user_id);
+
   // Keep the channel read while it is open: once on entry, and again as new messages arrive.
   const newestId = messages.at(-1)?.id;
   useEffect(() => {
-    if (newestId !== undefined) markRead.mutate(channelId);
+    if (newestId !== undefined && placeKnown) markRead.mutate(channelId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `markRead` is a new object each render
-  }, [channelId, newestId]);
+  }, [channelId, newestId, placeKnown]);
 
   // A reply or ping that lands while you are reading this channel is seen the moment it arrives.
   const pingsHere = useChannelPings()[channelId] ?? 0;
@@ -216,6 +223,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
           </div>
         }
         empty={<p className="m-auto text-sm text-text-muted">No messages in #{channel.channel_name} yet. Say hello.</p>}
+        firstUnreadId={firstUnreadId}
         onEdit={handleEdit}
         onReact={handleReact}
         deletion={remove}

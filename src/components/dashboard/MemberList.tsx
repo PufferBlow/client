@@ -1,4 +1,4 @@
-import { HostPill, lookOf, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
+import { lookOf, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { groupByRole } from "../../features/members/groups";
 import { PRESENCE } from "../../features/members/presence";
@@ -15,6 +15,10 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
   const offline = member.status === "offline";
   const customFont = look.settings.name_font !== "barlow";
   const badge = shownBadge(member);
+  // Local people show no host; remote ones always do. It goes under the name, which needs the whole row to be readable.
+  const remoteHost = home && member.origin_server && member.origin_server !== home ? member.origin_server : undefined;
+  const status = member.custom_status || PRESENCE[member.status].label;
+  const detail = remoteHost ? `${status} · @${remoteHost}` : status;
 
   return (
     <li>
@@ -37,10 +41,10 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
               {member.username}
             </span>
             {badge && <RoleBadge badge={badge.badge} size={20} label={badge.name} />}
-            {/* Local people show no host; remote ones always do. */}
-            {home && member.origin_server && member.origin_server !== home && <HostPill host={member.origin_server} />}
           </div>
-          <div className="pb-meta truncate text-[11.5px]">{member.custom_status || PRESENCE[member.status].label}</div>
+          <div className="pb-meta truncate text-[11.5px]" title={remoteHost && detail}>
+            {detail}
+          </div>
         </div>
       </Button>
     </li>

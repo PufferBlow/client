@@ -67,6 +67,11 @@ const formatTime = (iso: string) => {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 };
 
+const formatFullTime = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? undefined : date.toLocaleString([], { dateStyle: "full", timeStyle: "short" });
+};
+
 type Attachment = Message["attachments"][number];
 
 const isMedia = (attachment: Attachment) => {
@@ -551,7 +556,7 @@ export const MessageItem = memo(function MessageItem({
             </Button>
             {authorRole && <RoleBadge badge={authorRole.badge} size={16} label={authorRole.name} />}
             {remoteHost && <HostPill host={remoteHost} />}
-            <time dateTime={message.sentAt} className="pb-timestamp">
+            <time dateTime={message.sentAt} title={formatFullTime(message.sentAt)} className="pb-timestamp">
               {formatTime(message.sentAt)}
             </time>
             {message.editCount > 0 && <EditedTag at={message.editedAt} />}

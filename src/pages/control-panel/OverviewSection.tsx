@@ -11,9 +11,9 @@ import { classifyAuthError } from "../../utils/authErrors";
 
 const formatCount = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString());
 
-function formatBytes(bytes: number | null): string {
-  if (bytes === null) return "No limit";
-  const mb = bytes / (1024 * 1024);
+/** The server reports its upload limits in megabytes. */
+function formatMegabytes(mb: number | null): string {
+  if (mb === null) return "No limit";
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
 }
 
@@ -68,7 +68,7 @@ export function OverviewSection() {
             <DetailRow label="Description">{info.server_description || <span className="text-text-muted">None</span>}</DetailRow>
             <DetailRow label="Visibility">{info.is_private ? <Tag tone="brass">Private</Tag> : <Tag tone="green">Public</Tag>}</DetailRow>
             <DetailRow label="Max message length">{info.max_message_length ? `${info.max_message_length.toLocaleString()} characters` : "No limit"}</DetailRow>
-            <DetailRow label="Max attachments per message">{formatBytes(info.max_total_attachment_size)}</DetailRow>
+            <DetailRow label="Max attachments per message">{formatMegabytes(info.max_total_attachment_size)}</DetailRow>
           </dl>
         </Panel>
 
