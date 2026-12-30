@@ -79,7 +79,7 @@ describe("the Storage page", () => {
     expect(list.getByText("#photos")).toBeInTheDocument();
     expect(list.getByText("Not used")).toBeInTheDocument();
     expect(list.getByText("File from a direct message")).toBeInTheDocument();
-    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Page 3" })).toBeInTheDocument();
   });
 
   it("asks the server for the next page, and goes back to the first when the search changes", async () => {

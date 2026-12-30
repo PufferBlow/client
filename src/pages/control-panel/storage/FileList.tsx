@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, File as FileIcon, FileText, Image, Lock, Music, Search, Video, X, type LucideIcon } from "lucide-react";
+import { File as FileIcon, FileText, Image, Lock, Music, Search, Video, X, type LucideIcon } from "lucide-react";
 import { Button, Checkbox, cn, EmptyState, ErrorState, Input, LoadingState } from "@pufferblow/spines";
 import { Avatar } from "../../../components/dashboard/Avatar";
 import { NoMatch } from "../../../components/ui/NoMatch";
+import { Pagination } from "../../../components/ui/Pagination";
 import { Select } from "../../../components/ui/Select";
 import { useStoredFiles } from "../../../features/storage/hooks";
 import type { FileQuery, StoredFile, StoredSort, StoredState } from "../../../features/storage/types";
@@ -84,23 +85,6 @@ function Row({ file, picked, selectable, onPick, onOpen }: { file: StoredFile; p
         </time>
       </Button>
     </li>
-  );
-}
-
-function Pages({ page, pages, onPage, busy }: { page: number; pages: number; onPage: (page: number) => void; busy: boolean }) {
-  if (pages <= 1) return null;
-  return (
-    <nav aria-label="Pages" className="flex items-center justify-end gap-2 border-t border-border-secondary pt-3.5">
-      <span aria-live="polite" className="mr-1 text-sm tabular-nums text-text-tertiary">
-        Page {page.toLocaleString()} of {pages.toLocaleString()}
-      </span>
-      <Button size="icon-sm" variant="secondary" aria-label="Previous page" disabled={page <= 1 || busy} onClick={() => onPage(page - 1)}>
-        <ChevronLeft size={16} aria-hidden="true" />
-      </Button>
-      <Button size="icon-sm" variant="secondary" aria-label="Next page" disabled={page >= pages || busy} onClick={() => onPage(page + 1)}>
-        <ChevronRight size={16} aria-hidden="true" />
-      </Button>
-    </nav>
   );
 }
 
@@ -225,7 +209,19 @@ export function FileList({ query, onQuery, uploaderName, mayDelete }: FileListPr
         </ul>
       )}
 
-      {data && <Pages page={data.page} pages={data.pages} busy={isPlaceholderData} onPage={(page) => onQuery({ page })} />}
+      {data && data.pages > 1 && (
+        <Pagination
+          label="File pages"
+          page={data.page}
+          pages={data.pages}
+          perPage={data.per_page}
+          total={data.total}
+          onPage={(page) => {
+            onQuery({ page });
+            document.getElementById("stored-files")?.scrollIntoView?.({ block: "start" });
+          }}
+        />
+      )}
 
       {open && !deleting && (
         <FileDialog

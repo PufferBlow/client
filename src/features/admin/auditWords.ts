@@ -1,4 +1,5 @@
 import type { AuditChange, AuditLogEntry } from "./auditLog";
+import { formatBytes } from "../../lib/files";
 import { durationLabel } from "./moderation";
 import { permissionName } from "./permissions";
 
@@ -145,7 +146,15 @@ const WORDS: Record<string, Words> = {
     says: ({ details }) =>
       `turned ${details.enabled ? "on" : "off"} the task ${fieldLabel(String(details.task))}`,
   },
-  file_deleted: { group: "server", says: "deleted an uploaded file", harsh: true },
+  file_deleted: {
+    group: "server",
+    says: ({ details }) =>
+      count(details.count) > 1
+        ? `deleted ${plural(count(details.count), "uploaded file")}`
+        : "deleted an uploaded file",
+    harsh: true,
+  },
+  storage_limit_changed: { group: "server", says: "changed how much the server may store" },
   storage_cleaned: {
     group: "server",
     says: ({ details }) => `cleared out ${plural(count(details.count), "unused file")}`,
@@ -208,6 +217,7 @@ const FIELDS: Record<string, string> = {
   privileges: "Permissions",
   join_mode: "Who can join",
   max_message_length: "Longest message",
+  storage_limit_gb: "Storage limit",
   max_image_size: "Largest image",
   max_video_size: "Largest video",
   max_sticker_size: "Largest sticker",
@@ -253,6 +263,7 @@ export function valueLabel(field: string, value: unknown): string {
     if (field === "slow_mode_seconds")
       return value % 60 === 0 ? durationLabel(value / 60) : plural(value, "second");
     if (field === "max_message_length") return plural(value, "character");
+    if (field.endsWith("_gb")) return `${value.toLocaleString()} GB`;
     if (/^max_.*_size$/.test(field)) return `${value.toLocaleString()} MB`;
     return value.toLocaleString();
   }
@@ -290,6 +301,7 @@ export function notesOf({ action, details: d }: AuditLogEntry): string[] {
   if (action === "peer_added" && d.status && d.status !== "federating")
     notes.push(`As ${PEER_IMPORT[String(d.status)] ?? String(d.status)}`);
   if (action === "file_deleted" && d.file) notes.push(String(d.file));
+  if (count(d.freed_bytes) > 0) notes.push(`${formatBytes(count(d.freed_bytes))} freed`);
   if (action.endsWith("_report_submitted") && d.category) notes.push(String(d.category));
   return notes;
 }
