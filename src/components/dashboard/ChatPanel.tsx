@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BellOff, Hash, Lock, Users } from "lucide-react";
+import { Bell, BellOff, Timer, Users } from "lucide-react";
 import { useNavigate } from "react-router";
 import { usePinMessage, usePins } from "../../features/channels/pins";
+import { describeWait, countdown, useSlowMode } from "../../features/channels/slowMode";
+import { ChannelIcon } from "../channels/ChannelIcon";
 import { useChannels, useMarkChannelRead, useUnreadCounts } from "../../features/channels/hooks";
 import { useChannelPings, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
 import { hasText, type Channel } from "../../features/channels/types";
@@ -110,9 +112,15 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
   );
   const loadOlder = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
+  // Moderators don't wait, and an instance without slow mode sends no number.
+  const canPin = isServerOwner(me) || (me?.resolved_privileges ?? []).includes("moderate_content");
+  const slowSeconds = canPin ? 0 : (channel.slow_mode_seconds ?? 0);
+  const slowMode = useSlowMode(channelId, slowSeconds);
+
   /** Sends, as a reply when one is being written; the composer only clears once this resolves. */
   const handleSend = async (input: { text: string; files: File[] }) => {
     typing.reset();
+    slowMode.sent();
     await send({ ...input, replyTo: replyTarget ? toReplyPreview(replyTarget) : undefined });
     setReply(null);
   };
@@ -146,12 +154,10 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     jump: (id) => log.current?.jumpTo(id, { instant: true }),
   });
 
-  const Icon = channel.is_private ? Lock : Hash;
   const muted = useMutedChannels().has(channelId);
   const { mutate: setMuted } = useMuteChannel();
   // Moderators pin; everyone sees what is pinned. The list is read once it is first opened, and the
   // menu's "Pin" needs to know what is pinned already, so the channel's pins are read for moderators.
-  const canPin = isServerOwner(me) || (me?.resolved_privileges ?? []).includes("moderate_content");
   const { data: pinned } = usePins(channelId, canPin);
   const { pin, unpin } = usePinMessage(channelId);
   const pinnedIds = useMemo(() => new Set((pinned?.pins ?? []).map((p) => p.message.id)), [pinned]);
@@ -168,7 +174,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface" aria-label={`#${channel.channel_name}`}>
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border-secondary px-[18px]">
         <SidebarToggle />
-        <Icon size={18} className="text-text-tertiary" aria-hidden="true" />
+        <ChannelIcon type={channel.channel_type} isPrivate={channel.is_private} size={18} className="text-text-tertiary" />
         <h1 className="m-0 text-xl font-semibold">{channel.channel_name}</h1>
         {channel.topic && <p className="m-0 min-w-0 flex-1 truncate text-sm text-text-tertiary">{channel.topic}</p>}
         <div className="ml-auto flex items-center gap-1">
@@ -222,7 +228,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         intro={
           <div className="mb-4 mt-2 px-[18px]">
             <div className="mb-3 grid size-14 place-items-center rounded-full bg-surface-secondary">
-              <Icon size={26} className="text-text-tertiary" aria-hidden="true" />
+              <ChannelIcon type={channel.channel_type} isPrivate={channel.is_private} size={26} className="text-text-tertiary" />
             </div>
             <h2 className="m-0 font-display text-2xl font-normal text-text">Welcome to #{channel.channel_name}</h2>
             <p className="m-0 mt-1 text-sm text-text-muted">This is the start of the #{channel.channel_name} channel.</p>
@@ -243,7 +249,14 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
       </MentionDirectoryContext.Provider>
 
       <HealthBanner />
+      {slowSeconds > 0 && (
+        <p className="m-0 flex items-center gap-1.5 px-[18px] pb-1.5 text-sm text-text-tertiary">
+          <Timer size={14} aria-hidden="true" />
+          {slowMode.left > 0 ? <span className="tabular-nums">Slow mode: you can send again in {countdown(slowMode.left)}</span> : `Slow mode: one message every ${describeWait(slowSeconds)}`}
+        </p>
+      )}
       <Composer
+        waiting={slowMode.left > 0}
         channelName={channel.channel_name}
         mentionables={mentionables}
         maxLength={server?.max_message_length ?? undefined}
@@ -252,6 +265,8 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         onCancelReply={cancelReply}
         onSend={handleSend}
         onSendSticker={async (item) => {
+          if (slowMode.left > 0) return showToast(`Slow mode is on. You can send again in ${countdown(slowMode.left)}.`, "error");
+          slowMode.sent();
           await sendSticker(item.sticker_id, replyTarget ? toReplyPreview(replyTarget) : undefined);
           setReply(null);
         }}

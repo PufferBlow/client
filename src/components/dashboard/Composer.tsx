@@ -42,6 +42,8 @@ interface ComposerProps {
   onSend: (input: { text: string; files: File[] }) => Promise<unknown>;
   /** Sends a sticker as a message of its own. Without this the picker has no Stickers tab. */
   onSendSticker?: (item: CatalogItem) => Promise<unknown>;
+  /** Nothing can be sent for now (slow mode); what is written stays. */
+  waiting?: boolean;
   /** Called as the user types, so the others can be told (the caller throttles). */
   onTyping?: () => void;
   /** Names of the people typing here, shown under the field. */
@@ -87,6 +89,7 @@ export function Composer({
   mentionables,
   onSend,
   onSendSticker,
+  waiting = false,
   onTyping,
   typingNames = [],
 }: ComposerProps) {
@@ -143,7 +146,7 @@ export function Composer({
 
   const totalBytes = files.reduce((sum, f) => sum + f.file.size, 0);
   const tooLarge = maxAttachmentMB !== undefined && totalBytes > maxAttachmentMB * 1024 * 1024;
-  const canSend = !sending && !tooLarge && (text.trim().length > 0 || files.length > 0);
+  const canSend = !sending && !waiting && !tooLarge && (text.trim().length > 0 || files.length > 0);
   const remaining = maxLength === undefined ? null : maxLength - text.length;
   const showCounter = remaining !== null && maxLength !== undefined && remaining <= counterThreshold(maxLength);
 

@@ -104,7 +104,7 @@ describe("channel context menu", () => {
     await openSidebar({}, admin);
     rightClick(/random/);
 
-    for (const name of ["Create channel", "Duplicate channel", "Edit channel", "Delete channel"]) expect(hasEntry(name)).toBe(true);
+    for (const name of ["Create channel", "Duplicate channel", "Channel settings", "Delete channel"]) expect(hasEntry(name)).toBe(true);
     const children = Array.from(screen.getByRole("menu").children);
     expect(children.at(-1)).toHaveTextContent("Delete channel");
     expect(children.at(-2)).toHaveAttribute("role", "separator");
@@ -113,7 +113,7 @@ describe("channel context menu", () => {
   it("shows only the actions a privilege grants", async () => {
     await openSidebar({}, profile({ resolved_privileges: ["edit_channels"] }));
     rightClick(/random/);
-    expect(hasEntry("Edit channel")).toBe(true);
+    expect(hasEntry("Channel settings")).toBe(true);
     expect(hasEntry("Create channel")).toBe(false);
     expect(hasEntry("Delete channel")).toBe(false);
   });
@@ -124,7 +124,7 @@ describe("channel context menu", () => {
 
     expect(screen.getByRole("menu", { name: "Actions for Lounge" })).toBeInTheDocument();
     expect(hasEntry("Copy channel ID")).toBe(true);
-    expect(hasEntry("Edit channel")).toBe(true);
+    expect(hasEntry("Channel settings")).toBe(true);
     expect(hasEntry("Mark as read")).toBe(false);
     expect(hasEntry("Mute channel")).toBe(false);
   });
@@ -293,7 +293,7 @@ describe("channel context menu", () => {
     it("edits the right channel", async () => {
       const { user, fetchMock } = await openSidebar({ "PUT /api/v1/channels/c2/update": { channel_data: channels[1] } }, admin);
       rightClick(/random/);
-      await user.click(entry("Edit channel"));
+      await user.click(entry("Channel settings"));
 
       const name = await screen.findByRole("textbox", { name: "Channel name" });
       expect(name).toHaveValue("random");

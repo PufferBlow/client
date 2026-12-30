@@ -2,21 +2,21 @@ import { useState } from "react";
 import { homeOf, listAccounts, switchAccount, type Account } from "../../services/accounts";
 import { getActiveAccountId } from "../../services/auth";
 import { leaveServer } from "../../services/servers";
-import { useMatch, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { ChannelDialogs, type ChannelDialog } from "../channels/ChannelDialogs";
 import { AboutServerDialog, LeaveServerDialog } from "../server/ServerDialogs";
 import { ContextMenu } from "../ui/ContextMenu";
 import { canManageInvites, canManageRequests } from "../../features/admin/access";
 import { setHideMuted, useHideMuted } from "../../features/channels/hideMuted";
-import { useChannels, useMarkAllChannelsRead, useMarkChannelRead, useUnreadCounts } from "../../features/channels/hooks";
-import { canCreateChannels, canDeleteChannels, canEditChannels } from "../../features/channels/permissions";
-import { useMuteAllChannels, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
+import { useChannels, useMarkAllChannelsRead, useUnreadCounts } from "../../features/channels/hooks";
+import { canCreateChannels } from "../../features/channels/permissions";
+import { useMuteAllChannels, useMutedChannels } from "../../features/notifications/hooks";
 import { useServerInfo } from "../../features/server/hooks";
 import { useMyProfile } from "../../features/users/hooks";
 import { isServerOwner } from "../../features/users/roles";
 import { copyToClipboard } from "../../lib/clipboard";
 import { classifyAuthError } from "../../utils/authErrors";
-import { channelMenuEntries, serverMenuEntries } from "./sidebarMenuEntries";
+import { serverMenuEntries } from "./sidebarMenuEntries";
 
 export type Notify = (text: string, tone?: "info" | "error") => void;
 export interface MenuPoint {
@@ -24,87 +24,12 @@ export interface MenuPoint {
   y: number;
 }
 
-const failure = (error: unknown, fallback: string) => classifyAuthError(error, fallback).message;
+export const failure = (error: unknown, fallback: string) => classifyAuthError(error, fallback).message;
 
-function useCopy(notify: Notify) {
+export function useCopy(notify: Notify) {
   return async (text: string, done: string) => {
     const ok = await copyToClipboard(text);
     notify(ok ? done : "Couldn't copy to the clipboard.", ok ? "info" : "error");
-  };
-}
-
-/**
- * Right-click (or "more") menu for channel rows in the sidebar. Returns `open` to attach to rows
- * and `node` to render once. Targets are tracked by channel id and looked up in the live list, so
- * a channel that is renamed, deleted or reordered never leaves a stale menu behind.
- */
-export function useChannelMenu(notify: Notify) {
-  const navigate = useNavigate();
-  const activeChannelId = useMatch("/dashboard/channels/:channelId")?.params.channelId;
-  const copy = useCopy(notify);
-
-  const [menu, setMenu] = useState<({ id: string } & MenuPoint) | null>(null);
-  const [dialog, setDialog] = useState<ChannelDialog>(null);
-
-  const { data: channels } = useChannels();
-  const { data: unread } = useUnreadCounts();
-  const { data: me } = useMyProfile();
-  const muted = useMutedChannels();
-  const markRead = useMarkChannelRead();
-  const mute = useMuteChannel();
-
-  const channel = menu ? channels?.find((c) => c.channel_id === menu.id) : undefined;
-  if (menu && channels && !channel) setMenu(null);
-
-  return {
-    open: (channelId: string, point: MenuPoint) => setMenu({ id: channelId, ...point }),
-    node: (
-      <>
-        {menu && channel && (
-          <ContextMenu
-            x={menu.x}
-            y={menu.y}
-            label={`Actions for ${channel.channel_name}`}
-            onClose={() => setMenu(null)}
-            entries={channelMenuEntries(channel, {
-              unread: unread?.[channel.channel_id] ?? 0,
-              muted: muted.has(channel.channel_id),
-              canCreate: canCreateChannels(me),
-              canEdit: canEditChannels(me),
-              canDelete: canDeleteChannels(me),
-              canCopyLink: /^https?:$/.test(window.location.protocol),
-              actions: {
-                markRead: () =>
-                  markRead.mutate(channel.channel_id, { onError: (e) => notify(failure(e, "Couldn't mark the channel as read."), "error") }),
-                toggleMute: () =>
-                  mute.mutate(
-                    { channelId: channel.channel_id, muted: !muted.has(channel.channel_id) },
-                    { onError: (e) => notify(failure(e, "Couldn't change the mute setting."), "error") },
-                  ),
-                copyLink: () => void copy(`${window.location.origin}/dashboard/channels/${encodeURIComponent(channel.channel_id)}`, "Channel link copied."),
-                copyId: () => void copy(channel.channel_id, "Channel ID copied."),
-                create: () => setDialog({ kind: "create" }),
-                duplicate: () =>
-                  setDialog({
-                    kind: "create",
-                    template: { name: `${channel.channel_name}-copy`, type: channel.channel_type, isPrivate: channel.is_private },
-                  }),
-                edit: () => setDialog({ kind: "edit", channel }),
-                remove: () => setDialog({ kind: "delete", channel }),
-              },
-            })}
-          />
-        )}
-        <ChannelDialogs
-          dialog={dialog}
-          onClose={() => setDialog(null)}
-          onDone={(message) => notify(message)}
-          onDeleted={(deleted) => {
-            if (deleted.channel_id === activeChannelId) navigate("/dashboard/channels");
-          }}
-        />
-      </>
-    ),
   };
 }
 

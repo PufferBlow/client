@@ -43,7 +43,7 @@ const backend = (channels: Channel[], categories: unknown[]) =>
     "GET /api/v1/system/server-info": { server_info: { server_id: "x", server_name: "Test Server" } },
     "GET /api/v1/notifications/preferences": { preferences: [] },
     "GET /api/v1/notifications": { notifications: [] },
-    "GET /api/v2/voice/channels/v1/participants": { participants: [] },
+    "GET /api/v1/voice/channels/v1/participants": { participants: [] },
   });
 
 describe("the channel list", () => {

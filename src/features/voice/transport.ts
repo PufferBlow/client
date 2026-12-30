@@ -51,6 +51,7 @@ export class VoiceTransport {
   private socket: WebSocket | null = null;
   private peer: RTCPeerConnection | null = null;
   private microphone: MediaStream | null = null;
+  private readonly senders: RTCRtpSender[] = [];
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
   private stopSpeakingWatch: (() => void) | null = null;
@@ -102,6 +103,7 @@ export class VoiceTransport {
     this.peer = peer;
     for (const track of this.microphone.getAudioTracks()) {
       const sender = peer.addTrack(track, this.microphone);
+      this.senders.push(sender);
       this.deps.encryption?.protectSender(sender); // before any media flows
     }
 
@@ -261,6 +263,7 @@ export class VoiceTransport {
       case "answer":
         if (!peer) return;
         await peer.setRemoteDescription(frame.sdp);
+        await this.applyQuality();
         await this.flushCandidates();
         return;
 
@@ -277,6 +280,22 @@ export class VoiceTransport {
       case "leave_ack":
       case "pong":
         return;
+    }
+  }
+
+  /** Sends our voice at the channel's sound quality. A browser that can't is left at its own rate. */
+  private async applyQuality(): Promise<void> {
+    const { audioKbps } = this.grant;
+    if (!audioKbps) return;
+    for (const sender of this.senders) {
+      try {
+        const parameters = sender.getParameters();
+        if (parameters.encodings.length === 0) continue;
+        for (const encoding of parameters.encodings) encoding.maxBitrate = audioKbps * 1000;
+        await sender.setParameters(parameters);
+      } catch {
+        // The call matters more than its bitrate.
+      }
     }
   }
 

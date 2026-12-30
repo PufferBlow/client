@@ -166,7 +166,7 @@ export const ids = () => JSON.parse(fs.readFileSync(process.env.E2E_IDS, "utf-8"
 /** Who the instance says is in a voice channel, with their mute state. */
 export async function roster(channelId, as = "alice") {
   const r = await fetch(
-    `${API}/api/v2/voice/channels/${channelId}/participants?auth_token=${await token(as)}`,
+    `${API}/api/v1/voice/channels/${channelId}/participants?auth_token=${await token(as)}`,
   );
   return (await r.json()).participants ?? [];
 }

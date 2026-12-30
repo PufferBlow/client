@@ -76,6 +76,8 @@ const FAILURE_COPY: Record<string, string> = {
 };
 
 function describeFailure(error: unknown): { message: string; retryable: boolean } {
+  // Over the socket slow mode is a rate limit like any other, but its message says how long is left.
+  if (error instanceof Error && error.message.startsWith("Slow mode")) return { message: error.message, retryable: true };
   if (error instanceof CommandError) {
     return { message: FAILURE_COPY[error.code] ?? error.message, retryable: error.retryable };
   }

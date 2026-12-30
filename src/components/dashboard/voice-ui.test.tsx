@@ -106,14 +106,14 @@ function backend(extra: Record<string, unknown> = {}) {
     "GET /api/v1/channels/read-history": { unread_counts: {} },
     "GET /api/v1/system/server-info": { server_info: { server_id: "x", server_name: "Test Server" } },
     "GET /api/v1/notifications/preferences": { preferences: [] },
-    "GET /api/v2/voice/channels/v1/participants": { participants: [{ user_id: "u2", username: "grace", is_connected: true, is_muted: true }], participant_count: 1, session_id: "s" },
-    "GET /api/v2/voice/channels/v2/participants": { participants: [], participant_count: 0, session_id: null },
-    "POST /api/v2/voice/channels/v1/sessions": () => jsonResponse(grant("v1")),
-    "POST /api/v2/voice/channels/v2/sessions": () => jsonResponse(grant("v2")),
-    "POST /api/v2/voice/sessions/sess-v1/leave": { status_code: 200 },
-    "POST /api/v2/voice/sessions/sess-v2/leave": { status_code: 200 },
-    "POST /api/v2/voice/sessions/sess-v1/actions": { status_code: 200 },
-    "POST /api/v2/voice/sessions/sess-v2/actions": { status_code: 200 },
+    "GET /api/v1/voice/channels/v1/participants": { participants: [{ user_id: "u2", username: "grace", is_connected: true, is_muted: true }], participant_count: 1, session_id: "s" },
+    "GET /api/v1/voice/channels/v2/participants": { participants: [], participant_count: 0, session_id: null },
+    "POST /api/v1/voice/channels/v1/sessions": () => jsonResponse(grant("v1")),
+    "POST /api/v1/voice/channels/v2/sessions": () => jsonResponse(grant("v2")),
+    "POST /api/v1/voice/sessions/sess-v1/leave": { status_code: 200 },
+    "POST /api/v1/voice/sessions/sess-v2/leave": { status_code: 200 },
+    "POST /api/v1/voice/sessions/sess-v1/actions": { status_code: 200 },
+    "POST /api/v1/voice/sessions/sess-v2/actions": { status_code: 200 },
     ...extra,
   });
 }
@@ -186,7 +186,7 @@ describe("voice channels in the sidebar", () => {
   it("joins: gets a session from the API, opens the media socket with its token, and shows the call", async () => {
     const { fetchMock } = await joinLounge();
 
-    expect(bodyOf(fetchMock, "POST", "/api/v2/voice/channels/v1/sessions")).toEqual({ auth_token: "tok", quality_profile: "balanced" });
+    expect(bodyOf(fetchMock, "POST", "/api/v1/voice/channels/v1/sessions")).toEqual({ auth_token: "tok" });
     expect(socket().url).toBe("ws://sfu.test/rtc/v1/ws?join_token=token-v1");
     // The card says what and where: channel / server.
     expect(screen.getByText("Voice connected").closest("[role=status]")).toHaveTextContent("Lounge / Test Server");
@@ -216,7 +216,7 @@ describe("voice channels in the sidebar", () => {
     expect(screen.getByRole("button", { name: "Unmute microphone" })).toHaveAttribute("aria-pressed", "true");
     expect(micTracks[0]!.enabled).toBe(false);
     expect(socket().sent.at(-1)).toEqual({ type: "audio_state", audio_state: { is_muted: true, is_speaking: false } });
-    await waitFor(() => expect(bodyOf(fetchMock, "POST", "/api/v2/voice/sessions/sess-v1/actions")).toEqual({ auth_token: "tok", action: "mute_self", payload: { value: true } }));
+    await waitFor(() => expect(bodyOf(fetchMock, "POST", "/api/v1/voice/sessions/sess-v1/actions")).toEqual({ auth_token: "tok", action: "mute_self", payload: { value: true } }));
     expect(within(screen.getByRole("list", { name: "In this call" })).getAllByLabelText("Muted")).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "Unmute microphone" }));
@@ -252,7 +252,7 @@ describe("voice channels in the sidebar", () => {
     expect(socket().sent.at(-1)).toEqual({ type: "leave" });
     expect(socket().closed).toBe(true);
     expect(micTracks[0]!.stopped).toBe(true);
-    await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v2/voice/sessions/sess-v1/leave"));
+    await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v1/voice/sessions/sess-v1/leave"));
     expect(screen.getByRole("button", { name: "Mute microphone" })).toBeEnabled();
   });
 
@@ -267,7 +267,7 @@ describe("voice channels in the sidebar", () => {
     await user.click(row());
     expect(screen.getByRole("list", { name: "In this call" })).toBeInTheDocument();
     expect(FakeSocket.all).toHaveLength(0);
-    expect(requestLog(fetchMock)).not.toContain("POST /api/v2/voice/channels/v1/sessions");
+    expect(requestLog(fetchMock)).not.toContain("POST /api/v1/voice/channels/v1/sessions");
   });
 
   it("marks the server you are connected in with a voice badge, only while connected", async () => {
@@ -311,7 +311,7 @@ describe("voice channels in the sidebar", () => {
 
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
     expect(FakeSocket.all[0]!.closed).toBe(true);
-    await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v2/voice/sessions/sess-v1/leave"));
+    await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v1/voice/sessions/sess-v1/leave"));
     await act(async () => socket().receive(joinedFrame(["me", "ada"])));
     expect(await screen.findByRole("button", { name: /Stand-up, connected/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Join voice channel Lounge/ })).toBeInTheDocument();
@@ -321,14 +321,14 @@ describe("voice channels in the sidebar", () => {
     const started = () => new Date(Date.now() - 125_000).toISOString();
 
     it("counts how long the channel has been busy while exactly one person is in it", async () => {
-      await open({ "GET /api/v2/voice/channels/v1/participants": { participants: [{ user_id: "u2", username: "grace", is_connected: true }], participant_count: 1, session_id: "s", started_at: started() } });
+      await open({ "GET /api/v1/voice/channels/v1/participants": { participants: [{ user_id: "u2", username: "grace", is_connected: true }], participant_count: 1, session_id: "s", started_at: started() } });
       const timer = await screen.findByTitle("How long this channel has been in a call");
       expect(timer).toHaveTextContent(/^2:0\d$/);
     });
 
     it("is hidden once a second person is in, and when nobody is", async () => {
       await open({
-        "GET /api/v2/voice/channels/v1/participants": { participants: [{ user_id: "u2", username: "grace", is_connected: true }, { user_id: "u3", username: "linus", is_connected: true }], participant_count: 2, session_id: "s", started_at: started() },
+        "GET /api/v1/voice/channels/v1/participants": { participants: [{ user_id: "u2", username: "grace", is_connected: true }, { user_id: "u3", username: "linus", is_connected: true }], participant_count: 2, session_id: "s", started_at: started() },
       });
       await screen.findByRole("list", { name: "In this call" });
       expect(screen.queryByTitle("How long this channel has been in a call")).not.toBeInTheDocument();
@@ -337,7 +337,7 @@ describe("voice channels in the sidebar", () => {
 
   describe("when it goes wrong", () => {
     it("shows the API's refusal and offers to rejoin", async () => {
-      const { user } = await open({ "POST /api/v2/voice/channels/v1/sessions": () => jsonResponse({ detail: "Channel does not support voice sessions" }, 400) });
+      const { user } = await open({ "POST /api/v1/voice/channels/v1/sessions": () => jsonResponse({ detail: "Channel does not support voice sessions" }, 400) });
       await user.click(screen.getByRole("button", { name: /Join voice channel Lounge/ }));
 
       const alert = await screen.findByRole("alert");
@@ -352,7 +352,7 @@ describe("voice channels in the sidebar", () => {
       await user.click(screen.getByRole("button", { name: /Join voice channel Lounge/ }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/microphone access was blocked/i);
-      await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v2/voice/sessions/sess-v1/leave"));
+      await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v1/voice/sessions/sess-v1/leave"));
       expect(FakeSocket.all).toHaveLength(0);
     });
 
@@ -362,7 +362,7 @@ describe("voice channels in the sidebar", () => {
 
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(/connection to the voice server was lost/i);
-      await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v2/voice/sessions/sess-v1/leave"));
+      await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v1/voice/sessions/sess-v1/leave"));
 
       await user.click(within(alert).getByRole("button", { name: /Rejoin Lounge/ }));
       await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
