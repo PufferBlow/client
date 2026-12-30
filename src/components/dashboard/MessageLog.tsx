@@ -20,8 +20,8 @@ import { MessageItem, type MenuPoint } from "./MessageItem";
 import { CHANNEL_PERMISSIONS, messageMenuEntries, type MessagePermissions } from "./messageMenu";
 
 export interface MessageLogHandle {
-  /** Scroll a message into view and flash it (it has to be loaded). */
-  jumpTo: (id: string) => void;
+  /** Bring a message into view and flash it (it has to be loaded): scrolling to it, or at once with `instant`. */
+  jumpTo: (id: string, options?: { instant?: boolean }) => void;
 }
 
 interface MessageLogProps {
@@ -147,14 +147,14 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   const { scrollerRef, release } = scroll;
 
   const jumpTo = useCallback(
-    (id: string) => {
+    (id: string, { instant = false }: { instant?: boolean } = {}) => {
       const row = Array.from(scrollerRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find((el) => el.dataset.messageId === id);
       if (!row) {
         showToast("That message is further back than what's loaded. Load older messages to reach it.", "info");
         return;
       }
       release();
-      row.scrollIntoView({ block: "center", behavior: "smooth" });
+      row.scrollIntoView({ block: "center", behavior: instant ? "auto" : "smooth" });
       row.focus({ preventScroll: true });
       row.classList.add("bg-primary/15");
       setTimeout(() => row.classList.remove("bg-primary/15"), 1800);

@@ -1,422 +1,146 @@
-import { LoadingState, Button, Popover, PopoverTrigger, PopoverContent, Tabs, TabsList, TabsTrigger, TabsContent } from "@pufferblow/spines";
-import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
-import { Bell, BellOff, Check, CheckCheck, ChevronDown, ChevronRight, Hash, Inbox as InboxIcon, Paperclip } from "lucide-react";
-import { useCategories } from "../../features/channels/categories";
-import { useChannels, useMarkAllChannelsRead, useMarkChannelRead, useUnreadCounts } from "../../features/channels/hooks";
-import type { Channel } from "../../features/channels/types";
+import { Button, Popover, PopoverContent, PopoverTrigger, Tabs, TabsContent, TabsList, TabsTrigger } from "@pufferblow/spines";
+import { useEffect, useState } from "react";
+import { ArrowLeft, CheckCheck, Inbox as InboxIcon, SlidersHorizontal } from "lucide-react";
+import { useMarkAllChannelsRead, useUnreadCounts } from "../../features/channels/hooks";
 import { useConversations } from "../../features/dms/hooks";
 import { markDmRead, useDmUnread } from "../../features/dms/unread";
-import { useRecentMessages } from "../../features/messages/hooks";
-import {
-  useMarkAllNotificationsRead,
-  useMarkNotificationRead,
-  useMuteChannel,
-  useMutedChannels,
-  useNotifications,
-  useUnreadNotificationCount,
-  PING_TYPES,
-} from "../../features/notifications/hooks";
-import type { AppNotification } from "../../features/notifications/api";
-import { useServerInfo } from "../../features/server/hooks";
-import { useMyProfile, useUsers } from "../../features/users/hooks";
-import { toPlainText } from "../../lib/markdown";
-import { Avatar, CountBadge } from "../dashboard/Avatar";
-import { EmojiText } from "../ui/Emoji";
+import { useFriendRequests } from "../../features/friends/hooks";
+import { useMarkAllNotificationsRead, useMutedChannels, useUnreadNotificationCount } from "../../features/notifications/hooks";
+import { useInboxOptions } from "../../features/notifications/inboxOptions";
+import { useMyProfile } from "../../features/users/hooks";
+import { CountBadge } from "../dashboard/Avatar";
+import { ForYou } from "./ForYou";
+import { InboxOptions } from "./InboxOptions";
+import { IconButton } from "./parts";
+import { UnreadChannels } from "./UnreadChannels";
 
-type Tab = "unreads" | "mentions";
+type Tab = "you" | "channels";
 
-/** How many of a channel's unread messages its card shows; the rest are counted. */
-const MAX_PREVIEWS = 5;
-
-const iconButton =
-  "grid h-8 w-8 place-items-center rounded-lg border border-border-secondary bg-surface-secondary text-text-secondary outline-none transition-colors hover:bg-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40";
-
-const channelPath = (id: string) => `/dashboard/channels/${encodeURIComponent(id)}`;
-
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
-  if (days === 0) return `Today at ${time}`;
-  if (days === 1) return `Yesterday at ${time}`;
-  return `${date.toLocaleDateString([], { month: "short", day: "numeric" })} at ${time}`;
+/** How much is waiting, by kind. */
+function useWaiting() {
+  const mentions = useUnreadNotificationCount();
+  const { data: conversations = [] } = useConversations();
+  const { total: dms, countFor } = useDmUnread(conversations);
+  const { data: requests } = useFriendRequests();
+  const { data: unread } = useUnreadCounts();
+  const muted = useMutedChannels();
+  return {
+    mentions,
+    dms,
+    requests: requests?.incoming.length ?? 0,
+    channels: Object.entries(unread ?? {}).filter(([id, count]) => count > 0 && !muted.has(id)).length,
+    unreadConversations: conversations.filter((c) => countFor(c) > 0),
+  };
 }
 
 /**
- * The title-bar inbox: a button with the unread-mention count that opens a panel of what needs
- * attention. Unreads lists the channels with unread messages (jump in, mute, or mark read);
- * Mentions lists the times someone @-mentioned you.
+ * The title-bar inbox: a button with a count, and the panel it opens. "For you" holds what is addressed to you
+ * (friend requests, direct messages, mentions and replies); "Channels" holds the channels with new messages.
  */
 export function InboxButton() {
   const [open, setOpen] = useState(false);
-  const mentions = useUnreadNotificationCount();
-  const { data: unread } = useUnreadCounts();
-  const muted = useMutedChannels();
-  const { data: conversations = [] } = useConversations();
-  const { total: unreadDms } = useDmUnread(conversations);
-  const unreadChannels = Object.entries(unread ?? {}).filter(([id, count]) => count > 0 && !muted.has(id)).length;
-  // Red count: replies, pings and DMs. Channels that merely have new messages don't add to it.
-  const badge = mentions + unreadDms;
-  const hasUnreadChannels = unreadChannels > 0;
+  const waiting = useWaiting();
+  const { countMentions, countDms, countRequests } = useInboxOptions();
+  // The red count is of what is addressed to you, less what you chose to leave out. Anything else waiting is a dot.
+  const badge = (countMentions ? waiting.mentions : 0) + (countDms ? waiting.dms : 0) + (countRequests ? waiting.requests : 0);
+  const something = waiting.channels + waiting.mentions + waiting.dms + waiting.requests > 0;
 
   return (
     <div className="flex h-full items-center">
       <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-      <Button
-        variant="plain"
-        type="button"
-        aria-label={badge > 0 ? `Inbox, ${badge} unread` : "Inbox"}
-        title="Inbox"
-        className={`relative flex h-full w-11 items-center justify-center text-text-secondary transition-colors duration-150 hover:bg-hover hover:text-text ${open ? "bg-hover text-text" : ""}`}
-      >
-        <InboxIcon className="h-4 w-4" aria-hidden="true" />
-        {badge > 0 ? (
-          <span aria-hidden="true" className="absolute right-1.5 top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-error px-1 text-xs font-bold leading-none text-white">
-            {badge > 9 ? "9+" : badge}
-          </span>
-        ) : (
-          hasUnreadChannels && <span aria-hidden="true" className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-text" />
-        )}
-      </Button>
-      </PopoverTrigger>
-      {open && <InboxPanel onClose={() => setOpen(false)} />}
+        <PopoverTrigger asChild>
+          <Button
+            variant="plain"
+            type="button"
+            aria-label={badge > 0 ? `Inbox, ${badge} unread` : "Inbox"}
+            title="Inbox"
+            className={`relative flex h-full w-11 items-center justify-center text-text-secondary transition-colors duration-(--motion-fast) hover:bg-hover hover:text-text ${open ? "bg-hover text-text" : ""}`}
+          >
+            <InboxIcon className="h-4 w-4" aria-hidden="true" />
+            {badge > 0 ? (
+              <span aria-hidden="true" className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-error px-1 text-xs font-bold leading-none text-white">
+                {badge > 9 ? "9+" : badge}
+              </span>
+            ) : (
+              something && <span aria-hidden="true" className="absolute right-2.5 top-2.5 size-2 rounded-full bg-text" />
+            )}
+          </Button>
+        </PopoverTrigger>
+        {open && <InboxPanel onClose={() => setOpen(false)} />}
       </Popover>
     </div>
   );
 }
 
+const tabClass =
+  "flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-3 py-1.5 text-sm text-text-tertiary outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-focus data-[state=active]:bg-surface-tertiary data-[state=active]:font-semibold data-[state=active]:text-text";
+
 function InboxPanel({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>("unreads");
+  const waiting = useWaiting();
+  const forYou = waiting.mentions + waiting.dms + waiting.requests;
+  // Opens on what is addressed to you, unless only channels have something new.
+  const [tab, setTab] = useState<Tab>(() => (forYou === 0 && waiting.channels > 0 ? "channels" : "you"));
+  const [choosing, setChoosing] = useState(false);
+  const { data: me } = useMyProfile();
   const markAllChannels = useMarkAllChannelsRead();
   const markAllNotifications = useMarkAllNotificationsRead();
-  const unreadMentions = useUnreadNotificationCount();
 
-  const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: "unreads", label: "Unreads" },
-    { id: "mentions", label: "Mentions", count: unreadMentions },
-  ];
+  // Nothing announces a friend request, so look for new ones when the inbox opens.
+  const { refetch } = useFriendRequests();
+  useEffect(() => void refetch(), [refetch]);
+
+  const markEverything = () => {
+    markAllChannels.mutate();
+    markAllNotifications.mutate();
+    if (me) for (const conversation of waiting.unreadConversations) markDmRead(me.user_id, conversation.id);
+  };
 
   return (
     <PopoverContent
       aria-label="Inbox"
       align="end"
-      className="z-[80] flex max-h-[min(640px,calc(100vh-60px))] w-[min(420px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-border-secondary bg-surface text-text shadow-popover"
+      className="flex h-[min(620px,calc(100vh-60px))] w-[min(440px,calc(100vw-16px))] flex-col overflow-hidden border border-border bg-surface-secondary"
     >
-      <header className="flex items-center justify-between gap-3 px-4 pb-1 pt-4">
-        <h2 className="m-0 flex items-center gap-2 text-base font-bold">
-          <InboxIcon size={20} aria-hidden="true" />
-          Inbox
-        </h2>
-        <Button variant="plain"
-          type="button"
-          aria-label="Mark everything as read"
-          title="Mark everything as read"
-          className={iconButton}
-          onClick={() => {
-            markAllChannels.mutate();
-            markAllNotifications.mutate();
-          }}
-        >
-          <CheckCheck size={16} aria-hidden="true" />
-        </Button>
+      <header className={`flex h-14 shrink-0 items-center gap-2 pr-3 ${choosing ? "pl-2.5" : "pl-4"}`}>
+        {choosing && (
+          <IconButton label="Back to the inbox" title="Back" onClick={() => setChoosing(false)}>
+            <ArrowLeft size={16} aria-hidden="true" />
+          </IconButton>
+        )}
+        <h2 className="pb-title m-0">{choosing ? "Inbox options" : "Inbox"}</h2>
+        {!choosing && (
+          <div className="ml-auto flex gap-1">
+            <IconButton label="Mark everything as read" title="Mark everything as read" disabled={waiting.mentions + waiting.dms + waiting.channels === 0} onClick={markEverything}>
+              <CheckCheck size={16} aria-hidden="true" />
+            </IconButton>
+            <IconButton label="Inbox options" title="Inbox options" onClick={() => setChoosing(true)}>
+              <SlidersHorizontal size={16} aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
       </header>
 
-      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} className="flex min-h-0 flex-1 flex-col">
-      <TabsList aria-label="Inbox sections" className="gap-0 border-b border-border-secondary px-2">
-        {tabs.map(({ id, label, count }) => (
-          <TabsTrigger
-            key={id}
-            value={id}
-            variant="plain"
-            className="-mb-px flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-3 py-3 text-sm font-semibold text-text-muted outline-none hover:text-text-secondary focus-visible:bg-hover data-[state=active]:border-primary data-[state=active]:text-text"
-          >
-            {label}
-            {count !== undefined && <CountBadge count={count} />}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-
-      <TabsContent value={tab} className="min-h-0 flex-1 overflow-y-auto p-3">
-        {tab === "unreads" ? <UnreadsList onNavigate={onClose} /> : <MentionsList onNavigate={onClose} />}
-      </TabsContent>
-      </Tabs>
-    </PopoverContent>
-  );
-}
-
-function Empty({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <div className="grid place-items-center gap-2 px-6 py-12 text-center text-sm text-text-muted">
-      <span aria-hidden="true" className="text-text-muted">
-        {icon}
-      </span>
-      <p className="m-0">{children}</p>
-    </div>
-  );
-}
-
-/** The line under a channel's name: which server it is on, and the category it sits in. */
-function useWhere() {
-  const { data: server } = useServerInfo();
-  const { data: categories = [] } = useCategories();
-  return (channel: Channel | undefined) => {
-    const category = categories.find((c) => c.category_id === channel?.category_id)?.name;
-    return [server?.server_name, category].filter(Boolean).join(" › ");
-  };
-}
-
-/** One message as the inbox shows it: who sent it, when, and the start of what it says. */
-function MessagePreview({
-  name,
-  avatarUrl,
-  seed,
-  when,
-  text,
-  hasAttachments = false,
-  deleted = false,
-  unread = false,
-}: {
-  name: string;
-  avatarUrl?: string | null;
-  seed: string;
-  when: string;
-  text: string;
-  hasAttachments?: boolean;
-  deleted?: boolean;
-  unread?: boolean;
-}) {
-  const plain = toPlainText(text).replace(/\s+/g, " ").trim();
-  return (
-    <div className="flex min-w-0 items-start gap-3">
-      <Avatar name={name} src={avatarUrl} seed={seed} size={36} bristle={unread} />
-      <div className="min-w-0 flex-1 leading-snug">
-        <div className="flex items-baseline gap-2">
-          <strong className={`truncate text-sm ${unread ? "text-text" : "text-text-secondary"}`}>{name}</strong>
-          {when && <span className="shrink-0 text-xs text-text-muted">{when}</span>}
+      {choosing ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <InboxOptions />
         </div>
-        {deleted ? (
-          <p className="m-0 text-sm italic text-text-muted">The message was deleted.</p>
-        ) : (
-          <>
-            {plain && (
-              <p className="m-0 line-clamp-3 break-words text-sm text-text-body">
-                <EmojiText text={plain} size="1.1em" />
-              </p>
-            )}
-            {hasAttachments && (
-              <p className="m-0 mt-0.5 flex items-center gap-1 text-xs text-text-muted">
-                <Paperclip size={12} aria-hidden="true" />
-                {plain ? "Attachment" : "Sent an attachment"}
-              </p>
-            )}
-            {!plain && !hasAttachments && <p className="m-0 text-sm text-text-muted">…</p>}
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** The newest unread messages of a channel, read when its card is opened. */
-function UnreadMessages({ channelId, count, onOpen }: { channelId: string; count: number; onOpen: () => void }) {
-  const { data: messages, isPending, error } = useRecentMessages(channelId, true);
-  if (isPending) return <LoadingState message="Loading…" className="px-4 py-3" />;
-  if (error) return <p className="m-0 px-4 py-3 text-sm text-text-muted">Couldn&apos;t load the messages.</p>;
-  const shown = (messages ?? []).slice(-Math.min(count, MAX_PREVIEWS));
-  return (
-    <ul aria-label="Unread messages" className="m-0 flex list-none flex-col p-0">
-      {shown.map((m) => (
-        <li key={m.id}>
-          <Button variant="plain" type="button" onClick={onOpen} className="block w-full rounded-lg border-0 bg-transparent px-4 py-2 text-left outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
-            <MessagePreview name={m.authorName} avatarUrl={m.authorAvatarUrl} seed={m.authorId} when={formatWhen(m.sentAt)} text={m.text} hasAttachments={m.attachments.length > 0} unread />
-          </Button>
-        </li>
-      ))}
-      {count > shown.length && <li className="px-4 pb-2 pt-1 text-xs text-text-muted">and {count - shown.length} more</li>}
-    </ul>
-  );
-}
-
-function UnreadsList({ onNavigate }: { onNavigate: () => void }) {
-  const navigate = useNavigate();
-  const { data: unread, isPending } = useUnreadCounts();
-  const { data: channels } = useChannels();
-  const { data: conversations = [] } = useConversations();
-  const { countFor } = useDmUnread(conversations);
-  const { data: me } = useMyProfile();
-  const muted = useMutedChannels();
-  const markRead = useMarkChannelRead();
-  const mute = useMuteChannel();
-  const where = useWhere();
-  // The first card starts open, so the inbox shows something to read without a click; after that, what was chosen.
-  const [chosen, setChosen] = useState<Record<string, boolean>>({});
-
-  if (isPending) return <LoadingState message="Loading…" className="px-3 py-3" />;
-
-  const rows = (channels ?? [])
-    .map((channel) => ({ channel, count: unread?.[channel.channel_id] ?? 0 }))
-    .filter(({ channel, count }) => count > 0 && !muted.has(channel.channel_id));
-  const dms = conversations.map((conversation) => ({ conversation, count: countFor(conversation) })).filter(({ count }) => count > 0);
-
-  if (rows.length === 0 && dms.length === 0) return <Empty icon={<CheckCheck size={28} />}>You're all caught up. Nothing unread.</Empty>;
-
-  const isOpen = (id: string, index: number) => chosen[id] ?? index === 0;
-
-  return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-      {rows.map(({ channel, count }, index) => {
-        const open = isOpen(channel.channel_id, index);
-        const subtitle = where(channel);
-        const goTo = () => {
-          navigate(channelPath(channel.channel_id));
-          onNavigate();
-        };
-        return (
-          <li key={channel.channel_id} className="overflow-hidden rounded-xl border border-border-secondary bg-surface-secondary">
-            <div className="flex items-center gap-2 p-2 pl-2.5">
-              <Button variant="plain"
-                type="button"
-                aria-expanded={open}
-                aria-label={`${open ? "Hide" : "Show"} the unread messages in ${channel.channel_name}`}
-                onClick={() => setChosen((now) => ({ ...now, [channel.channel_id]: !open }))}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md border-0 bg-transparent text-text-muted outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-              </Button>
-              <Button variant="plain" type="button" onClick={goTo} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus">
-                <Hash size={16} aria-hidden="true" className="shrink-0 text-text-muted" />
-                <span className="min-w-0 leading-tight">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-base font-bold">{channel.channel_name}</span>
-                    <span className="shrink-0 text-xs text-text-muted">{count} new</span>
-                  </span>
-                  {subtitle && <span className="block truncate text-xs text-text-muted">{subtitle}</span>}
-                </span>
-              </Button>
-              <Button variant="plain" type="button" aria-label={`Mute ${channel.channel_name}`} title="Mute channel" className={iconButton} onClick={() => mute.mutate({ channelId: channel.channel_id, muted: true })}>
-                <Bell size={15} aria-hidden="true" />
-              </Button>
-              <Button variant="plain" type="button" aria-label={`Mark ${channel.channel_name} as read`} title="Mark as read" className={iconButton} onClick={() => markRead.mutate(channel.channel_id)}>
-                <Check size={15} aria-hidden="true" />
-              </Button>
-            </div>
-            {open && (
-              <div className="border-t border-border-secondary py-1">
-                <UnreadMessages channelId={channel.channel_id} count={count} onOpen={goTo} />
-              </div>
-            )}
-          </li>
-        );
-      })}
-      {dms.map(({ conversation, count }) => (
-        <li key={conversation.id} className="flex items-center gap-2 rounded-xl border border-border-secondary bg-surface-secondary p-2 pl-3">
-          <Button variant="plain"
-            type="button"
-            onClick={() => {
-              navigate(`/dashboard/dms/${encodeURIComponent(conversation.id)}?peer=${encodeURIComponent(conversation.peerUsername)}`);
-              onNavigate();
-            }}
-            className="min-w-0 flex-1 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            <MessagePreview
-              name={conversation.peerUsername}
-              avatarUrl={conversation.peerAvatarUrl}
-              seed={conversation.peerUserId}
-              when={conversation.lastMessageAt ? formatWhen(conversation.lastMessageAt) : ""}
-              text={conversation.lastMessagePreview}
-              unread
-            />
-            <span className="ml-[48px] mt-0.5 block text-xs text-text-muted">Direct message · {count} new</span>
-          </Button>
-          <Button variant="plain"
-            type="button"
-            aria-label={`Mark the conversation with ${conversation.peerUsername} as read`}
-            title="Mark as read"
-            className={iconButton}
-            onClick={() => me && markDmRead(me.user_id, conversation.id)}
-          >
-            <Check size={15} aria-hidden="true" />
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function MentionsList({ onNavigate }: { onNavigate: () => void }) {
-  const navigate = useNavigate();
-  const { data, isPending, error } = useNotifications();
-  const { data: users } = useUsers();
-  const { data: channels } = useChannels();
-  const markRead = useMarkNotificationRead();
-  const where = useWhere();
-
-  if (isPending) return <LoadingState message="Loading…" className="px-3 py-3" />;
-  if (error) return <Empty icon={<BellOff size={28} />}>Couldn't load your mentions.</Empty>;
-
-  const mentions = (data ?? []).filter((n) => PING_TYPES.has(n.type));
-  if (mentions.length === 0) return <Empty icon={<BellOff size={28} />}>No replies or mentions yet.</Empty>;
-
-  const open = (notification: AppNotification) => {
-    if (!notification.read) markRead.mutate(notification.id);
-    if (notification.channelId) navigate(channelPath(notification.channelId));
-    onNavigate();
-  };
-
-  return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-      {mentions.map((notification) => {
-        const actor = users?.find((u) => u.user_id === notification.actorUserId);
-        const name = actor?.username ?? "Someone";
-        const channel = channels?.find((c) => c.channel_id === notification.channelId);
-        const what = notification.type === "reply" ? "replied to you" : "mentioned you";
-        const subtitle = where(channel);
-        return (
-          <li key={notification.id} className="flex items-start gap-2 rounded-xl border border-border-secondary bg-surface-secondary p-2 pl-3">
-            <Button variant="plain" type="button" onClick={() => open(notification)} className="min-w-0 flex-1 rounded-lg border-0 bg-transparent py-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus">
-              <span className={`mb-1.5 flex items-center gap-1.5 text-xs ${notification.read ? "text-text-muted" : "text-text-secondary"}`}>
-                <Hash size={13} aria-hidden="true" className="shrink-0" />
-                <span className="truncate">
-                  <strong className="font-semibold text-text">{channel ? channel.channel_name : "a channel"}</strong>
-                  {subtitle ? ` · ${subtitle}` : ""}
-                </span>
-                {!notification.read && <span aria-label="Unread" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-primary" />}
-              </span>
-              <MessagePreview
-                name={name}
-                avatarUrl={actor?.avatar_url}
-                seed={notification.actorUserId ?? name}
-                when={formatWhen(notification.createdAt)}
-                text={notification.preview?.text ?? ""}
-                hasAttachments={notification.preview?.hasAttachments}
-                deleted={notification.preview?.deleted}
-                unread={!notification.read}
-              />
-              <span className="sr-only">
-                {name} {what}
-                {channel ? ` in #${channel.channel_name}` : ""}
-              </span>
-              <span aria-hidden="true" className="ml-[48px] mt-1 block text-xs text-text-muted">
-                {notification.type === "reply" ? "Replied to you" : "Mentioned you"}
-              </span>
-            </Button>
-            {!notification.read && (
-              <Button variant="plain"
-                type="button"
-                aria-label={`Mark ${notification.type === "reply" ? "the reply" : "the mention"} from ${name} as read`}
-                title="Mark as read"
-                className={iconButton}
-                onClick={() => markRead.mutate(notification.id)}
-              >
-                <Check size={15} aria-hidden="true" />
-              </Button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+      ) : (
+        <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} className="flex min-h-0 flex-1 flex-col">
+          <TabsList aria-label="Inbox sections" className="mx-3 mb-2 shrink-0 self-start rounded-lg bg-background p-1">
+            <TabsTrigger value="you" variant="plain" className={tabClass}>
+              For you
+              <CountBadge count={forYou} />
+            </TabsTrigger>
+            <TabsTrigger value="channels" variant="plain" className={tabClass}>
+              Channels
+              <CountBadge count={waiting.channels} tone="unread" />
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value={tab} className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border-secondary">
+            {tab === "you" ? <ForYou onNavigate={onClose} /> : <UnreadChannels onNavigate={onClose} />}
+          </TabsContent>
+        </Tabs>
+      )}
+    </PopoverContent>
   );
 }

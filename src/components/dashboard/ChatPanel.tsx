@@ -6,6 +6,7 @@ import { useChannels, useMarkChannelRead, useUnreadCounts } from "../../features
 import { useChannelPings, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
 import { hasText, type Channel } from "../../features/channels/types";
 import type { Message } from "../../features/messages/types";
+import { useLinkedMessage } from "../../features/messages/linkedMessage";
 import { useFirstUnread } from "../../features/messages/firstUnread";
 import { toReplyPreview } from "../../features/messages/replies";
 import { useDeleteMessage, useEditMessage, useMessages, useReportMessage, useSendMessage, useToggleReaction } from "../../features/messages/hooks";
@@ -135,6 +136,15 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     if (pingsHere > 0) markRead.mutate(channelId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `markRead` is a new object each render
   }, [channelId, pingsHere]);
+
+  // Opened from the inbox for one message: go to it.
+  useLinkedMessage({
+    has: (id) => byId(id) !== undefined,
+    settled: !isFetching,
+    hasOlder: hasNextPage,
+    loadOlder,
+    jump: (id) => log.current?.jumpTo(id, { instant: true }),
+  });
 
   const Icon = channel.is_private ? Lock : Hash;
   const muted = useMutedChannels().has(channelId);
