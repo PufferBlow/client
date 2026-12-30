@@ -18,6 +18,8 @@ async function fill(user: ReturnType<typeof renderWithProviders>["user"]) {
   await user.type(field("Confirm password"), "longenough1");
 }
 
+const next = (user: ReturnType<typeof renderWithProviders>["user"]) => user.click(screen.getByRole("button", { name: "Continue" }));
+
 beforeEach(() => {
   mode = "invite";
 });
@@ -27,16 +29,62 @@ describe("signing up on a server that decides who comes in", () => {
     const fetchMock = mockFetch();
     const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
     await fill(user);
+    await next(user);
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByText("This server is invite-only. Enter your invitation code.")).toBeInTheDocument();
+    expect(await screen.findByText("Enter your invitation code.")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("checks the account before moving on, and asks for the code on a step of its own", async () => {
+    const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
+    expect(screen.queryByLabelText("Invitation code")).not.toBeInTheDocument();
+    await next(user);
+    expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
+    await fill(user);
+    await next(user);
+    expect(screen.getByRole("heading", { name: "Join X" })).toBeInTheDocument();
+    expect(field("Invitation code")).toHaveFocus();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  });
+
+  it("keeps what was typed when going back and forth", async () => {
+    const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
+    await fill(user);
+    await next(user);
+    await user.type(field("Invitation code"), "ABCD");
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(field("Handle")).toHaveValue("ada@localhost:7575");
+    expect(field("Password")).toHaveValue("longenough1");
+    await next(user);
+    expect(field("Invitation code")).toHaveValue("ABCD");
+  });
+
+  it("goes back to the handle when the name turns out to be taken", async () => {
+    mockFetch(jsonResponse({ error_code: "auth.username_taken", message: "taken", details: { field: "username" } }, 409));
+    const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
+    await fill(user);
+    await next(user);
+    await user.type(field("Invitation code"), "ABCD");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+    expect(await screen.findByText("That username is taken.")).toBeInTheDocument();
+    expect(field("Handle")).toBeInvalid();
+  });
+
+  it("asks for the code when the server only says so on sign-up", async () => {
+    mode = "open"; // it had not answered about itself
+    mockFetch(jsonResponse({ error_code: "join.invite_required", user_message: "You need an invitation." }, 403));
+    const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByLabelText("Invitation code")).toBeInvalid();
   });
 
   it("sends the code with the sign-up", async () => {
     const fetchMock = mockFetch(jsonResponse(tokens, 201));
     const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
     await fill(user);
+    await next(user);
     await user.type(field("Invitation code"), "ABCD-EFGH-JKMN");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
@@ -48,6 +96,7 @@ describe("signing up on a server that decides who comes in", () => {
     mockFetch(jsonResponse({ error_code: "join.invite_invalid", user_message: "That invitation code isn't valid. It may have expired or been used up." }, 403));
     const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
     await fill(user);
+    await next(user);
     await user.type(field("Invitation code"), "WRONG");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
@@ -60,8 +109,9 @@ describe("signing up on a server that decides who comes in", () => {
     mockFetch(jsonResponse({ status: "pending", message: "Your request to join was sent. You can sign in once a moderator approves it." }, 202));
     const { user } = renderWithProviders(<SignupPage />, { route: "/signup" });
     await fill(user);
+    await next(user);
     await user.type(field(/Note for the moderators/), "I know alice");
-    await user.click(screen.getByRole("button", { name: /create account/i }));
+    await user.click(screen.getByRole("button", { name: "Request to join" }));
 
     expect(await screen.findByRole("heading", { name: "Request sent" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("a moderator approves it");
@@ -71,6 +121,7 @@ describe("signing up on a server that decides who comes in", () => {
   it("asks for nothing extra on an open server", async () => {
     mode = "open";
     renderWithProviders(<SignupPage />, { route: "/signup" });
-    expect(screen.queryByLabelText(/Invitation code/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
   });
 });
