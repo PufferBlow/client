@@ -280,7 +280,7 @@ function PrivateSwitch({ checked, onChange }: { checked: boolean; onChange: (che
           {checked ? "Only the people you add can see it." : "Everyone on the server can see it."}
         </p>
       </div>
-      <Switch id={id} aria-describedby={`${id}-hint`} checked={checked} onCheckedChange={onChange} />
+      <Switch id={id} aria-describedby={`${id}-hint`} checked={checked} onCheckedChange={onChange} className="data-[state=unchecked]:bg-border" />
     </div>
   );
 }

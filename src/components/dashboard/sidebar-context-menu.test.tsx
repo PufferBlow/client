@@ -302,7 +302,7 @@ describe("channel context menu", () => {
       await user.click(screen.getByRole("button", { name: "Save changes" }));
 
       await waitFor(() => expect(requestLog(fetchMock)).toContain("PUT /api/v1/channels/c2/update"));
-      expect(bodyOf(fetchMock, "PUT /api/v1/channels/c2/update")).toEqual({ channel_name: "chatter", is_private: false, auth_token: "tok" });
+      expect(bodyOf(fetchMock, "PUT /api/v1/channels/c2/update")).toEqual({ channel_name: "chatter", auth_token: "tok" });
     });
 
     it("opens an empty create form from 'Create channel'", async () => {

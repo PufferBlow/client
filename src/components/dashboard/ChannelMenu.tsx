@@ -10,7 +10,10 @@ import { useVoice } from "../../features/voice/voiceContext";
 import { channelMenuEntries } from "./channelMenuEntries";
 import { failure, useCopy, type MenuPoint, type Notify } from "./useSidebarMenus";
 
-/** The menu itself, mounted only while open. */
+/**
+ * The menu itself, mounted only while open. It is gone by the time the server answers, and the callbacks given to
+ * `mutate` go with it, so a refusal is reported from the promise instead.
+ */
 export function ChannelMenu({ channel, point, notify, onDialog, onClose }: { channel: Channel; point: MenuPoint; notify: Notify; onDialog: (dialog: ChannelDialog) => void; onClose: () => void }) {
   const id = channel.channel_id;
   const copy = useCopy(notify);
@@ -47,8 +50,8 @@ export function ChannelMenu({ channel, point, notify, onDialog, onClose }: { cha
           leaveCall: () => void voice.leave(),
           toggleMic: voice.toggleMute,
           toggleDeafen: voice.toggleDeafen,
-          markRead: () => markRead.mutate(id, { onError: (e) => notify(failure(e, "Couldn't mark the channel as read."), "error") }),
-          toggleMute: () => mute.mutate({ channelId: id, muted: !isMuted }, { onError: (e) => notify(failure(e, "Couldn't change the mute setting."), "error") }),
+          markRead: () => void markRead.mutateAsync(id).catch((e) => notify(failure(e, "Couldn't mark the channel as read."), "error")),
+          toggleMute: () => void mute.mutateAsync({ channelId: id, muted: !isMuted }).catch((e) => notify(failure(e, "Couldn't change the mute setting."), "error")),
           copyLink: () => void copy(`${window.location.origin}/dashboard/channels/${encodeURIComponent(id)}`, "Channel link copied."),
           copyId: () => void copy(id, "Channel ID copied."),
           addPeople: () => onDialog({ kind: "edit", channel, focusPeople: true }),
