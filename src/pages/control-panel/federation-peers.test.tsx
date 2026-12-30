@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { jsonResponse, requestLog, routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
 import { ControlPanelPage } from "./ControlPanelPage";
+import type { Delivery } from "../../features/federation/deliveries";
 import { type FederationMode, type Peer, type PeerStatus, parseHostList, peerHost } from "../../features/federation/peers";
 
 beforeEach(() => signIn("tok"));
@@ -54,6 +55,7 @@ function backend(initial: Peer[] = [peer("mesh.garden", "federating", { follows:
     "GET /api/v1/channels/read-history": { unread_counts: {} },
     "POST /api/v1/channels/list/": { channels: [] },
     "GET /api/v1/users/list": { users: [owner] },
+    "GET /api/v1/federation/deliveries": { counts: {}, deliveries: [] },
     "GET /api/v1/federation/peers": () => jsonResponse({ mode: state.mode, modes: ["open", "allowlist", "closed"], counts: counts(), peers: state.peers }),
     "PUT /api/v1/federation/mode": (_url: URL, init: RequestInit) => {
       state.mode = bodyOf(init).mode as FederationMode;
@@ -232,6 +234,78 @@ describe("the Peers page", () => {
     renderPanel("peers");
     expect(await screen.findByText("Couldn't load peers")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
+  });
+});
+
+describe("the delivery queue", () => {
+  const delivery = (over: Partial<Delivery> = {}): Delivery => ({
+    activity_type: "Create",
+    inbox_url: "https://mesh.garden/ap/inbox",
+    status: "delivered",
+    attempts: 1,
+    last_error: null,
+    created_at: new Date(Date.now() - 120_000).toISOString(),
+    next_attempt_at: null,
+    ...over,
+  });
+  const rows = [
+    delivery(),
+    delivery({ activity_type: "Follow", inbox_url: "https://kiln.social/ap/inbox", status: "failed", attempts: 8, last_error: "HTTP 404" }),
+  ];
+
+  function deliveries(all: Delivery[] | Response) {
+    return routeFetch({
+      "POST /api/v1/users/profile": { user_data: owner },
+      "GET /api/v1/system/server-info": { server_info: { server_id: "x", server_name: "S", version: "1", avatar_url: null, banner_url: null } },
+      "GET /api/v1/channels/read-history": { unread_counts: {} },
+      "POST /api/v1/channels/list/": { channels: [] },
+      "GET /api/v1/users/list": { users: [owner] },
+      "GET /api/v1/federation/peers": { mode: "open", counts: {}, peers: [] },
+      "GET /api/v1/federation/deliveries": (url: URL) => {
+        if (all instanceof Response) return all.clone();
+        const status = url.searchParams.get("status");
+        return jsonResponse({ counts: { delivered: 1, failed: 1 }, deliveries: all.filter((d) => !status || d.status === status) });
+      },
+    });
+  }
+
+  const panel = async () => within(await screen.findByRole("region", { name: "Deliveries" }));
+
+  it("lists what was sent, with where it went and why it failed", async () => {
+    deliveries(rows);
+    renderPanel("peers");
+    const section = await panel();
+
+    expect(await section.findByRole("row", { name: /Follow.*kiln\.social.*Failed.*HTTP 404.*8/ })).toBeInTheDocument();
+    expect(section.getByRole("row", { name: /Create.*mesh\.garden.*Delivered/ })).toBeInTheDocument();
+    expect(section.getByRole("button", { name: "Pending: 0" })).toBeInTheDocument();
+  });
+
+  it("asks the server for one status, and says when nothing has it", async () => {
+    deliveries(rows);
+    const { user } = renderPanel("peers");
+    const section = await panel();
+
+    await user.click(await section.findByRole("button", { name: "Failed: 1" }));
+    await waitFor(() => expect(section.queryByText("mesh.garden")).not.toBeInTheDocument());
+    expect(section.getByText("kiln.social")).toBeInTheDocument();
+
+    await user.click(section.getByRole("button", { name: "Pending: 0" }));
+    expect(await section.findByText("Nothing is pending")).toBeInTheDocument();
+  });
+
+  it("says when nothing has been sent", async () => {
+    deliveries([]);
+    renderPanel("peers");
+    expect(await (await panel()).findByText("Nothing sent yet")).toBeInTheDocument();
+  });
+
+  it("keeps the peers usable when the queue cannot be read", async () => {
+    deliveries(jsonResponse({ error_code: "resource.not_found", message: "Not found." }, 404));
+    renderPanel("peers");
+
+    expect(await (await panel()).findByText("Couldn't load deliveries")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Peers" })).toBeInTheDocument();
   });
 });
 
