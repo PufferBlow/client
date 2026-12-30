@@ -83,7 +83,7 @@ export function DashboardLayout() {
                   </div>
                   {status === "slow" && <InstanceSlowBanner />}
                   {offline && <InstanceOfflineBanner />}
-                  <Shortcuts />
+                  {status !== "signed_out" && <Shortcuts />}
                   {blocked && <InstanceUnavailable status={status} />}
                   <CallOverlay />
                 </div>

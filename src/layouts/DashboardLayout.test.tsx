@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
-import { routeFetch, signIn } from "../test/helpers";
+import { RealtimeSession } from "../features/realtime/session";
+import type { Account } from "../services/accounts";
+import { jsonResponse, routeFetch, signIn } from "../test/helpers";
 import { renderWithProviders } from "../test/render";
 import { DashboardLayout } from "./DashboardLayout";
 import {
@@ -70,8 +72,7 @@ describe("DashboardLayout when the instance can't be used", () => {
     setInstanceStatus("unreachable");
     renderWithProviders(<DashboardLayout />, { route: "/dashboard/channels", path: "*" });
 
-    const screenDialog = screen.getByRole("alertdialog", { name: "Can't reach your instance" });
-    expect(screenDialog).toHaveTextContent("localhost:7575");
+    const screenDialog = screen.getByRole("alertdialog", { name: "Can't reach localhost:7575" });
     expect(screenDialog).toHaveTextContent(/Trying again in \ds/);
     // The app underneath is kept but out of reach.
     expect(screen.queryByRole("navigation", { name: "Servers" })).not.toBeInTheDocument();
@@ -113,14 +114,14 @@ describe("DashboardLayout when the instance can't be used", () => {
     expect(screen.getByRole("alertdialog", { name: "You're offline" })).toBeInTheDocument();
   });
 
-  it("asks to sign in again when the session ended, and comes back to the same place", async () => {
+  it("sends you to the sign-in form when it doesn't know whose session ended, and back to the same place", async () => {
     setInstanceStatus("signed_out");
     const { user } = renderWithProviders(<DashboardLayout />, {
       route: "/dashboard/channels/c1",
       path: "/dashboard/*",
     });
 
-    expect(screen.getByRole("alertdialog", { name: "Your session has ended" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "You've been signed out" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
 
     expect(screen.getByTestId("elsewhere")).toHaveTextContent(
@@ -128,5 +129,102 @@ describe("DashboardLayout when the instance can't be used", () => {
     );
     expect(document.cookie).not.toContain("auth_token=tok");
     expect(getInstanceStatus()).toBe("ok");
+  });
+});
+
+describe("DashboardLayout when the session ended", () => {
+  const instance = { raw: "localhost:7575", host: "localhost", port: 7575, protocol: "http" as const, origin: "http://localhost:7575" };
+  const ada: Account = { id: "ada@localhost:7575", username: "ada", avatarUrl: null, instance, snapshot: null };
+  const keep = (active: Account, ...others: Account[]) => {
+    localStorage.setItem("pb_accounts", JSON.stringify([active, ...others]));
+    localStorage.setItem("pb_active_account", active.id);
+  };
+  const open = () => {
+    setInstanceStatus("signed_out");
+    return renderWithProviders(<DashboardLayout />, { route: "/dashboard/channels/c1", path: "/dashboard/*" });
+  };
+  const answer = (response: () => Response) => {
+    const answers = vi.fn(response);
+    const rest = fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/users/signin") ? Promise.resolve(answers()) : rest(input, init),
+    );
+    return answers;
+  };
+
+  afterEach(() => {
+    resetInstanceStatus();
+    localStorage.clear();
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("signs the same person back in with only their password, without leaving the page", async () => {
+    keep(ada);
+    answer(() => jsonResponse({ auth_token: "fresh", refresh_token: "r2" }));
+    const { user } = open();
+
+    const page = screen.getByRole("alertdialog", { name: "You've been signed out" });
+    expect(page).toHaveTextContent("ada");
+    expect(page).toHaveTextContent("localhost:7575");
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    await user.type(screen.getByLabelText("Password"), "correct horse{Enter}");
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(document.cookie).toContain("auth_token=fresh");
+    expect(screen.queryByTestId("elsewhere")).not.toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Servers" })).toBeInTheDocument();
+  });
+
+  it("says when the password is wrong and stays", async () => {
+    keep(ada);
+    answer(() => jsonResponse({ error_code: "auth.invalid_credentials" }, 401));
+    const { user } = open();
+
+    await user.type(screen.getByLabelText("Password"), "nope{Enter}");
+    expect(await screen.findByText("That password isn't right.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    expect(getInstanceStatus()).toBe("signed_out");
+  });
+
+  it("asks for a password before sending anything", async () => {
+    keep(ada);
+    const answers = answer(() => jsonResponse({}, 500));
+    const { user } = open();
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+    expect(answers).not.toHaveBeenCalled();
+  });
+
+  it("lets someone else sign in instead", async () => {
+    keep(ada, { ...ada, id: "bo@reef.example", username: "bo" });
+    const { user } = open();
+    await user.click(screen.getByRole("button", { name: "Use another account" }));
+    expect(screen.getByTestId("elsewhere")).toHaveTextContent("/accounts");
+    expect(document.cookie).not.toContain("auth_token=tok");
+  });
+
+  it("never asks for a password on a server joined with an account from elsewhere", async () => {
+    const membership = { homeId: "ada@home.example", handle: "ada@home.example", status: "joined" as const };
+    const home = { ...ada, id: "ada@home.example", instance: { ...instance, raw: "home.example" } };
+    keep({ ...ada, membership }, home);
+    const { user } = open();
+
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    // The account it was joined with has no sign-in left on this device either, so that one comes first.
+    await user.click(screen.getByRole("button", { name: "Sign in as ada@home.example" }));
+    expect(await screen.findByText(/on your own server has run out too/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open home.example" })).toBeInTheDocument();
+  });
+
+  it("opens a fresh live connection once signed in again", async () => {
+    keep(ada);
+    answer(() => jsonResponse({ auth_token: "fresh", refresh_token: "r2" }));
+    const start = vi.spyOn(RealtimeSession.prototype, "start");
+    const { user } = open();
+    expect(start).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Password"), "correct horse{Enter}");
+    await waitFor(() => expect(start).toHaveBeenCalled());
+    start.mockRestore();
   });
 });

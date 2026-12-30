@@ -3,6 +3,7 @@ import { screen } from "@testing-library/react";
 import { routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
 import { setSwitcherOpen } from "../../features/desktop/switcherStore";
+import { resetInstanceStatus, setInstanceStatus } from "../../features/instance/status";
 import { TitleBar } from "./TitleBar";
 
 const desktop = (platform: string) => {
@@ -24,6 +25,7 @@ beforeEach(() => {
 afterEach(() => {
   delete window.electron;
   setSwitcherOpen(false);
+  resetInstanceStatus();
 });
 
 describe("TitleBar", () => {
@@ -37,6 +39,14 @@ describe("TitleBar", () => {
     desktop("linux");
     renderWithProviders(<TitleBar />, { route: "/login", path: "*" });
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+  });
+
+  it("puts search, history and the inbox away once the session has ended", () => {
+    desktop("win32");
+    setInstanceStatus("signed_out");
+    renderWithProviders(<TitleBar />, { route: "/dashboard/friends", path: "*" });
+    expect(screen.queryByRole("button", { name: /Jump to/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 

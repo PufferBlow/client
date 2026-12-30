@@ -157,7 +157,7 @@ export async function checkRequest(account: Account, info?: Pick<ServerInfo, "se
     const response = await api.post<JoinResponse | { status: "none" }>(`${getApiUrl(account.instance)}/api/v1/federation/join/status`, { json: { assertion } });
     if (response.status === "none") {
       await dropMembership(account.id);
-      throw new Error("That server has no request from you any more.");
+      throw new Error(account.membership?.status === "joined" ? "You are no longer a member of that server." : "That server has no request from you any more.");
     }
     return await settle(home, account.instance, response as JoinResponse, account.membership?.serverName);
   } catch (error) {

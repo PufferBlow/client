@@ -1,12 +1,21 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { Globe, KeyRound, Loader2, LogIn, RotateCw, WifiOff } from "lucide-react";
-import { Button, PufferblowBrand } from "@pufferblow/spines";
-import { clearAuthToken } from "../../services/auth";
-import { getStoredInstance } from "../../services/instance";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { BrandLockup, Button, defaultAvatarUrl } from "@pufferblow/spines";
+import { Notice, PasswordField } from "../auth/AuthFields";
+import { previewAssetUrl, fetchInstancePreview } from "../../features/instance/preview";
 import { useReconnect } from "../../features/instance/useReconnect";
 import { setInstanceStatus, type InstanceStatus } from "../../features/instance/status";
+import { serverKeys } from "../../features/server/hooks";
+import type { ServerInfo } from "../../features/server/types";
+import { userKeys } from "../../features/users/hooks";
+import type { UserProfile } from "../../features/users/types";
+import { homeOf, listAccounts, listPeople, switchAccount, type Account } from "../../services/accounts";
+import { clearAuthToken, getActiveAccountId, isSessionRemembered, login } from "../../services/auth";
+import { getStoredInstance } from "../../services/instance";
+import { checkRequest, HomeSessionExpired, NotSignedIn } from "../../services/servers";
+import type { InstanceConfig } from "../../services/types";
+import { classifyAuthError } from "../../utils/authErrors";
 import { buildAuthRedirectPath } from "../../utils/authRedirect";
 
 function useOnline() {
@@ -28,74 +37,47 @@ function useOnline() {
 /**
  * Full-window screen shown over the dashboard when the instance as a whole can't be used: it
  * stopped answering (reconnects by itself) or it no longer accepts this session (sign in again).
- * The dashboard stays mounted underneath, so it comes back as it was.
+ * The dashboard stays mounted underneath, so it comes back as it was. Laid out like the sign-in page.
  */
 export function InstanceUnavailable({
   status,
 }: {
   status: Exclude<InstanceStatus, "ok" | "slow">;
 }) {
-  const host = getStoredInstance()?.raw ?? "your instance";
   return (
     <section
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="instance-status-title"
       aria-describedby="instance-status-body"
-      className="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-background px-6 py-10"
+      className="absolute inset-0 z-50 overflow-y-auto bg-background px-6 pb-10 pt-[clamp(2rem,12vh,9rem)] [@media(max-height:560px)]:py-4"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(255, 255, 255,0.07),transparent_55%)]"
-      />
-      <div className="relative flex w-full max-w-[440px] flex-col items-center text-center">
-        {status === "unreachable" ? <Unreachable host={host} /> : <SignedOut host={host} />}
+      <div className="mx-auto w-full max-w-[380px]">
+        <BrandLockup size={34} className="mb-8" />
+        {status === "unreachable" ? <Unreachable /> : <SignedOut />}
       </div>
     </section>
   );
 }
 
-function Emblem({
-  badge,
-  tone,
-  busy,
-}: {
-  badge: ReactNode;
-  tone: "error" | "primary";
-  busy?: boolean;
-}) {
-  const ring = tone === "error" ? "border-error/40 text-error" : "border-primary/40 text-primary";
+function Heading({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="relative grid size-24 place-items-center rounded-full border border-border-secondary bg-surface-secondary">
-      {busy && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 animate-ping rounded-full border border-primary/30"
-        />
-      )}
-      <PufferblowBrand size={52} tone="paper" className="opacity-80" />
-      <span
-        className={`absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full border-2 bg-background ${ring}`}
-      >
-        {badge}
-      </span>
-    </div>
+    <>
+      <h1 id="instance-status-title" className="m-0 font-display text-2xl font-normal leading-[1.1] text-text">
+        {title}
+      </h1>
+      <p id="instance-status-body" className="m-0 mt-3 text-sm leading-relaxed text-text-tertiary">
+        {children}
+      </p>
+    </>
   );
 }
 
-function InstanceChip({ host }: { host: string }) {
-  return (
-    <span className="mt-5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-secondary bg-surface px-3 py-1 text-xs text-text-tertiary">
-      <Globe size={13} aria-hidden="true" className="shrink-0" />
-      <span className="truncate">{host}</span>
-    </span>
-  );
-}
-
-function Unreachable({ host }: { host: string }) {
+function Unreachable() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const online = useOnline();
+  const host = getStoredInstance()?.raw ?? "your server";
   const { checking, secondsLeft, retryNow } = useReconnect(() => {
     setInstanceStatus("ok");
     void queryClient.invalidateQueries();
@@ -111,80 +93,214 @@ function Unreachable({ host }: { host: string }) {
 
   return (
     <>
-      <Emblem badge={<WifiOff size={16} />} tone="error" busy={checking} />
-      <h1
-        id="instance-status-title"
-        className="m-0 mt-7 font-display text-2xl font-normal leading-tight text-text"
-      >
-        {online ? "Can't reach your instance" : "You're offline"}
-      </h1>
-      <p
-        id="instance-status-body"
-        className="m-0 mt-2.5 text-sm leading-relaxed text-text-secondary"
-      >
+      <Heading title={online ? `Can't reach ${host}` : "You're offline"}>
         {online
-          ? "It isn't responding. It may be restarting or down, or something between you and it is. Pufferblow reconnects on its own as soon as it's back."
-          : "Check your internet connection. Pufferblow reconnects on its own once you're back online."}
-      </p>
-      <InstanceChip host={host} />
-      <p
-        aria-live="polite"
-        className="m-0 mt-5 flex h-5 items-center gap-2 text-sm text-text-muted"
-      >
-        {checking ? (
-          <>
-            <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-            Checking…
-          </>
-        ) : (
-          <>Trying again in {secondsLeft}s</>
-        )}
-      </p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          ? "It may be restarting, or something between you and it is down. You'll be back in as soon as it answers."
+          : `Check your internet connection. You'll be back on ${host} as soon as it returns.`}
+      </Heading>
+      <div className="mt-7 flex items-center gap-2">
         <Button autoFocus onClick={retryNow} disabled={checking}>
-          <RotateCw size={15} aria-hidden="true" />
           Retry now
         </Button>
         <Button variant="ghost" onClick={signOut}>
           Sign out
         </Button>
+        <p aria-live="polite" className="m-0 ml-auto text-sm text-text-muted">
+          {checking ? "Checking…" : `Trying again in ${secondsLeft}s`}
+        </p>
       </div>
     </>
   );
 }
 
-function SignedOut({ host }: { host: string }) {
+interface Person {
+  username: string;
+  avatar: string;
+  instance: InstanceConfig;
+  /** What the server calls itself, when it has said. */
+  serverName?: string;
+  /** Set when the session was for a server joined with an account from elsewhere, which has no password here. */
+  joined?: Account;
+}
+
+/** Whose session ended, as far as this device knows. Null means only the full sign-in form can help. */
+function whoWasSignedIn(queryClient: QueryClient): Person | null {
+  const account = listAccounts().find((a) => a.id === getActiveAccountId());
+  const cached = queryClient.getQueryData<UserProfile>(userKeys.profile);
+  const instance = account?.instance ?? getStoredInstance();
+  const username = account?.username ?? cached?.username;
+  if (!instance || !username) return null;
+  const profile = cached?.username === username ? cached : undefined;
+  return {
+    username,
+    instance,
+    avatar: previewAssetUrl(instance, account?.avatarUrl ?? profile?.avatar_url) ?? defaultAvatarUrl(profile?.user_id ?? account?.id ?? username),
+    serverName: queryClient.getQueryData<ServerInfo>(serverKeys.info)?.server_name ?? account?.membership?.serverName,
+    joined: account?.membership ? account : undefined,
+  };
+}
+
+function SignedOut() {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname, search, hash } = useLocation();
+  // Read once: signing in changes what is stored while this is still on screen.
+  const [person] = useState(() => whoWasSignedIn(queryClient));
 
-  const signIn = () => {
+  const leaveTo = (path: string) => {
     clearAuthToken();
     setInstanceStatus("ok");
-    navigate(buildAuthRedirectPath(pathname, search, hash), { replace: true });
+    navigate(path, { replace: true });
+  };
+
+  if (!person) {
+    return (
+      <>
+        <Heading title="You've been signed out">Sign in again to carry on where you were.</Heading>
+        <Button autoFocus size="lg" fullWidth className="mt-7" onClick={() => leaveTo(buildAuthRedirectPath(pathname, search, hash))}>
+          Sign in again
+        </Button>
+      </>
+    );
+  }
+
+  const useAnother = () => {
+    // Someone else may sign in next, on another server: nothing of this account's may be left for them.
+    leaveTo(listPeople().length > 1 ? "/accounts" : "/login");
+    queryClient.clear();
   };
 
   return (
     <>
-      <Emblem badge={<KeyRound size={16} />} tone="primary" />
-      <h1
-        id="instance-status-title"
-        className="m-0 mt-7 font-display text-2xl font-normal leading-tight text-text"
-      >
-        Your session has ended
-      </h1>
-      <p
-        id="instance-status-body"
-        className="m-0 mt-2.5 text-sm leading-relaxed text-text-secondary"
-      >
-        Your sign-in expired or was revoked. Sign in again to pick up right where you left off.
-      </p>
-      <InstanceChip host={host} />
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
-        <Button autoFocus size="lg" onClick={signIn}>
-          <LogIn size={16} aria-hidden="true" />
-          Sign in again
-        </Button>
+      <Heading title="You've been signed out">
+        {person.joined ? "Sign in again to carry on where you were." : "Enter your password to carry on where you were."}
+      </Heading>
+      <div className="mt-7 flex items-center gap-3">
+        <img src={person.avatar} alt="" draggable={false} className="size-11 shrink-0 rounded-full object-cover" />
+        <div className="min-w-0 leading-snug">
+          <p className="m-0 truncate text-base font-semibold text-text">{person.username}</p>
+          <p className="m-0 truncate text-sm text-text-tertiary">
+            {person.serverName ? `${person.serverName} · ${person.instance.raw}` : person.instance.raw}
+          </p>
+        </div>
       </div>
+      {person.joined ? <RejoinForm account={person.joined} /> : <PasswordForm person={person} />}
+      <p className="m-0 mt-5 text-center text-sm">
+        <Button variant="plain" type="button" onClick={useAnother} className="font-semibold text-text-secondary hover:underline">
+          Use another account
+        </Button>
+      </p>
     </>
+  );
+}
+
+function PasswordForm({ person }: { person: Person }) {
+  const queryClient = useQueryClient();
+  const [password, setPassword] = useState("");
+  const [fieldError, setFieldError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const id = useId();
+
+  const refuse = (message: string) => {
+    setFieldError(message);
+    field.current?.focus();
+    field.current?.select();
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setNotice(undefined);
+    if (!password) return refuse("Enter your password.");
+    setFieldError(undefined);
+    setBusy(true);
+    try {
+      await login({ username: person.username, password, instance: person.instance, remember: isSessionRemembered() });
+      setInstanceStatus("ok");
+      void queryClient.invalidateQueries();
+    } catch (error) {
+      setBusy(false);
+      const info = classifyAuthError(error, "Sign in failed. Please try again.");
+      if (info.kind === "credentials") refuse("That password isn't right.");
+      else setNotice(info.kind === "unreachable" ? `Couldn't reach ${person.instance.raw}. Try again in a moment.` : info.message);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-6 flex flex-col gap-[18px]" noValidate>
+      {notice && <Notice>{notice}</Notice>}
+      {/* Not shown: it tells a password manager whose password this is. */}
+      <input type="text" name="username" autoComplete="username" value={person.username} readOnly hidden />
+      <PasswordField
+        ref={field}
+        id={id}
+        label="Password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        autoComplete="current-password"
+        autoFocus
+        error={fieldError}
+      />
+      <Button type="submit" size="lg" fullWidth loading={busy}>
+        {busy ? "Signing in" : "Sign in"}
+      </Button>
+    </form>
+  );
+}
+
+/** A joined server has no password of its own: the account it was joined with vouches for the person again. */
+function RejoinForm({ account }: { account: Account }) {
+  const home = homeOf(account);
+  const [error, setError] = useState<string>();
+  const [homeNeeded, setHomeNeeded] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const signIn = async () => {
+    setError(undefined);
+    setBusy(true);
+    try {
+      if (!home) throw new NotSignedIn();
+      const info = await fetchInstancePreview(account.instance);
+      // Only asks whether the membership still stands, so it can never send a new request to join.
+      const result = await checkRequest(account, info);
+      if (result.kind === "joined" && (await switchAccount(result.accountId))) {
+        window.location.reload();
+        return;
+      }
+      setError("That server hasn't let you back in yet.");
+    } catch (cause) {
+      if (cause instanceof HomeSessionExpired || cause instanceof NotSignedIn) {
+        setHomeNeeded(true);
+        setError("Your sign-in on your own server has run out too. Open it first, then come back here.");
+      } else {
+        const info = classifyAuthError(cause, "Sign in failed. Please try again.");
+        setError(info.kind === "unreachable" ? `Couldn't reach ${account.instance.raw}. Try again in a moment.` : info.message);
+      }
+    }
+    setBusy(false);
+  };
+
+  const openHome = async () => {
+    if (home && (await switchAccount(home.id))) window.location.assign("/dashboard/channels");
+    else {
+      clearAuthToken();
+      window.location.assign("/accounts");
+    }
+  };
+
+  return (
+    <div className="mt-6 flex flex-col gap-[18px]">
+      {error && <Notice>{error}</Notice>}
+      {homeNeeded ? (
+        <Button size="lg" fullWidth onClick={() => void openHome()}>
+          {home ? `Open ${home.instance.raw}` : "Choose an account"}
+        </Button>
+      ) : (
+        <Button autoFocus size="lg" fullWidth loading={busy} onClick={() => void signIn()}>
+          {busy ? "Signing in" : `Sign in as ${account.membership?.handle ?? account.username}`}
+        </Button>
+      )}
+    </div>
   );
 }
