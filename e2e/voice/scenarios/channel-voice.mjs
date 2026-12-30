@@ -71,7 +71,7 @@ check(
 await carol.getByRole("button", { name: "Undeafen" }).click();
 
 // ── leaving ──
-await bob.getByRole("button", { name: /lounge, connected/ }).click();
+await bob.getByRole("button", { name: "Leave voice channel" }).click();
 await seen(
   "bob leaves and the others see it go",
   alice

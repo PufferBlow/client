@@ -75,7 +75,7 @@ Open:
 - [ ] **No direct messages.** `conversation_id` exists on messages but there are no DM routes, so
   the friends view has no message button.
 - [ ] **Member list is the whole instance.** There is no per-channel members endpoint.
-- [x] **Channel voice is wired** (`src/features/voice/`): join/leave through `/api/v2/voice`, the media
+- [x] **Channel voice is wired** (`src/features/voice/`): join/leave through `/api/v1/voice`, the media
   server's signalling socket and WebRTC audio, mute, deafen, live roster, a call bar, and a failed-call
   state with Rejoin. Only unit and component tests have run; **it has never been tried against a real
   `media-sfu`, microphone or browser.** Check with two browsers and a TURN-less and a TURN network.
