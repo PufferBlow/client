@@ -81,7 +81,8 @@ export function useChatScroll({ conversationId, messages, myUserId, hasOlder, lo
     }
   }, [conversationId, oldestId, newest, messages.length, myUserId, toBottom]);
 
-  // Stay pinned while content below the fold grows (images, embeds, code highlighting).
+  // Stay pinned while content below the fold grows (images, embeds, code highlighting), and while the log itself gets
+  // shorter because the composer under it grew (a reply, files, a longer text).
   useEffect(() => {
     const el = content.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -89,6 +90,7 @@ export function useChatScroll({ conversationId, messages, myUserId, hasOlder, lo
       if (stick.current && heightBeforePrepend.current === null) toBottom();
     });
     observer.observe(el);
+    if (scroller.current) observer.observe(scroller.current);
     return () => observer.disconnect();
     // `hasMessages`: the content element only exists once the first page is in.
   }, [toBottom, conversationId, hasMessages]);

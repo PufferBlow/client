@@ -1,11 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@pufferblow/spines";
 
+/** A key that picks an entry while the menu is open, and how it is written beside the entry. */
+export interface MenuShortcut {
+  /** As in `KeyboardEvent.key`, lower case. */
+  key: string;
+  label: string;
+}
+
 export type MenuEntry =
-  | { kind: "item"; id: string; label: string; icon?: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean }
+  | { kind: "item"; id: string; label: string; icon?: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean; shortcut?: MenuShortcut }
   /** A row of compact buttons sharing an (unseen, announced) label, e.g. quick emoji reactions. */
   | { kind: "choices"; id: string; label: string; choices: { id: string; label: string; content: ReactNode; pressed?: boolean; onSelect: () => void }[] }
   | { kind: "separator"; id: string };
+
+/** How long after opening the press that opened the menu can still move the focus. */
+const OPENING_MS = 150;
+
+const focusFirst = (menu: HTMLElement | null) => menu?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
 
 export interface ContextMenuProps {
   /** Where the pointer was (or the anchor's corner), in viewport coordinates. */
@@ -51,8 +63,16 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
     };
   }, []);
 
+  const [openedAt] = useState(() => performance.now());
+
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Tab") onClose();
+    if (e.key === "Tab") return onClose();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const picked = entries.find((entry) => entry.kind === "item" && !entry.disabled && entry.shortcut?.key === e.key.toLowerCase());
+    if (picked?.kind !== "item") return;
+    e.preventDefault(); // or the menu would look for an entry starting with that letter
+    onClose();
+    picked.onSelect();
   };
 
   return (
@@ -72,6 +92,15 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
         onKeyDown={onKeyDown}
         onContextMenu={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
+        // On Linux and macOS the menu opens as the button goes down, and the press then focuses what is under it. That is
+        // not someone leaving the menu, which would close it as soon as it opened.
+        onFocusOutside={(e) => {
+          if (performance.now() - openedAt > OPENING_MS) return;
+          e.preventDefault();
+          focusFirst(menu.current);
+        }}
+        // Letting go of that same press over an entry must not pick it.
+        onPointerUpCapture={(e) => e.button === 2 && e.stopPropagation()}
       >
         {entries.map((entry) => {
           if (entry.kind === "separator") return <DropdownMenuSeparator key={entry.id} />;
@@ -100,6 +129,11 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
             <DropdownMenuItem key={entry.id} variant={entry.danger ? "destructive" : "default"} disabled={entry.disabled} onSelect={entry.onSelect}>
               {entry.icon && <span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">{entry.icon}</span>}
               <span className="flex-1">{entry.label}</span>
+              {entry.shortcut && (
+                <kbd aria-hidden="true" className="font-sans text-xs text-text-muted">
+                  {entry.shortcut.label}
+                </kbd>
+              )}
             </DropdownMenuItem>
           );
         })}
@@ -112,7 +146,7 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
 
 function FocusFirst({ menu }: { menu: React.RefObject<HTMLDivElement | null> }) {
   useEffect(() => {
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
+    focusFirst(menu.current);
   }, [menu]);
   return null;
 }

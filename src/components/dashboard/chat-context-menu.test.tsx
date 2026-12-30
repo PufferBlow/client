@@ -183,7 +183,7 @@ describe("message context menu", () => {
       await open();
       rightClick("mine");
       const entries = Array.from(screen.getByRole("menu").children);
-      const del = entries.findIndex((e) => e.textContent === "Delete message");
+      const del = entries.findIndex((e) => e.textContent?.startsWith("Delete message"));
       expect(entries[del - 1]).toHaveAttribute("role", "separator");
       expect(del).toBe(entries.length - 1);
     });
@@ -191,7 +191,7 @@ describe("message context menu", () => {
     it("does not list actions the app does not support", async () => {
       await open();
       rightClick("mine");
-      for (const name of [/pin/i, /forward/i, /unread/i, /link/i]) expect(hasItem(name)).toBe(false);
+      for (const name of [/pin/i, /unread/i, /link/i]) expect(hasItem(name)).toBe(false);
     });
 
     it("hides Copy text for a message with no text", async () => {
@@ -200,6 +200,60 @@ describe("message context menu", () => {
       expect(hasItem("Copy text")).toBe(false);
       expect(hasItem("Copy message ID")).toBe(true);
     });
+  });
+
+  describe("keys", () => {
+    it("picks an entry by the key written beside it", async () => {
+      const { user } = await open();
+      rightClick("second");
+      await user.keyboard("r");
+      expect(menu()).not.toBeInTheDocument();
+      expect(screen.getByText(/^Replying to/)).toHaveTextContent("Replying to grace");
+      expect(rowOf("mine")).not.toHaveAttribute("data-marked");
+      expect(document.querySelector("[data-message-id='m2']")).toHaveAttribute("data-marked");
+    });
+
+    it("does the same on a focused message, but only what its menu offers", async () => {
+      const { user } = await open();
+      rowOf("second").focus();
+      await user.keyboard("{Delete}e");
+      expect(screen.queryByText("Delete message?")).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
+
+      rowOf("mine").focus();
+      await user.keyboard("{Delete}");
+      expect(await screen.findByText("Delete message?")).toBeInTheDocument();
+    });
+  });
+
+  it("stays open when the press that opened it then focuses the message", async () => {
+    await open();
+    rightClick("second");
+    await act(async () => rowOf("second").focus());
+    expect(menu()).toBeInTheDocument();
+    expect(menu()).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("does not offer editing a forwarded message, whose words are someone else's", async () => {
+    await open({}, profile(), [msg("m1", "passed on", { sender_user_id: "me", sender_username: "ada", forwarded_from_message_id: "x" })]);
+    rightClick("passed on");
+    expect(hasItem("Edit message")).toBe(false);
+    expect(hasItem("Forward")).toBe(true);
+    expect(hasItem("Delete message")).toBe(true);
+  });
+
+  it("looks through older history for the original of a reply that isn't loaded", async () => {
+    const reply = msg("m2", "answer", { reply_to_message_id: "old", reply_to: { message_id: "old", author_id: "u2", author_name: "grace", content: "long ago", has_attachments: false } });
+    // A full page, so there is more history to load.
+    const page = [...Array.from({ length: 29 }, (_, i) => msg(`f${i}`, `filler ${i}`, { sent_at: `2030-01-01T09:00:${String(i).padStart(2, "0")}Z` })), reply];
+    const fetchMock = backend({}, profile(), page);
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes("before_cursor") ? jsonResponse({ messages: [msg("old", "long ago", { sent_at: "2030-01-01T08:00:00Z" })], next_cursor: null }) : original(input as never, init),
+    );
+    const { user } = renderChat();
+    await user.click(await screen.findByRole("button", { name: /^Replying to grace/ }));
+    await waitFor(() => expect(document.querySelector("[data-message-id='old']")).toHaveFocus());
   });
 
   describe("copying", () => {

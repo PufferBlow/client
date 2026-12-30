@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
-import { LoadingState, Dialog, DialogContent, DialogTitle, Button, fishUrl, Input } from "@pufferblow/spines";
-import { ChevronLeft, ChevronRight, Download, Forward, Hash, Loader2, Play, Send, X, ZoomIn, ZoomOut } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useChannels } from "../../features/channels/hooks";
-import { hasText } from "../../features/channels/types";
-import { forwardMessage, peerHandle, type ForwardTarget } from "../../features/dms/api";
-import { useConversations } from "../../features/dms/hooks";
-import { dmKeys } from "../../features/dms/keys";
-import { conversationFor, rememberOutgoing } from "../../features/dms/outgoing";
-import { useMyProfile } from "../../features/users/hooks";
+import { Dialog, DialogContent, DialogTitle, Button, fishUrl } from "@pufferblow/spines";
+import { ChevronLeft, ChevronRight, Download, Forward, Play, X, ZoomIn, ZoomOut } from "lucide-react";
 import { displayName, downloadFile, formatBytes } from "../../lib/files";
 import { classifyAuthError } from "../../utils/authErrors";
+import type { Message } from "../../features/messages/types";
 import { Avatar } from "../dashboard/Avatar";
+import { ForwardDialog } from "../dashboard/ForwardDialog";
 import { PufferLoader } from "./PufferLoader";
 import { VideoPlayer } from "./VideoPlayer";
 
@@ -27,7 +21,7 @@ export interface ViewerItem {
 
 interface MediaViewerProps {
   /** The message the media belongs to; forwarding sends the whole message. */
-  messageId: string;
+  message: Message;
   items: ViewerItem[];
   index: number;
   onIndexChange: (index: number) => void;
@@ -174,7 +168,7 @@ function ImageStage({ item, view, onView, stage }: { item: ViewerItem; view: Vie
  * Full-screen view of a message's images and videos: step through them, zoom and pan an image, play a video,
  * download the file, or forward the message. Escape, the close button or a press beside the media leaves it.
  */
-export function MediaViewer({ messageId, items, index, onIndexChange, onClose, author, sentAt }: MediaViewerProps) {
+export function MediaViewer({ message, items, index, onIndexChange, onClose, author, sentAt }: MediaViewerProps) {
   const item = items[index];
   const many = items.length > 1;
   const stage = useRef<HTMLDivElement>(null);
@@ -292,9 +286,12 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
                 <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-white/15" />
               </>
             )}
-            <ToolButton label="Forward" onClick={() => setForwarding(true)}>
-              <Forward size={18} aria-hidden="true" />
-            </ToolButton>
+            {/* One that is still sending is not on the server yet, so there is nothing to forward. */}
+            {message.status === undefined && (
+              <ToolButton label="Forward" onClick={() => setForwarding(true)}>
+                <Forward size={18} aria-hidden="true" />
+              </ToolButton>
+            )}
             <ToolButton label="Download" onClick={download}>
               <Download size={18} aria-hidden="true" />
             </ToolButton>
@@ -372,160 +369,11 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
 
         {forwarding && (
           <ForwardDialog
-            messageId={messageId}
+            message={message}
             onClose={() => setForwarding(false)}
-            onForwarded={(recipient) => {
-              setForwarding(false);
-              setNotice({ text: `Forwarded to ${recipient}.`, tone: "info" });
-            }}
+            onForwarded={(text) => setNotice({ text, tone: "info" })}
           />
         )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** The server-side address of someone on another instance: `name@host`. */
-const REMOTE_HANDLE = /^[^@\s]+@[^@\s]+\.[^@\s]+$|^[^@\s]+@localhost(:\d+)?$/i;
-
-/** Picks who gets the message as a DM: someone you already talk to, or `name@server` on another instance. */
-function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string; onClose: () => void; onForwarded: (recipient: string) => void }) {
-  const { data, isPending, error } = useConversations();
-  const { data: me } = useMyProfile();
-  const queryClient = useQueryClient();
-  const [sendingTo, setSendingTo] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [address, setAddress] = useState("");
-  const conversations = data ?? [];
-  const { data: channelList } = useChannels();
-  const channels = (channelList ?? []).filter(hasText);
-  const addressValid = REMOTE_HANDLE.test(address.trim());
-
-  /** `busyKey` marks which row shows the spinner; `recipient` is what the confirmation names. */
-  const forward = async (target: ForwardTarget, busyKey: string, recipient: string) => {
-    setSendingTo(busyKey);
-    setFailure(null);
-    try {
-      const { conversationId } = await forwardMessage(messageId, target);
-      if ("peer" in target) {
-        // A first message to someone new isn't listed by the server until they answer.
-        if (me && conversationId && !conversations.some((c) => c.id === conversationId)) {
-          rememberOutgoing(me.user_id, conversationFor({ id: conversationId, peer: target.peer, myHost: me.origin_server ?? "", preview: "Forwarded message" }));
-        }
-        void queryClient.invalidateQueries({ queryKey: dmKeys.conversations });
-      }
-      onForwarded(recipient);
-    } catch (err) {
-      setFailure(classifyAuthError(err, "Couldn't forward the message.").message);
-      setSendingTo(null);
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && !sendingTo && onClose()}>
-      <DialogContent aria-describedby={undefined} className="max-w-sm text-text" overlayClassName="z-[60]">
-        <div className="mb-1 flex items-center justify-between">
-          <DialogTitle>Forward to</DialogTitle>
-          <Button variant="plain" type="button" aria-label="Cancel" title="Cancel" onClick={onClose} disabled={sendingTo !== null} className="grid h-8 w-8 place-items-center rounded-lg border-0 bg-transparent text-text-secondary hover:bg-hover hover:text-text disabled:opacity-40">
-            <X size={16} aria-hidden="true" />
-          </Button>
-        </div>
-        <p className="m-0 mb-4 text-sm text-text-tertiary">Posted as a new message, with its text and attachments.</p>
-        {failure && (
-          <p role="alert" className="m-0 mb-2 text-sm text-error">
-            {failure}
-          </p>
-        )}
-
-        {channels.length > 0 && (
-          <>
-            <h3 className="pb-section-label m-0 pb-1 text-text-tertiary">Channels</h3>
-            <ul className="-mx-2.5 mb-3 mt-0 flex max-h-40 list-none flex-col gap-0.5 overflow-y-auto p-0">
-              {channels.map((channel) => (
-                <li key={channel.channel_id}>
-                  <Button variant="plain"
-                    type="button"
-                    disabled={sendingTo !== null}
-                    onClick={() => void forward({ channelId: channel.channel_id }, `channel:${channel.channel_id}`, `#${channel.channel_name}`)}
-                    className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-sm text-text outline-none hover:bg-hover focus-visible:bg-hover disabled:opacity-50"
-                  >
-                    <span className="grid w-7 shrink-0 place-items-center text-text-muted">
-                      <Hash size={16} aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{channel.channel_name}</span>
-                    {sendingTo === `channel:${channel.channel_id}` && <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin" />}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        <h3 className="pb-section-label m-0 pb-1 text-text-tertiary">Direct messages</h3>
-        {isPending ? (
-          <LoadingState message="Loading conversations…" />
-        ) : error ? (
-          <p role="alert" className="m-0 py-3 text-sm text-error">
-            Couldn't load your conversations.
-          </p>
-        ) : conversations.length === 0 ? (
-          <p className="m-0 py-3 text-sm text-text-secondary">No conversations yet. Enter an address below.</p>
-        ) : (
-          <ul className="-mx-2.5 my-0 flex max-h-56 list-none flex-col gap-0.5 overflow-y-auto p-0">
-            {conversations.map((conversation) => {
-              const peer = peerHandle({ username: conversation.peerUsername, host: conversation.peerHost }, me?.origin_server);
-              const remote = peer.includes("@");
-              return (
-                <li key={conversation.id}>
-                  <Button variant="plain"
-                    type="button"
-                    disabled={sendingTo !== null}
-                    onClick={() => void forward({ peer }, peer, conversation.peerUsername)}
-                    className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-sm text-text outline-none hover:bg-hover focus-visible:bg-hover disabled:opacity-50"
-                  >
-                    <Avatar name={conversation.peerUsername} src={conversation.peerAvatarUrl} seed={conversation.peerUserId} size={28} />
-                    <span className="min-w-0 flex-1 truncate">
-                      {conversation.peerUsername}
-                      {remote && <span className="ml-1.5 text-xs text-text-muted">@{conversation.peerHost}</span>}
-                    </span>
-                    {sendingTo === peer && <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin" />}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <form
-          className="mt-4 flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const peer = address.trim();
-            if (addressValid && sendingTo === null) void forward({ peer }, peer, peer);
-          }}
-        >
-          <Input variant="plain"
-            type="text"
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            disabled={sendingTo !== null}
-            placeholder="name@other-server.example"
-            aria-label="Address on another server"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            className="min-w-0 flex-1 h-9 rounded-md border-0 bg-surface-secondary px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-focus"
-          />
-          <Button variant="plain"
-            type="submit"
-            aria-label="Forward to this address"
-            title="Forward to this address"
-            disabled={!addressValid || sendingTo !== null}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border-0 bg-primary text-on-primary outline-none hover:brightness-110 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {sendingTo !== null && sendingTo === address.trim() ? <Loader2 size={16} aria-hidden="true" className="animate-spin" /> : <Send size={16} aria-hidden="true" />}
-          </Button>
-        </form>
       </DialogContent>
     </Dialog>
   );

@@ -13,6 +13,7 @@ import {
 } from "../../features/dms/hooks";
 import { readDmUnread } from "../../features/dms/unread";
 import { firstMessageAfter } from "../../features/messages/firstUnread";
+import { useFindMessage, useLinkedMessage } from "../../features/messages/linkedMessage";
 import { usePinMessage, usePins } from "../../features/channels/pins";
 import { toReplyPreview } from "../../features/messages/replies";
 import { useServerInfo } from "../../features/server/hooks";
@@ -48,7 +49,7 @@ interface DirectMessagePanelProps {
 
 /** One DM conversation: the same log and composer as a channel, with the other person in the header. */
 export function DirectMessagePanel({ conversationId, peer, conversation }: DirectMessagePanelProps) {
-  const { messages, isPending, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useDirectMessages(conversationId, peer);
+  const { messages, isPending, error, refetch, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useDirectMessages(conversationId, peer);
   const { data: me } = useMyProfile();
   const { data: server } = useServerInfo();
   const { send, retry, discard } = useSendDirectMessage(conversationId, peer);
@@ -82,6 +83,16 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
   const handleReply = useCallback((id: string) => setReply({ conversationId, id }), [conversationId]);
   const cancelReply = useCallback(() => setReply(null), []);
   const loadOlder = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+
+  // The original of a reply can be further back than what is loaded: the same search a link to it does.
+  const findOlder = useFindMessage();
+  useLinkedMessage({
+    has: (id) => messages.some((m) => m.id === id),
+    settled: !isFetching,
+    hasOlder: hasNextPage,
+    loadOlder,
+    jump: (id) => log.current?.jumpTo(id, { instant: true }),
+  });
 
   // Either person can pin. The pins are read once there is a conversation to read them from, which also
   // tells the message menu what is pinned already.
@@ -189,6 +200,8 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
         onRetrySend={retry}
         onDiscard={discard}
         onReply={handleReply}
+        replyingToId={replyTarget?.id}
+        onFindOlder={findOlder}
         permissions={DM_PERMISSIONS}
         pins={{ ids: pinnedIds, toggle: togglePin }}
         showToast={showToast}
@@ -199,7 +212,12 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
         target={`@${name}`}
         maxLength={server?.max_message_length ?? undefined}
         maxAttachmentMB={server?.max_total_attachment_size ?? undefined}
-        replyingTo={replyTarget ? { id: replyTarget.id, authorName: replyTarget.authorName } : undefined}
+        replyingTo={
+          replyTarget
+            ? { id: replyTarget.id, authorName: replyTarget.authorName, text: replyTarget.text, attachments: replyTarget.attachments, colour: directory.looks?.get(replyTarget.authorId)?.colour }
+            : undefined
+        }
+        onShowReplied={(id) => log.current?.jumpTo(id)}
         onCancelReply={cancelReply}
         onSend={handleSend}
         onTyping={typing.notify}
