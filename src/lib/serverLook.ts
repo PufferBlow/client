@@ -77,6 +77,7 @@ export const NAME_STYLES: Record<NameFont, CSSProperties> = {
   marcellus: { fontFamily: "var(--pb-font-display)", fontWeight: 400 },
   barlow: { fontFamily: "var(--pb-font-body)", fontWeight: 700 },
   condensed: { fontFamily: "var(--pb-font-label)", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" },
+  mono: { fontFamily: "var(--pb-font-mono)", fontWeight: 600 },
 };
 
 export interface ServerLook {

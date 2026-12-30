@@ -1,5 +1,5 @@
 import { type RoleBadgeData } from "@pufferblow/spines";
-import { createContext } from "react";
+import { createContext, type CSSProperties } from "react";
 
 /**
  * `@name` mentions. A mention starts with `@` at the start of the text or after whitespace and
@@ -44,7 +44,7 @@ export interface MentionDirectory {
   /** Each person's current picture (by user id): messages carry the one from when they were sent. */
   avatars?: ReadonlyMap<string, string | null>;
   /** How each person (by user id) chose to look: their frame and name style follow them into chat. */
-  looks?: ReadonlyMap<string, { nameFont: string; nameStyle: { fontSmall: string; letterSpacing: string; textTransform: string }; frame: string; colour: string }>;
+  looks?: ReadonlyMap<string, { nameFont: string; nameStyle: { fontSmall: string; letterSpacing: string; textTransform: string }; paint?: CSSProperties; frame: string; colour: string }>;
 }
 
 export const MentionDirectoryContext = createContext<MentionDirectory>({ known: new Set() });
