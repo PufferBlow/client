@@ -143,3 +143,15 @@ describe("call lines in a direct message", () => {
     expect(screen.getByText("call me later")).toBeInTheDocument();
   });
 });
+
+describe("where you left off in a direct message", () => {
+  it("puts a New line above the first message since you last read it", async () => {
+    localStorage.setItem("pb_dm_unread:me", JSON.stringify({ since: "2030-01-01T00:00:00Z", counts: {}, read: { conv1: "2030-01-01T12:30:00Z" } }));
+    backend([], { "GET /api/v1/dms/messages": { conversation_id: "conv1", messages: [wire("m1", "old news"), { ...wire("m2", "bring lemonade"), sent_at: "2030-01-01T13:00:00Z" }] } });
+    await open();
+    const line = await screen.findByRole("separator", { name: "New messages" });
+    expect(line.compareDocumentPosition(screen.getByText("old news")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(line.compareDocumentPosition(screen.getByText("bring lemonade")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    localStorage.removeItem("pb_dm_unread:me");
+  });
+});

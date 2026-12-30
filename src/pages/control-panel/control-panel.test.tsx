@@ -34,7 +34,7 @@ const serverInfo = {
     online_members: 4,
     is_private: false,
     max_message_length: 2000,
-    max_total_attachment_size: 25 * 1024 * 1024,
+    max_total_attachment_size: 25,
   },
 };
 

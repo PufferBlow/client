@@ -94,7 +94,7 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
           end
           aria-label="Home"
           title="Home"
-          className={`${tileBase} ${onHome ? "rounded-[12px]" : "rounded-lg"} ${
+          className={`${iconTileBase} ${onHome ? "rounded-[12px]" : "rounded-lg"} ${
             onHome ? "bg-primary text-black" : "bg-surface-secondary text-[#f2f2f2] hover:bg-primary hover:text-black"
           }`}
         >
