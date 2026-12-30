@@ -24,8 +24,6 @@ export function dayTone(ratio: number | null): Tone | null {
   return ratio >= 0.999 ? "ok" : ratio >= 0.95 ? "warn" : "danger";
 }
 
-export const TONE_COLOUR: Record<Tone, string> = { ok: "#f2f2f2", warn: "#e6c15c", danger: "#e2654f" };
-
 /** `99.9993` -> `99.99%`: never rounds up to 100 while anything failed. */
 export function formatPercent(value: number | null): string {
   if (value === null) return "–";
@@ -81,17 +79,6 @@ export function buildChart(series: readonly LatencyPoint[], width: number, heigh
   };
 }
 
-/** Sparkline points for a list of numbers on a 120x32 box. */
-export function sparkline(values: readonly number[], width = 120, height = 32): string {
-  if (values.length === 0) return "";
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  const spread = hi - lo || 1;
-  return values
-    .map((v, i) => `${(values.length === 1 ? width / 2 : (i / (values.length - 1)) * width).toFixed(1)},${(height - ((v - lo) / spread) * (height - 4) - 2).toFixed(1)}`)
-    .join(" ");
-}
-
 /** Days where something failed, for the uptime summary. */
 export function badDays(days: readonly UptimeDay[]): number {
   return days.filter((d) => d.ratio !== null && d.ratio < 0.999).length;
@@ -106,4 +93,25 @@ export function ago(iso: string | null, now = Date.now()): string {
   if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
   if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
   return `${Math.round(seconds / 86400)} d ago`;
+}
+
+/** "in 5 min", "in 3 h"; "any moment" for a time that has just gone by. */
+export function until(iso: string | null, now = Date.now()): string {
+  if (!iso) return "not planned";
+  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
+  if (Number.isNaN(seconds)) return "–";
+  if (seconds < 60) return "any moment";
+  if (seconds < 3600) return `in ${Math.round(seconds / 60)} min`;
+  if (seconds < 86400) return `in ${Math.round(seconds / 3600)} h`;
+  return `in ${Math.round(seconds / 86400)} d`;
+}
+
+/** "a minute", "12 minutes", "3 hours", "2 days": how long something took. */
+export function lasted(from: string, to: string): string {
+  const minutes = Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000));
+  const say = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+  if (minutes <= 1) return "a minute";
+  if (minutes < 60) return `${minutes} minutes`;
+  if (minutes < 1440) return say(Math.round(minutes / 60), "an hour", "hours");
+  return say(Math.round(minutes / 1440), "a day", "days");
 }

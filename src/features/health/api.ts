@@ -14,3 +14,6 @@ export async function getPublicHealth(): Promise<PublicHealth> {
   const body = await api.get<{ status?: string }>(`${origin}/healthz`, { timeout: 6000 });
   return { status: body?.status === "ok" ? "ok" : "degraded" };
 }
+
+/** Run a scheduled job now. Answers once it has finished. */
+export const runJob = (id: string) => authed.body<void>("POST", "/api/v1/background-tasks/run", { task_id: id });
