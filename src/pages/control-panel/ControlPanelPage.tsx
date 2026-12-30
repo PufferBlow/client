@@ -21,7 +21,7 @@ import { ComingSoon } from "./ListSections";
 import { AppearanceSection } from "./AppearanceSection";
 import { AuditSection } from "./audit/AuditSection";
 import { BlockedIpsSection } from "./BlockedIpsSection";
-import { MembersSection } from "./MembersSection";
+import { MembersSection } from "./members/MembersSection";
 import { ReportsSection } from "./ReportsSection";
 import { RolesSection } from "./roles/RolesSection";
 import { SettingsSection } from "./SettingsSection";

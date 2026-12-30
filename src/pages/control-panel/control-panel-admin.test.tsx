@@ -7,7 +7,7 @@ import {
   moderationStates,
   type AuditEntry,
 } from "../../features/admin/moderation";
-import { jsonResponse, requestLog, routeFetch, signIn } from "../../test/helpers";
+import { jsonResponse, routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
 import { ControlPanelPage } from "./ControlPanelPage";
 
@@ -384,135 +384,6 @@ describe("settings", () => {
       expect(within(images).queryByText(".p!ng")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save file types" })).toBeDisabled();
     });
-  });
-});
-
-/** Opens the menu at the end of someone's row and gives back its items by name. */
-async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
-  return within(await screen.findByRole("menu"));
-}
-const itemsOf = (menu: Awaited<ReturnType<typeof openMenu>>) => menu.getAllByRole("menuitem").map((item) => item.textContent);
-
-describe("members", () => {
-  it("assigns roles", async () => {
-    const user = userEvent.setup();
-    const fetchMock = backend({ "PUT /api/v1/system/users/u2/roles": { status_code: 200 } });
-    renderPanel("members");
-
-    await user.click((await openMenu(user, "grace")).getByRole("menuitem", { name: "Change roles…" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(await within(dialog).findByLabelText("Helper"));
-    await user.click(within(dialog).getByRole("button", { name: "Save roles" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(bodyOf(fetchMock, "PUT /api/v1/system/users/u2/roles")).toEqual({
-      auth_token: "tok",
-      roles_ids: ["member", "helper"],
-    });
-  });
-
-  it("offers no moderation for the owner or for yourself", async () => {
-    const user = userEvent.setup();
-    backend();
-    renderPanel("members");
-    await screen.findByText("grace");
-    expect(screen.queryByRole("button", { name: "Actions for ada" })).not.toBeInTheDocument();
-    expect(itemsOf(await openMenu(user, "grace"))).toEqual(["Change roles…", "Time out…", "Remove from server…", "Ban…"]);
-  });
-
-  it("times someone out with a reason", async () => {
-    const user = userEvent.setup();
-    const fetchMock = backend({
-      "POST /api/v1/moderation/users/u2/timeout": jsonResponse({ expires_at: "x" }, 201),
-    });
-    renderPanel("members");
-
-    await user.click((await openMenu(user, "grace")).getByRole("menuitem", { name: "Time out…" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("radio", { name: "1 day" }));
-    await user.type(within(dialog).getByLabelText("Reason"), "spam");
-    await user.click(within(dialog).getByRole("button", { name: "Time out" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(bodyOf(fetchMock, "POST /api/v1/moderation/users/u2/timeout")).toEqual({
-      auth_token: "tok",
-      duration_minutes: 1440,
-      reason: "spam",
-    });
-  });
-
-  it("bans, and shows who is banned from the audit log with an unban button", async () => {
-    const user = userEvent.setup();
-    const fetchMock = backend({
-      "POST /api/v1/moderation/users/u2/ban": jsonResponse({ target_user_id: "u2" }, 201),
-      "DELETE /api/v1/moderation/users/u3/ban": { status_code: 200 },
-      "POST /api/v1/system/recent-activity": audit([
-        {
-          type: "user_banned",
-          timestamp: "2030-01-01T00:00:00Z",
-          metadata: { target_user_id: "u3" },
-        },
-      ]),
-    });
-    renderPanel("members");
-
-    expect(await screen.findByText("Banned")).toBeInTheDocument();
-    await user.click((await openMenu(user, "linus")).getByRole("menuitem", { name: "Unban…" }));
-    await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Unban" }),
-    );
-    await waitFor(() =>
-      expect(requestLog(fetchMock)).toContain("DELETE /api/v1/moderation/users/u3/ban"),
-    );
-  });
-
-  it("removes someone from the server with a reason, and the owner is never offered it", async () => {
-    const user = userEvent.setup();
-    const fetchMock = backend({
-      "POST /api/v1/server/members/u2/kick": { status_code: 200, removed: true },
-    });
-    renderPanel("members");
-
-    const menu = await openMenu(user, "grace");
-    expect(screen.queryByRole("button", { name: "Actions for ada", hidden: true })).not.toBeInTheDocument();
-    await user.click(menu.getByRole("menuitem", { name: "Remove from server…" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Reason"), "spam");
-    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(bodyOf(fetchMock, "POST /api/v1/server/members/u2/kick")).toEqual({
-      auth_token: "tok",
-      reason: "spam",
-    });
-  });
-
-  it("marks someone who was removed and lets them back in", async () => {
-    const user = userEvent.setup();
-    const removed = { ...linus, membership_status: "kicked" };
-    const fetchMock = backend({
-      "GET /api/v1/users/list": { users: [owner, grace, removed] },
-      "POST /api/v1/server/members/u3/reinstate": { status_code: 200, reinstated: true },
-    });
-    renderPanel("members");
-
-    expect(await screen.findByText("Removed")).toBeInTheDocument();
-    const menu = await openMenu(user, "linus");
-    expect(itemsOf(menu)).toEqual(["Change roles…", "Let back in…"]);
-    await user.click(menu.getByRole("menuitem", { name: "Let back in…" }));
-    await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Let back in" }),
-    );
-    await waitFor(() =>
-      expect(requestLog(fetchMock)).toContain("POST /api/v1/server/members/u3/reinstate"),
-    );
-  });
-
-  it("filters by name", async () => {
-    const user = userEvent.setup();
-    backend();
-    renderPanel("members");
-    await user.type(await screen.findByLabelText("Search members"), "lin");
-    expect(screen.queryByText("grace")).not.toBeInTheDocument();
-    expect(screen.getByText("linus")).toBeInTheDocument();
   });
 });
 

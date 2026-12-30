@@ -4,9 +4,6 @@ import type { JoinMode } from "../server/types";
 
 /** Who may join: invitation codes, and the requests to join that the owner and moderators decide. */
 
-/** Whether these privileges include removing people from the server. */
-export const canKick = (privileges: string[] | undefined) => !!privileges?.includes("kick_users");
-
 const SERVER = "/api/v1/server";
 
 export type InviteState = "active" | "used_up" | "expired" | "revoked";
@@ -119,12 +116,13 @@ export function useDecideJoinRequest() {
   });
 }
 
-/** The control panel screens someone who is not the owner can open, and the privilege that opens each. */
-export const SCREEN_PRIVILEGES: Readonly<Record<string, string>> = {
+/** The control panel screens someone who is not the owner can open, and what opens each: any one of these privileges. */
+export const SCREEN_PRIVILEGES: Readonly<Record<string, string | readonly string[]>> = {
   overview: "view_server_stats",
   health: "view_server_stats",
   settings: "manage_server_settings",
   appearance: "manage_server_settings",
+  members: ["kick_users", "ban_users", "mute_users", "manage_server_privileges"],
   "join-requests": "manage_join_requests",
   invites: "manage_invites",
   roles: "manage_server_privileges",
@@ -135,7 +133,7 @@ export const SCREEN_PRIVILEGES: Readonly<Record<string, string>> = {
 };
 export const canOpenScreen = (screen: string, privileges: readonly string[] | undefined) => {
   const needed = SCREEN_PRIVILEGES[screen];
-  return needed !== undefined && !!privileges?.includes(needed);
+  return needed !== undefined && [needed].flat().some((privilege) => privileges?.includes(privilege));
 };
 export const canOpenControlPanel = (privileges: readonly string[] | undefined) =>
   Object.keys(SCREEN_PRIVILEGES).some((screen) => canOpenScreen(screen, privileges));
