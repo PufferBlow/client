@@ -216,7 +216,7 @@ function PartsCard({ rows, mayOpen }: { rows: PartRow[]; mayOpen: (screen: strin
 
 const METER: Record<Tone, string> = { ok: "bg-text", warn: "bg-warning", danger: "bg-error" };
 
-function Meter({ icon: Icon, name, percent, amount }: { icon: LucideIcon; name: string; percent: number; amount: string }) {
+function Meter({ icon: Icon, name, percent, amount, tone = "ok" }: { icon: LucideIcon; name: string; percent: number; amount: string; tone?: Tone }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2.5 text-sm">
@@ -226,7 +226,7 @@ function Meter({ icon: Icon, name, percent, amount }: { icon: LucideIcon; name: 
         <span className="w-10 text-right font-semibold tabular-nums text-text">{Math.round(percent)}%</span>
       </div>
       <div role="meter" aria-label={name} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${Math.round(percent)}%${amount ? `, ${amount}` : ""}`} className="h-2 overflow-hidden rounded-pill bg-surface-tertiary">
-        <span className={cn("block h-full rounded-pill", METER[resourceTone(percent)])} style={{ width: `${Math.min(100, percent)}%` }} />
+        <span className={cn("block h-full rounded-pill", METER[tone])} style={{ width: `${Math.min(100, percent)}%` }} />
       </div>
     </div>
   );
@@ -240,9 +240,10 @@ function MachineCard({ use }: { use: MachineUse | null }) {
       <h2 className="pb-section-label m-0">The machine</h2>
       {use ? (
         <>
+          {/* A busy processor is only a moment's work, so it has no colour; a full disk or memory stays full. */}
           <Meter icon={Cpu} name="Processor" percent={use.cpu} amount={use.cpu_count ? `${use.cpu_count} ${use.cpu_count === 1 ? "core" : "cores"}` : ""} />
-          <Meter icon={MemoryStick} name="Memory" percent={use.memory} amount={amount(use.memory_used_bytes, use.memory_total_bytes)} />
-          <Meter icon={HardDrive} name="Disk" percent={use.disk} amount={amount(use.disk_used_bytes, use.disk_total_bytes)} />
+          <Meter icon={MemoryStick} name="Memory" percent={use.memory} tone={resourceTone(use.memory)} amount={amount(use.memory_used_bytes, use.memory_total_bytes)} />
+          <Meter icon={HardDrive} name="Disk" percent={use.disk} tone={resourceTone(use.disk)} amount={amount(use.disk_used_bytes, use.disk_total_bytes)} />
           <p className="pb-meta m-0">Everything on the machine, not only Pufferblow.</p>
         </>
       ) : (
