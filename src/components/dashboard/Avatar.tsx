@@ -22,6 +22,8 @@ interface AvatarProps {
   muted?: boolean;
   /** Mentioned you and you have not read it: spines bristle out around the avatar. */
   bristle?: boolean;
+  /** Colour of those spines, when it is known better than from the seed: the person's own. */
+  bristleColour?: string;
   /** The thin ring of the frame this person chose (`Look.ringSmall`). Speaking and muted rings win over it. */
   frame?: string;
   className?: string;
@@ -32,7 +34,7 @@ interface AvatarProps {
  * out of the surface by a 3px ring of its colour; idle is hollow; offline has none and dims the
  * avatar to 55%.
  */
-export function Avatar({ name, src, seed, size = 40, presence, activity, ringColor = "var(--color-surface)", speaking, muted, bristle, frame, className }: AvatarProps) {
+export function Avatar({ name, src, seed, size = 40, presence, activity, ringColor = "var(--color-surface)", speaking, muted, bristle, bristleColour, frame, className }: AvatarProps) {
   const [failedSrc, setFailedSrc] = useState<string>();
   const url = resolveAssetUrl(src);
   const showImage = url !== undefined && url !== failedSrc;
@@ -52,7 +54,7 @@ export function Avatar({ name, src, seed, size = 40, presence, activity, ringCol
       style={{ width: size, height: size, opacity: dim ? 0.55 : 1, boxShadow: ring, ["--pb-ring-gap" as string]: ringColor }}
       aria-hidden="true"
     >
-      {bristle && <Bristle size={size} colour={identity(seed ?? name).hex} />}
+      {bristle && <Bristle size={size} colour={bristleColour ?? identity(seed ?? name).hex} />}
       <img
         src={showImage ? url : defaultAvatarUrl(seed ?? name)}
         alt=""

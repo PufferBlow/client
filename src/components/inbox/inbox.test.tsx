@@ -3,6 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import type { AppNotification } from "../../features/notifications/api";
+import { resetInboxOptions } from "../../features/notifications/inboxOptions";
+import type { Friend } from "../../features/friends/types";
 import { InboxButton } from "./Inbox";
 
 const state = {
@@ -10,9 +12,13 @@ const state = {
   muted: new Set<string>(["c3"]),
   notifications: [] as AppNotification[],
   unreadDms: 0,
-  conversations: [] as { id: string; peerUserId: string; peerUsername: string; peerAvatarUrl: string | null; lastMessageAt: string | null; lastMessagePreview: string }[],
+  conversations: [] as { id: string; peerUserId: string; peerUsername: string; peerHost: string; peerAvatarUrl: string | null; lastMessageAt: string | null; lastMessagePreview: string }[],
   recent: {} as Record<string, unknown[]>,
+  requests: [] as Friend[],
 };
+const acceptRequest = vi.fn();
+const declineRequest = vi.fn();
+const refetchRequests = vi.fn();
 const markDm = vi.fn();
 const markChannelRead = vi.fn();
 const markAllChannelsRead = vi.fn();
@@ -33,7 +39,11 @@ vi.mock("../../features/channels/hooks", () => ({
   useMarkAllChannelsRead: () => ({ mutate: markAllChannelsRead }),
 }));
 vi.mock("../../features/channels/categories", () => ({ useCategories: () => ({ data: [{ category_id: "cat1", name: "Text Channels", position: 0 }] }) }));
-vi.mock("../../features/server/hooks", () => ({ useServerInfo: () => ({ data: { server_name: "Pufferblow" } }) }));
+vi.mock("../../features/friends/hooks", () => ({
+  useFriendRequests: () => ({ data: { incoming: state.requests, outgoing: [] }, refetch: refetchRequests }),
+  useAcceptFriendRequest: () => ({ mutate: acceptRequest, isPending: false }),
+  useRemoveFriendRequest: () => ({ mutate: declineRequest, isPending: false }),
+}));
 vi.mock("../../features/messages/hooks", () => ({
   useRecentMessages: (channelId: string) => ({ data: state.recent[channelId] ?? [], isPending: false, error: null }),
 }));
@@ -52,8 +62,8 @@ vi.mock("../../features/notifications/hooks", () => ({
   useMarkAllNotificationsRead: () => ({ mutate: markAllNotificationsRead }),
 }));
 vi.mock("../../features/users/hooks", () => ({
-  useUsers: () => ({ data: [{ user_id: "u1", username: "grace", avatar_url: null }] }),
-  useMyProfile: () => ({ data: { user_id: "me", username: "ada" } }),
+  useUsers: () => ({ data: [{ user_id: "u1", username: "grace", origin_server: "reef.example", avatar_url: null }] }),
+  useMyProfile: () => ({ data: { user_id: "me", username: "ada", origin_server: "home.example" } }),
 }));
 
 const mention = (overrides: Partial<AppNotification> = {}): AppNotification => ({
@@ -67,8 +77,15 @@ const mention = (overrides: Partial<AppNotification> = {}): AppNotification => (
   ...overrides,
 });
 
+const dm = () => ({ id: "dm1", peerUserId: "u1", peerUsername: "grace", peerHost: "reef.example", peerAvatarUrl: null, lastMessageAt: new Date().toISOString(), lastMessagePreview: "are you coming tonight?" });
+
 function Where() {
-  return <p data-testid="where">{useLocation().pathname}</p>;
+  const { pathname, search, state: carried } = useLocation();
+  return (
+    <p data-testid="where" data-search={search} data-message={(carried as { messageId?: string } | null)?.messageId}>
+      {pathname}
+    </p>
+  );
 }
 
 const renderInbox = () =>
@@ -86,7 +103,10 @@ beforeEach(() => {
   state.unreadDms = 0;
   state.conversations = [];
   state.recent = {};
-  for (const spy of [markChannelRead, markAllChannelsRead, markNotificationRead, markAllNotificationsRead, muteChannel, markDm]) spy.mockReset();
+  state.requests = [];
+  localStorage.clear();
+  resetInboxOptions();
+  for (const spy of [acceptRequest, declineRequest, refetchRequests, markChannelRead, markAllChannelsRead, markNotificationRead, markAllNotificationsRead, muteChannel, markDm]) spy.mockReset();
 });
 
 describe("inbox button", () => {
@@ -130,7 +150,7 @@ describe("inbox button", () => {
   });
 });
 
-describe("unreads tab", () => {
+describe("channels tab", () => {
   it("lists unread channels, leaving out muted and read ones", async () => {
     const user = userEvent.setup();
     renderInbox();
@@ -163,32 +183,37 @@ describe("unreads tab", () => {
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
+    await user.click(screen.getByRole("tab", { name: /Channels/ }));
     expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
   });
 
-  it("marks everything read from the header", async () => {
+  it("marks everything read from the header, direct messages too", async () => {
+    state.unreadDms = 1;
+    state.conversations = [dm()];
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
     await user.click(screen.getByRole("button", { name: "Mark everything as read" }));
+    expect(markDm).toHaveBeenCalledWith("me", "dm1");
     expect(markAllChannelsRead).toHaveBeenCalled();
     expect(markAllNotificationsRead).toHaveBeenCalled();
   });
 });
 
-describe("mentions tab", () => {
+describe("for you", () => {
   it("shows who mentioned you and where, and opens it", async () => {
     state.notifications = [mention()];
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
-    await user.click(screen.getByRole("tab", { name: /Mentions/ }));
+    await user.click(screen.getByRole("tab", { name: /For you/ }));
 
     const row = screen.getByRole("button", { name: /grace mentioned you in #general/ });
     await user.click(row);
 
     expect(markNotificationRead).toHaveBeenCalledWith("n1");
     expect(screen.getByTestId("where")).toHaveTextContent("/dashboard/channels/c1");
+    expect(screen.getByTestId("where")).toHaveAttribute("data-message", "m1");
   });
 
   it("lists replies to you next to mentions", async () => {
@@ -196,7 +221,7 @@ describe("mentions tab", () => {
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
-    await user.click(screen.getByRole("tab", { name: /Mentions/ }));
+    await user.click(screen.getByRole("tab", { name: /For you/ }));
     expect(screen.getByRole("button", { name: /grace replied to you in #general/ })).toBeInTheDocument();
   });
 
@@ -205,7 +230,7 @@ describe("mentions tab", () => {
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
-    await user.click(screen.getByRole("tab", { name: /Mentions/ }));
+    await user.click(screen.getByRole("tab", { name: /For you/ }));
 
     expect(screen.queryByRole("button", { name: /Mark the mention/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /grace mentioned you/ }));
@@ -216,8 +241,8 @@ describe("mentions tab", () => {
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
-    await user.click(screen.getByRole("tab", { name: /Mentions/ }));
-    expect(screen.getByText(/No replies or mentions yet/)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /For you/ }));
+    expect(screen.getByText("All quiet")).toBeInTheDocument();
   });
 });
 
@@ -235,7 +260,7 @@ const message = (id: string, text: string, over: Record<string, unknown> = {}) =
 });
 
 describe("unreads show what was said", () => {
-  it("shows the server and category under the channel, and the newest unread messages with who sent them", async () => {
+  it("shows the category beside the channel, and the newest unread messages with who sent them", async () => {
     state.unread = { c1: 2 };
     state.recent = { c1: [message("m0", "older, already read"), message("m1", "the build is green"), message("m2", "deploying now")] };
     const user = userEvent.setup();
@@ -243,9 +268,9 @@ describe("unreads show what was said", () => {
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
     const panel = within(screen.getByRole("dialog", { name: "Inbox" }));
 
-    expect(panel.getByText("Pufferblow › Text Channels")).toBeInTheDocument();
+    expect(panel.getByText("Text Channels")).toBeInTheDocument();
     const list = within(panel.getByRole("list", { name: "Unread messages" }));
-    expect(list.getAllByText("grace")).toHaveLength(2); // the two unread ones; the older message is not shown
+    expect(list.getAllByText("grace")).toHaveLength(1); // two in a row share one name
     expect(list.getByText("the build is green")).toBeInTheDocument();
     expect(list.getByText("deploying now")).toBeInTheDocument();
     expect(list.queryByText("older, already read")).not.toBeInTheDocument();
@@ -282,39 +307,40 @@ describe("unreads show what was said", () => {
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
-    expect(screen.getByText("and 2 more")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2 earlier" })).toBeInTheDocument();
     expect(screen.getByText("Sent an attachment")).toBeInTheDocument();
   });
 
   it("lists a conversation with unread messages: who, what they said, and marks it read", async () => {
     state.unread = {};
     state.unreadDms = 2;
-    state.conversations = [{ id: "dm1", peerUserId: "u1", peerUsername: "grace", peerAvatarUrl: null, lastMessageAt: new Date().toISOString(), lastMessagePreview: "are you coming tonight?" }];
+    state.conversations = [dm()];
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
 
     expect(screen.getByText("are you coming tonight?")).toBeInTheDocument();
-    expect(screen.getByText("Direct message · 2 new")).toBeInTheDocument();
+    expect(screen.getByText(/sent you 2 messages/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Mark the conversation with grace as read" }));
     expect(markDm).toHaveBeenCalledWith("me", "dm1");
     await user.click(screen.getByText("are you coming tonight?"));
     expect(screen.getByTestId("where")).toHaveTextContent("/dashboard/dms/dm1");
+    // Someone from another server is addressed with it.
+    expect(screen.getByTestId("where")).toHaveAttribute("data-search", "?peer=grace%40reef.example");
   });
 });
 
 describe("mentions show what was said", () => {
-  it("shows the message, who sent it, the channel and the server", async () => {
+  it("shows the message, who sent it and the channel", async () => {
     state.notifications = [mention({ preview: { text: "hey @ada, can you review this?", hasAttachments: false, deleted: false } })];
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
-    await user.click(screen.getByRole("tab", { name: /Mentions/ }));
+    await user.click(screen.getByRole("tab", { name: /For you/ }));
 
     const row = within(screen.getByRole("button", { name: /grace mentioned you in #general/ }));
     expect(row.getByText("hey @ada, can you review this?")).toBeInTheDocument();
     expect(row.getByText("grace")).toBeInTheDocument();
-    expect(row.getByText(/Pufferblow › Text Channels/)).toBeInTheDocument();
   });
 
   it("says when the message was deleted or was only a file", async () => {
@@ -325,8 +351,63 @@ describe("mentions show what was said", () => {
     const user = userEvent.setup();
     renderInbox();
     await user.click(screen.getByRole("button", { name: /^Inbox/ }));
-    await user.click(screen.getByRole("tab", { name: /Mentions/ }));
+    await user.click(screen.getByRole("tab", { name: /For you/ }));
     expect(screen.getByText("The message was deleted.")).toBeInTheDocument();
     expect(screen.getByText("Sent an attachment")).toBeInTheDocument();
+  });
+});
+
+describe("friend requests", () => {
+  const request: Friend = { friendshipId: "f1", userId: "u9", username: "linus", host: "reef.example", avatarUrl: null, status: "online" };
+
+  it("counts them, looks for new ones when opened, and answers them in place", async () => {
+    state.requests = [request];
+    const user = userEvent.setup();
+    renderInbox();
+    await user.click(screen.getByRole("button", { name: "Inbox, 1 unread" }));
+    expect(refetchRequests).toHaveBeenCalled();
+    expect(screen.getByText("@reef.example")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Accept linus" }));
+    expect(acceptRequest).toHaveBeenCalledWith("f1", expect.anything());
+    await user.click(screen.getByRole("button", { name: "Decline linus" }));
+    expect(declineRequest).toHaveBeenCalledWith("f1", expect.anything());
+  });
+});
+
+describe("inbox options", () => {
+  const openOptions = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: /^Inbox/ }));
+    await user.click(screen.getByRole("button", { name: "Inbox options" }));
+  };
+
+  it("leaves a kind out of the red badge, and remembers it", async () => {
+    state.notifications = [mention()];
+    const user = userEvent.setup();
+    const { unmount } = renderInbox();
+    await openOptions(user);
+    await user.click(screen.getByRole("switch", { name: "Mentions and replies" }));
+    unmount();
+    resetInboxOptions();
+    renderInbox();
+    expect(screen.getByRole("button", { name: "Inbox" })).toBeInTheDocument();
+  });
+
+  it("hides previews and earlier mentions, and shows muted channels", async () => {
+    state.notifications = [mention({ preview: { text: "secret plan", hasAttachments: false, deleted: false } }), mention({ id: "n2", type: "reply", read: true })];
+    state.recent = { c1: [message("m1", "the build is green")] };
+    const user = userEvent.setup();
+    renderInbox();
+    await openOptions(user);
+    for (const name of ["Message previews", "Earlier mentions and replies", "Muted channels"]) await user.click(screen.getByRole("switch", { name }));
+    await user.click(screen.getByRole("button", { name: "Back to the inbox" }));
+
+    expect(screen.getByRole("button", { name: /grace mentioned you/ })).toBeInTheDocument();
+    expect(screen.queryByText("secret plan")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /grace replied/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /Channels/ }));
+    expect(screen.getByText("muted-room")).toBeInTheDocument();
+    expect(screen.queryByText("the build is green")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Unmute muted-room" }));
+    expect(muteChannel).toHaveBeenCalledWith({ channelId: "c3", muted: false });
   });
 });
