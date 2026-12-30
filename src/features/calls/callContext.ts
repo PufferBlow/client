@@ -36,3 +36,7 @@ export const useCall = (): CallControls => useContext(CallContext) ?? OUTSIDE_DA
 
 /** Whether a call is ringing or running (so a second cannot be started). */
 export const isCallActive = (state: Pick<CallState, "phase">): boolean => state.phase === "calling" || state.phase === "incoming" || state.phase === "connecting" || state.phase === "connected";
+
+/** A call you are in, or placing: not one that is ringing you, over, or waiting for a decision about a key. */
+export const isRunning = (call: CallState): boolean =>
+  (call.phase === "calling" || call.phase === "connecting" || call.phase === "connected") && call.encryption.status !== "key_changed";

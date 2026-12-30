@@ -22,6 +22,7 @@ import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { showToast } from "../../lib/toast";
 import { classifyAuthError } from "../../utils/authErrors";
 import { Avatar } from "./Avatar";
+import { CallPanel } from "./CallPanel";
 import { ChannelSearch } from "./ChannelSearch";
 import { Composer } from "./Composer";
 import { MessageLog, type MessageLogHandle } from "./MessageLog";
@@ -150,6 +151,8 @@ export function DirectMessagePanel({ conversationId, peer, conversation }: Direc
           )}
         </div>
       </header>
+
+      <CallPanel peerId={peerUserId} peerAvatarUrl={conversation?.peerAvatarUrl ?? null} />
 
       <MessageLog
         ref={log}

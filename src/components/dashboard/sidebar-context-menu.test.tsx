@@ -335,11 +335,11 @@ describe("channel context menu", () => {
       rightClick(/random/);
       await user.click(entry("Delete channel"));
 
-      expect(await screen.findByText("Delete random?")).toBeInTheDocument();
+      expect(await screen.findByText("Delete #random?")).toBeInTheDocument();
       expect(requestLog(fetchMock).some((r) => r.startsWith("DELETE"))).toBe(false);
       await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-      expect(screen.queryByText("Delete random?")).not.toBeInTheDocument();
+      expect(screen.queryByText("Delete #random?")).not.toBeInTheDocument();
       expect(link(/random/)).toBeInTheDocument();
       expect(requestLog(fetchMock).some((r) => r.startsWith("DELETE"))).toBe(false);
     });

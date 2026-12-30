@@ -16,18 +16,16 @@ export function VoiceSwitchDialog() {
     <Modal
       isOpen
       onClose={voice.cancelJoin}
-      title="You're already in a voice channel"
-      description={`You're in ${current}. To join ${next} you have to leave ${current} first.`}
+      title={`Switch to ${next}?`}
+      description={`You'll leave ${current}. You stay muted or deafened if you are now.`}
       footer={
         <>
           <Button variant="ghost" onClick={voice.cancelJoin}>
             Stay in {current}
           </Button>
-          <Button onClick={() => void voice.confirmJoin()}>Leave and join {next}</Button>
+          <Button onClick={() => void voice.confirmJoin()}>Switch</Button>
         </>
       }
-    >
-      <p className="m-0 text-sm text-text-tertiary">Your microphone and deafen settings carry over.</p>
-    </Modal>
+    />
   );
 }

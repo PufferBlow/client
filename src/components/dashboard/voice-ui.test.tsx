@@ -293,7 +293,7 @@ describe("voice channels in the sidebar", () => {
     await user.click(screen.getByRole("button", { name: /Join voice channel Stand-up/ }));
 
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("You're already in a voice channel");
+    expect(dialog).toHaveTextContent("Switch to Stand-up?");
     expect(dialog).toHaveTextContent("Lounge");
     expect(dialog).toHaveTextContent("Stand-up");
     await user.click(within(dialog).getByRole("button", { name: /Stay in Lounge/ }));
@@ -307,7 +307,7 @@ describe("voice channels in the sidebar", () => {
   it("joining a second channel, once confirmed, leaves the first", async () => {
     const { user, fetchMock } = await joinLounge();
     await user.click(screen.getByRole("button", { name: /Join voice channel Stand-up/ }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /Leave and join Stand-up/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Switch" }));
 
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
     expect(FakeSocket.all[0]!.closed).toBe(true);

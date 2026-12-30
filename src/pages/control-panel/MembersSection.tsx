@@ -3,6 +3,7 @@ import { Ellipsis } from "lucide-react";
 import { Avatar } from "../../components/dashboard/Avatar";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
+import { ChoiceRow } from "../../components/ui/ChoiceRow";
 import { useSave } from "../../components/settings/useSave";
 import { Button, EmptyState, ErrorState, Input, LoadingState, Modal, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Checkbox, Label, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@pufferblow/spines";
 import {
@@ -17,6 +18,7 @@ import { PRESENCE } from "../../features/members/presence";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { isServerOwner, OWNER_ROLE_ID, roleNames } from "../../features/users/roles";
 import type { UserProfile } from "../../features/users/types";
+import { showToast } from "../../lib/toast";
 import { classifyAuthError } from "../../utils/authErrors";
 
 type Action = {
@@ -27,7 +29,7 @@ type Action = {
 function RolesDialog({ member, onClose }: { member: UserProfile; onClose: () => void }) {
   const roles = useRoles();
   const admin = useRoleAdmin();
-  const { run, loading, feedback } = useSave("Roles updated.");
+  const { run, loading, feedback } = useSave("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(member.roles_ids ?? []));
 
   const toggle = (id: string) =>
@@ -43,20 +45,20 @@ function RolesDialog({ member, onClose }: { member: UserProfile; onClose: () => 
       isOpen
       onClose={onClose}
       title={`Roles for ${member.username}`}
-      description="Everything ticked is what they hold. With none ticked they get the default role."
+      description="With none ticked they get the default role."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
-            Close
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
           </Button>
           <Button
             loading={loading}
             onClick={() =>
-              void run(() =>
-                admin.assign
-                  .mutateAsync({ userId: member.user_id, rolesIds: [...picked] })
-                  .then(() => undefined),
-              )
+              void run(() => admin.assign.mutateAsync({ userId: member.user_id, rolesIds: [...picked] }).then(() => undefined)).then((saved) => {
+                if (!saved) return;
+                onClose();
+                showToast(`Roles updated for ${member.username}.`);
+              })
             }
           >
             Save roles
@@ -71,17 +73,18 @@ function RolesDialog({ member, onClose }: { member: UserProfile; onClose: () => 
           {classifyAuthError(roles.error, "Couldn't load the roles.").message}
         </p>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          {roles.data.map((role) => (
+        <div className="-mx-2 flex flex-col">
+          {/* Ownership is handed over, not ticked. */}
+          {roles.data.filter((role) => role.role_id !== OWNER_ROLE_ID).map((role) => (
             <Label
               key={role.role_id}
-              className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-sm text-text-body"
+              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm text-text-body hover:bg-hover"
             >
               <Checkbox checked={picked.has(role.role_id)} onCheckedChange={() => toggle(role.role_id)} />
               {role.role_name}
             </Label>
           ))}
-          <FeedbackLine feedback={feedback} />
+          <FeedbackLine feedback={feedback?.kind === "error" ? feedback : null} />
         </div>
       )}
     </Modal>
@@ -91,22 +94,22 @@ function RolesDialog({ member, onClose }: { member: UserProfile; onClose: () => 
 function ModerationDialog({ action, onClose }: { action: Action; onClose: () => void }) {
   const admin = useModerationAdmin();
   const { member, kind } = action;
-  const { run, loading, feedback } = useSave(
-    {
-      timeout: "Timeout set.",
-      ban: "Banned.",
-      unban: "Unbanned.",
-      "clear-timeout": "Timeout cleared.",
-      kick: "Removed.",
-      reinstate: "Let back in.",
-      roles: "",
-    }[kind],
-  );
+  const { run, loading, feedback } = useSave("");
   const [minutes, setMinutes] = useState<number>(TIMEOUT_CHOICES[1]);
   const [reason, setReason] = useState("");
 
-  const confirm = () =>
-    run(async () => {
+  const done = {
+    timeout: `${member.username} is timed out for ${durationLabel(minutes)}.`,
+    ban: `${member.username} is banned.`,
+    unban: `${member.username} is no longer banned.`,
+    "clear-timeout": `${member.username}'s timeout has ended.`,
+    kick: `${member.username} was removed from the server.`,
+    reinstate: `${member.username} can come back in.`,
+    roles: "",
+  } as const;
+
+  const confirm = async () => {
+    const worked = await run(async () => {
       const why = reason.trim() || undefined;
       if (kind === "timeout")
         await admin.timeout.mutateAsync({ userId: member.user_id, minutes, reason: why });
@@ -117,12 +120,17 @@ function ModerationDialog({ action, onClose }: { action: Action; onClose: () => 
       else if (kind === "reinstate") await admin.reinstate.mutateAsync(member.user_id);
       else await admin.clearTimeout.mutateAsync(member.user_id);
     });
+    // The dialog has nothing left to say once it worked; what happened is a notice.
+    if (!worked) return;
+    onClose();
+    showToast(done[kind]);
+  };
 
   const titles = {
     timeout: "Time out",
     ban: "Ban",
     unban: "Unban",
-    "clear-timeout": "End the timeout of",
+    "clear-timeout": "End timeout for",
     kick: "Remove",
     reinstate: "Let back in",
     roles: "",
@@ -136,48 +144,35 @@ function ModerationDialog({ action, onClose }: { action: Action; onClose: () => 
       title={`${titles[kind]} ${member.username}?`}
       description={
         kind === "ban"
-          ? "They will not be able to use this server until you unban them."
+          ? "They can't use this server until you unban them."
           : kind === "timeout"
             ? "They can read, but not speak or send messages, until the timeout ends."
             : kind === "kick"
-              ? "They stay an account holder but can no longer get into this server, and are signed out of it now. You can let them back in."
+              ? "They are signed out and can't get back in until you let them."
               : undefined
       }
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
-            Close
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
           </Button>
           <Button
-            variant={kind === "ban" || kind === "kick" ? "danger" : "primary"}
+            variant={kind === "ban" || kind === "kick" ? "destructive" : "primary"}
             loading={loading}
             onClick={() => void confirm()}
           >
-            {titles[kind].replace(" of", "")}
+            {titles[kind].replace(" for", "")}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      {(asksWhy || feedback) && <div className="flex flex-col gap-4">
         {kind === "timeout" && (
-          <div role="radiogroup" aria-label="Length" className="flex flex-wrap gap-2">
-            {TIMEOUT_CHOICES.map((m) => (
-              <Button
-                key={m}
-                size="sm"
-                variant={minutes === m ? "primary" : "secondary"}
-                role="radio"
-                aria-checked={minutes === m}
-                onClick={() => setMinutes(m)}
-              >
-                {durationLabel(m)}
-              </Button>
-            ))}
-          </div>
+          <ChoiceRow label="Length" value={String(minutes)} onChange={(next) => setMinutes(Number(next))} options={TIMEOUT_CHOICES.map((m) => ({ value: String(m), label: durationLabel(m) }))} />
         )}
         {asksWhy && (
-          <Label className="flex flex-col gap-[7px] text-sm text-text-tertiary">
-            Reason (kept in the audit log)
+          <Label className="flex flex-col gap-1.5 text-sm text-text-secondary">
+            Reason (optional, kept in the audit log)
             <Input
               aria-label="Reason"
               value={reason}
@@ -186,8 +181,8 @@ function ModerationDialog({ action, onClose }: { action: Action; onClose: () => 
             />
           </Label>
         )}
-        <FeedbackLine feedback={feedback} />
-      </div>
+        <FeedbackLine feedback={feedback?.kind === "error" ? feedback : null} />
+      </div>}
     </Modal>
   );
 }

@@ -21,9 +21,9 @@ function Roster({ participants }: { participants: VoiceParticipant[] }) {
     <ul aria-label="In this call" className="m-0 mb-1 ml-[22px] mt-0.5 list-none space-y-px p-0">
       {participants.map((p) => (
         <li key={p.userId} className="flex h-7 items-center gap-2 rounded-md pl-2 pr-1.5 text-sm text-text-body">
-          {/* Speaking is the only animated ring: a sage pulse. Muted or deafened is a still white ring. */}
+          {/* Speaking is the only ring here; muted and deafened are the marks at the end of the line. */}
           <span className="rounded-full" data-speaking={p.isSpeaking || undefined}>
-            <Avatar name={p.username || "?"} seed={p.userId} size={22} speaking={p.isSpeaking} muted={p.isMuted || p.isDeafened} ringColor="var(--color-surface)" />
+            <Avatar name={p.username || "?"} seed={p.userId} size={22} speaking={p.isSpeaking} ringColor="var(--color-surface)" />
           </span>
           <span className="min-w-0 flex-1 truncate">{p.username || "Unknown"}</span>
           {p.isMuted && <MicOff size={12} aria-label="Muted" className="shrink-0 text-text-muted" />}

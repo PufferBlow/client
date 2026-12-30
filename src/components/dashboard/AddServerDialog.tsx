@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Globe, KeyRound, Lock, UserCheck, Users } from "lucide-react";
+import { Globe, Lock, UserCheck, Users } from "lucide-react";
 import { Button, Input, Modal, SpaceIcon, Label } from "@pufferblow/spines";
 import { previewAssetUrl, useDebounced, useInstancePreview } from "../../features/instance/preview";
 import type { JoinMode, ServerInfo } from "../../features/server/types";
@@ -157,7 +157,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
       isOpen
       onClose={onClose}
       title="Join a server"
-      description="Join with your account. Nothing new is created on the server."
+      description="Use the account you already have."
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Label className="flex flex-col gap-1.5">
@@ -209,8 +209,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
                 </p>
                 {mode !== "open" && (
                   <Label className="flex flex-col gap-1.5">
-                    <span className="flex items-center gap-1.5 text-sm text-text-secondary">
-                      <KeyRound size={13} aria-hidden="true" />
+                    <span className="text-sm text-text-secondary">
                       {needsCode ? "Invitation code" : "Invitation code (optional)"}
                     </span>
                     <Input

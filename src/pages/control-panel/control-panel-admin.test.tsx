@@ -440,7 +440,7 @@ describe("members", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByLabelText("Helper"));
     await user.click(within(dialog).getByRole("button", { name: "Save roles" }));
-    await within(dialog).findByText("Roles updated.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(bodyOf(fetchMock, "PUT /api/v1/system/users/u2/roles")).toEqual({
       auth_token: "tok",
       roles_ids: ["member", "helper"],
@@ -468,7 +468,7 @@ describe("members", () => {
     await user.click(within(dialog).getByRole("radio", { name: "1 day" }));
     await user.type(within(dialog).getByLabelText("Reason"), "spam");
     await user.click(within(dialog).getByRole("button", { name: "Time out" }));
-    await within(dialog).findByText("Timeout set.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(bodyOf(fetchMock, "POST /api/v1/moderation/users/u2/timeout")).toEqual({
       auth_token: "tok",
       duration_minutes: 1440,
@@ -514,7 +514,7 @@ describe("members", () => {
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Reason"), "spam");
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
-    await within(dialog).findByText("Removed.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(bodyOf(fetchMock, "POST /api/v1/server/members/u2/kick")).toEqual({
       auth_token: "tok",
       reason: "spam",

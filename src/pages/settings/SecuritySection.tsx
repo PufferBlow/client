@@ -154,7 +154,7 @@ function DeleteAccountCard() {
               <Button type="button" variant="ghost" onClick={close}>
                 Cancel
               </Button>
-              <Button type="submit" variant="danger" loading={loading}>
+              <Button type="submit" variant="destructive" loading={loading}>
                 Delete my account
               </Button>
             </div>
