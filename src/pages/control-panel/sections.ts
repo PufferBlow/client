@@ -82,7 +82,7 @@ export const SECTIONS = [
     id: "audit",
     label: "Audit log",
     icon: Eye,
-    description: "Who changed what, and when.",
+    description: "Who changed what, and when. Sign-ins are left out unless you pick them.",
   },
 ] as const satisfies readonly ControlPanelSection[];
 

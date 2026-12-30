@@ -64,9 +64,3 @@ export function durationLabel(minutes: number): string {
 
 /** The timeout lengths the screen offers, in minutes (the server allows 1 minute to 28 days). */
 export const TIMEOUT_CHOICES = [5, 60, 1440, 10080] as const;
-
-/** A readable name for an audit type: `user_roles_updated` becomes "User roles updated". */
-export function actionLabel(type: string): string {
-  const words = type.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}

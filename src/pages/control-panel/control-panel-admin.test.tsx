@@ -3,7 +3,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { parseExtensions } from "../../features/admin/extensions";
 import {
-  actionLabel,
   durationLabel,
   moderationStates,
   type AuditEntry,
@@ -169,7 +168,6 @@ describe("moderation state from the audit log", () => {
     expect(durationLabel(5)).toBe("5 minutes");
     expect(durationLabel(60)).toBe("1 hour");
     expect(durationLabel(1440)).toBe("1 day");
-    expect(actionLabel("user_roles_updated")).toBe("User roles updated");
   });
 });
 
@@ -639,69 +637,5 @@ describe("blocked IP addresses", () => {
         ip: "203.0.113.7",
       }),
     );
-  });
-});
-
-describe("audit log", () => {
-  const entries = [
-    {
-      type: "role_created",
-      title: "Role Helper created",
-      timestamp: "2030-01-02T10:00:00Z",
-      user: { id: "me", username: "ada" },
-      metadata: { role_id: "helper" },
-    },
-    {
-      type: "user_banned",
-      title: "User grace banned",
-      timestamp: "2030-01-03T10:00:00Z",
-      user: { id: "u9", username: "mod" },
-      metadata: { reason: "spam" },
-    },
-  ];
-
-  it("lists entries newest first with their details", async () => {
-    backend({ "POST /api/v1/system/recent-activity": audit(entries) });
-    renderPanel("audit");
-
-    await screen.findByText("2 entries");
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(within(rows[0]!).getByText("User grace banned")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("reason: spam")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("Role Helper created")).toBeInTheDocument();
-  });
-
-  it("filters by person, action and date, and clears the filters", async () => {
-    const user = userEvent.setup();
-    backend({ "POST /api/v1/system/recent-activity": audit(entries) });
-    renderPanel("audit");
-    await screen.findByText("2 entries");
-
-    await user.click(screen.getByRole("combobox", { name: "Person" }));
-    await user.click(screen.getByRole("option", { name: "mod" }));
-    expect(screen.getByText("1 entry")).toBeInTheDocument();
-    expect(screen.queryByText("Role Helper created")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    await user.click(screen.getByRole("combobox", { name: "Action" }));
-    await user.click(screen.getByRole("option", { name: /Role created/i }));
-    expect(screen.getByText("1 entry")).toBeInTheDocument();
-    expect(screen.queryByText("User grace banned")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    await user.click(screen.getByRole("button", { name: "From" }));
-    await user.click(screen.getByRole("button", { name: /January 3, 2030/ }));
-    expect(screen.getByText("1 entry")).toBeInTheDocument();
-    expect(screen.getByText("User grace banned")).toBeInTheDocument();
-  });
-
-  it("says so when nothing matches", async () => {
-    const user = userEvent.setup();
-    backend({ "POST /api/v1/system/recent-activity": audit(entries) });
-    renderPanel("audit");
-    await screen.findByText("2 entries");
-    await user.click(screen.getByRole("button", { name: "To" }));
-    await user.click(screen.getByRole("button", { name: /January 1, 2030/ }));
-    expect(await screen.findByText("Nothing matches")).toBeInTheDocument();
   });
 });

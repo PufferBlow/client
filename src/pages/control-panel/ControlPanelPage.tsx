@@ -19,7 +19,7 @@ import { HealthSection } from "./HealthSection";
 import { PeersSection } from "./PeersSection";
 import { ComingSoon } from "./ListSections";
 import { AppearanceSection } from "./AppearanceSection";
-import { AuditSection } from "./AuditSection";
+import { AuditSection } from "./audit/AuditSection";
 import { BlockedIpsSection } from "./BlockedIpsSection";
 import { MembersSection } from "./MembersSection";
 import { ReportsSection } from "./ReportsSection";
