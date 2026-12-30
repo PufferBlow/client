@@ -22,8 +22,8 @@ from pufferblow.core.bootstrap import api_initializer  # noqa: E402
 
 def point_at_sfu():
     api_initializer.load_objects(database_uri=os.environ["PUFFERBLOW_DATABASE_URI"])
-    import pufferblow.api.database.tables.activitypub  # noqa: F401  (registers the tables with the metadata)
-    from pufferblow.api.database.tables.declarative_base import Base
+    import pufferblow.database.tables.activitypub  # noqa: F401  (registers the tables with the metadata)
+    from pufferblow.database.tables.declarative_base import Base
 
     Base.metadata.create_all(
         api_initializer.database_handler.database_engine,

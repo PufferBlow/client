@@ -71,6 +71,12 @@ const DEAD = new Set(["create_users", "delete_users", "edit_users", "view_users"
 
 const KNOWN = new Map(PERMISSION_GROUPS.flatMap((g) => g.items.map((item) => [item.id, item] as const)));
 
+/** A privilege's name, or its id in words when this client does not know it. */
+export function permissionName(id: string): string {
+  const words = id.replace(/_/g, " ");
+  return KNOWN.get(id)?.name ?? words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The groups an instance has something for, with any privilege this client has no words for at the end. */
 export function permissionGroups(catalog: readonly { privilege_id: string; privilege_name: string }[]): PermissionGroup[] {
   const offered = new Set(catalog.map((c) => c.privilege_id));

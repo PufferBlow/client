@@ -337,7 +337,7 @@ describe("someone who manages roles but is not the owner", () => {
     backend({ "POST /api/v1/users/profile": { user_data: manager } });
     renderRoles();
     const nav = await screen.findByRole("navigation", { name: /control panel|sections/i });
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Back to app", "Roles"]);
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Back to app", "Members", "Roles"]);
   });
 });
 

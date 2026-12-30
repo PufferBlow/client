@@ -2,19 +2,22 @@ import { Skeleton, Button } from "@pufferblow/spines";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useServerAppearance } from "../../features/server/look";
 import { NavLink, useMatch } from "react-router";
-import { BellOff, ChevronDown, ChevronRight, Hash, Lock, MoreHorizontal } from "lucide-react";
+import { BellOff, ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
 import { groupChannels, useCategories } from "../../features/channels/categories";
 import { useCollapsedCategories } from "../../features/channels/collapsed";
 import { useHideMuted } from "../../features/channels/hideMuted";
 import { useChannels, useUnreadCounts } from "../../features/channels/hooks";
-import { hasText, type Channel } from "../../features/channels/types";
+import { hasText, hasVoice, type Channel } from "../../features/channels/types";
 import { useChannelPings, useMutedChannels } from "../../features/notifications/hooks";
 import { useServerInfo } from "../../features/server/hooks";
 import { showToast } from "../../lib/toast";
 import { CountBadge } from "./Avatar";
-import { useChannelMenu, useServerMenu, type MenuPoint } from "./useSidebarMenus";
+import { useChannelMenu } from "./useChannelMenu";
+import { useServerMenu, type MenuPoint } from "./useSidebarMenus";
+import { ChannelIcon } from "../channels/ChannelIcon";
 import { ServerBanner } from "../server/ServerBanner";
-import { VoiceChannelRow } from "./VoiceChannelRow";
+import { useChannelCall } from "../../features/voice/useChannelCall";
+import { ChannelRoster, JoinOrConnected, VoiceChannelRow } from "./VoiceChannelRow";
 import { drawerClasses, useSidebarDrawer } from "../../features/navigation/sidebarDrawerContext";
 
 type OpenChannelMenu = (channelId: string, point: MenuPoint) => void;
@@ -61,8 +64,9 @@ function MoreButton({ label, onOpen }: { label: string; onOpen: (point: MenuPoin
  * @-mentions.
  */
 function TextChannelLink({ channel, unread, pings, muted, onMenu }: { channel: Channel; unread: number; pings: number; muted: boolean; onMenu: OpenChannelMenu }) {
-  const Icon = channel.is_private ? Lock : Hash;
   const id = channel.channel_id;
+  const withCall = hasVoice(channel);
+  const call = useChannelCall(channel, withCall);
   const showUnread = (unread > 0 || pings > 0) && !muted;
   return (
     <div
@@ -72,6 +76,8 @@ function TextChannelLink({ channel, unread, pings, muted, onMenu }: { channel: C
         onMenu(id, { x: e.clientX, y: e.clientY });
       }}
     >
+      {/* Its own box, so the buttons centre on this line however long the roster below grows. */}
+      <div className="relative">
       <NavLink
         to={`/dashboard/channels/${encodeURIComponent(id)}`}
         onKeyDown={(e) => {
@@ -82,7 +88,7 @@ function TextChannelLink({ channel, unread, pings, muted, onMenu }: { channel: C
         }}
         className={({ isActive }) =>
           [
-            "flex h-8 items-center gap-2 rounded-sm pl-2.5 pr-8 text-sm transition-colors duration-(--motion-fast) hover:bg-surface-secondary",
+            `flex h-8 items-center gap-2 rounded-sm pl-2.5 ${withCall ? "pr-16" : "pr-8"} text-sm transition-colors duration-(--motion-fast) hover:bg-surface-secondary`,
             isActive
               ? "bg-surface-tertiary font-semibold text-text"
               : showUnread
@@ -94,12 +100,15 @@ function TextChannelLink({ channel, unread, pings, muted, onMenu }: { channel: C
         }
       >
         {showUnread && <span aria-hidden="true" className="absolute -left-2 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r bg-text" />}
-        <Icon size={16} aria-hidden="true" />
+        <ChannelIcon type={channel.channel_type} isPrivate={channel.is_private} />
         <span className="flex-1 truncate">{channel.channel_name}</span>
         {muted && <BellOff size={12} aria-label="Muted" className="shrink-0" />}
         {!muted && <CountBadge count={pings} />}
       </NavLink>
+      {withCall && <JoinOrConnected channel={channel} call={call} />}
       <MoreButton label={`Channel actions for ${channel.channel_name}`} onOpen={(point) => onMenu(id, point)} />
+      </div>
+      {withCall && <ChannelRoster participants={call.participants} />}
     </div>
   );
 }

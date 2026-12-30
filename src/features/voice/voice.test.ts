@@ -90,11 +90,12 @@ describe("voice API", () => {
         ice_servers: [{ urls: "stun:x" }],
         participant_count: 3,
         quality_profile: "high",
+        media_quality: { audio: { profiles: { low: { bitrate_kbps: 24 }, high: { bitrate_kbps: 64 } } } },
       }),
     );
     const grant = await joinVoiceSession("v 1", "high");
 
-    expect(calledUrl(fetchMock).pathname).toBe("/api/v2/voice/channels/v%201/sessions");
+    expect(calledUrl(fetchMock).pathname).toBe("/api/v1/voice/channels/v%201/sessions");
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toEqual({ quality_profile: "high", auth_token: "tok" });
     expect(grant).toEqual({
       sessionId: "s1",
@@ -104,6 +105,7 @@ describe("voice API", () => {
       iceServers: [{ urls: "stun:x" }],
       participantCount: 3,
       qualityProfile: "high",
+      audioKbps: 64,
     });
   });
 
@@ -115,7 +117,7 @@ describe("voice API", () => {
   it("leaves a session", async () => {
     const fetchMock = mockFetch(jsonResponse({ status_code: 200 }));
     await leaveVoiceSession("s1");
-    expect(calledUrl(fetchMock).pathname).toBe("/api/v2/voice/sessions/s1/leave");
+    expect(calledUrl(fetchMock).pathname).toBe("/api/v1/voice/sessions/s1/leave");
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toEqual({ auth_token: "tok" });
   });
 
@@ -139,7 +141,7 @@ describe("voice API", () => {
   it("applies a mute or deafen action", async () => {
     const fetchMock = mockFetch(jsonResponse({}));
     await applyVoiceAction("s1", "mute_self", true);
-    expect(calledUrl(fetchMock).pathname).toBe("/api/v2/voice/sessions/s1/actions");
+    expect(calledUrl(fetchMock).pathname).toBe("/api/v1/voice/sessions/s1/actions");
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toEqual({ auth_token: "tok", action: "mute_self", payload: { value: true } });
   });
 });

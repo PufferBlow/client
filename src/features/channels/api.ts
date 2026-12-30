@@ -1,5 +1,5 @@
 import { authed } from "../../services/authed";
-import type { Channel, ChannelType, UnreadCounts } from "./types";
+import type { AudioQuality, Channel, ChannelType, UnreadCounts } from "./types";
 
 const CHANNELS = "/api/v1/channels";
 
@@ -25,25 +25,30 @@ export interface NewChannel {
   /** Set after creation (the create route has no field for them), so a new channel can start with them. */
   topic?: string;
   category_id?: string | null;
+  slow_mode_seconds?: number;
+  user_limit?: number;
+  /** "" for the instance's own. */
+  audio_quality?: AudioQuality | "";
 }
 
 /**
- * The type can't change after creation, so an edit carries name, privacy, topic, category and
- * position. `topic: ""` clears the topic; `category_id: null` takes the channel out of its category.
+ * The type can't change after creation, so an edit carries everything but that. The instance refuses a
+ * rule the channel's type does not have. `topic: ""` clears the topic; `category_id: null` takes the channel out of its category.
  */
-export type ChannelChanges = Partial<Pick<NewChannel, "channel_name" | "is_private" | "topic">> & { category_id?: string | null; position?: number };
+export type ChannelChanges = Partial<Omit<NewChannel, "channel_type">> & { position?: number };
 
 export async function createChannel(channel: NewChannel): Promise<Channel> {
-  const { topic, category_id, ...creation } = channel;
-  const { channel_data } = await authed.body<{ channel_data: Channel }>("POST", `${CHANNELS}/create/`, { ...creation });
-  // A topic and a category are an update away, since the create route does not take them.
-  if (topic?.trim() || category_id) {
-    const changes: ChannelChanges = {};
-    if (topic?.trim()) changes.topic = topic.trim();
-    if (category_id) changes.category_id = category_id;
-    return updateChannel(channel_data.channel_id, changes);
-  }
-  return channel_data;
+  const { channel_name, channel_type, is_private, topic, category_id, slow_mode_seconds, user_limit, audio_quality } = channel;
+  const { channel_data } = await authed.body<{ channel_data: Channel }>("POST", `${CHANNELS}/create/`, { channel_name, channel_type, is_private });
+  // The rest is an update away, since the create route does not take it.
+  const changes: ChannelChanges = {
+    ...(topic?.trim() && { topic: topic.trim() }),
+    ...(category_id && { category_id }),
+    ...(slow_mode_seconds && { slow_mode_seconds }),
+    ...(user_limit && { user_limit }),
+    ...(audio_quality && { audio_quality }),
+  };
+  return Object.keys(changes).length > 0 ? updateChannel(channel_data.channel_id, changes) : channel_data;
 }
 
 export async function updateChannel(channelId: string, changes: ChannelChanges): Promise<Channel> {
@@ -62,4 +67,13 @@ export async function deleteChannel(channelId: string): Promise<void> {
 /** Marks every channel you can see as read in one request. */
 export async function markAllChannelsRead(): Promise<void> {
   await authed.query("POST", `${CHANNELS}/mark_all_read`);
+}
+
+/** Lets someone into a private channel. */
+export async function addChannelPerson(channelId: string, userId: string): Promise<void> {
+  await authed.query("PUT", `${CHANNELS}/${encodeURIComponent(channelId)}/add_user`, { query: { to_add_user_id: userId } });
+}
+
+export async function removeChannelPerson(channelId: string, userId: string): Promise<void> {
+  await authed.query("DELETE", `${CHANNELS}/${encodeURIComponent(channelId)}/remove_user`, { query: { to_remove_user_id: userId } });
 }
