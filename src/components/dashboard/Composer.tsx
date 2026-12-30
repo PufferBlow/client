@@ -359,7 +359,7 @@ export function Composer({
       )}
       <form
         onSubmit={submit}
-        className="rounded-lg bg-surface-secondary text-text-tertiary transition-shadow duration-(--motion-fast) focus-within:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]"
+        className="rounded-lg bg-surface-secondary text-text-tertiary"
       >
         {replyingTo && (
           <div className="flex items-center gap-2 rounded-t-lg border-b border-border-secondary bg-surface-tertiary/50 py-1.5 pl-3.5 pr-2 text-sm">
@@ -465,8 +465,7 @@ export function Composer({
                 return; // this press already closed it
               }
               const rect = e.currentTarget.getBoundingClientRect();
-              // Open above the field with its right edge on the button.
-              setPicker({ x: rect.right - 334, y: rect.top - 394 - 10 });
+              setPicker({ x: rect.right, y: rect.top });
             }}
             className={`grid h-9 w-9 shrink-0 place-items-center rounded-md transition-colors hover:bg-surface-tertiary hover:text-text ${picker ? "bg-surface-tertiary text-primary" : ""}`}
           >
@@ -490,6 +489,8 @@ export function Composer({
         <EmojiPickerPopover
           x={picker.x}
           y={picker.y}
+          side="top"
+          align="end"
           onSelect={insertEmoji}
           onCustom={(item) => insertEmoji(`:${item.alias}: `)}
           onSticker={onSendSticker ? (item) => void sendSticker(item) : undefined}

@@ -357,7 +357,7 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
                 <TileGrid min={132}>
                   {CARD_EFFECTS.map((effect) => (
                     <ChoiceTile key={effect.id} label={effect.label} name={`Effect: ${effect.label}`} selected={draft.card_effect === effect.id} onSelect={() => set("card_effect", effect.id)} className="h-20" style={{ background: look.cardBackground }}>
-                      <CardEffect effect={effect.id} colour={look.hex} colour2={look.hex2} still={draft.motion === "still"} centre={{ x: 24, y: 60 }} />
+                      <CardEffect effect={effect.id} colour={look.hex} colour2={look.hex2} still centre={{ x: 24, y: 60 }} />
                     </ChoiceTile>
                   ))}
                 </TileGrid>

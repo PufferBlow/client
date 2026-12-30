@@ -27,26 +27,30 @@ export function ProfileCard({ profile, draft, avatarSrc, onMessage, onEdit, onEx
   const since = memberSince(profile);
 
   return (
-    <article aria-label={`${profile.username}'s profile`} className="relative w-[300px] max-w-full overflow-hidden rounded-xl shadow-modal" style={{ background: look.cardBackground }}>
-      <CardEffect effect={card_effect} colour={look.hex} colour2={look.hex2} still={!look.puffsOnHover} centre={{ x: 16 + AVATAR / 2, y: BANNER }} />
-      <div className="relative" style={{ height: BANNER, ...bannerBackground(profile, look) }} />
-      <div className="relative flex flex-col gap-3.5 px-4 pb-4">
-        <div style={{ marginTop: -AVATAR / 2 }}>
-          <ProfileAvatar profile={profile} look={look} size={AVATAR} src={avatarSrc} onClick={onExpand} />
+    <article aria-label={`${profile.username}'s profile`} className="relative w-[300px] max-w-full rounded-xl shadow-modal" style={{ background: look.cardBackground }}>
+      {/* Clipped by a square box inside the rounded one: Chromium drops the corners of a rounded scroller around a
+          second rounded clip with something animated in it. */}
+      <div className="relative overflow-hidden">
+        <CardEffect effect={card_effect} colour={look.hex} colour2={look.hex2} still={!look.puffsOnHover} centre={{ x: 16 + AVATAR / 2, y: BANNER }} />
+        <div className="relative rounded-t-xl" style={{ height: BANNER, ...bannerBackground(profile, look) }} />
+        <div className="relative flex flex-col gap-3.5 px-4 pb-4">
+          <div style={{ marginTop: -AVATAR / 2 }}>
+            <ProfileAvatar profile={profile} look={look} size={AVATAR} src={avatarSrc} onClick={onExpand} />
+          </div>
+          <ProfileName profile={profile} look={look} size={22} />
+          {profile.custom_status && <StatusBubble text={profile.custom_status} />}
+          {about && (
+            <ProfileSectionBlock title="About me">
+              <AboutText text={about} />
+            </ProfileSectionBlock>
+          )}
+          {links.length > 0 && <ProfileLinks links={links} />}
+          {sections.badges && <RoleTags profile={profile} max={MAX_TAGS} />}
+          {(since || sections.accounts) && (
+            <p className="m-0 text-xs text-text-tertiary">{[since && `Member since ${since}`, sections.accounts && `Home server ${profile.origin_server}`].filter(Boolean).join(" · ")}</p>
+          )}
+          <ProfileActions profile={profile} look={look} onMessage={onMessage} onEdit={onEdit} onExpand={onExpand} />
         </div>
-        <ProfileName profile={profile} look={look} size={22} />
-        {profile.custom_status && <StatusBubble text={profile.custom_status} />}
-        {about && (
-          <ProfileSectionBlock title="About me">
-            <AboutText text={about} />
-          </ProfileSectionBlock>
-        )}
-        {links.length > 0 && <ProfileLinks links={links} />}
-        {sections.badges && <RoleTags profile={profile} max={MAX_TAGS} />}
-        {(since || sections.accounts) && (
-          <p className="m-0 text-xs text-text-tertiary">{[since && `Member since ${since}`, sections.accounts && `Home server ${profile.origin_server}`].filter(Boolean).join(" · ")}</p>
-        )}
-        <ProfileActions profile={profile} look={look} onMessage={onMessage} onEdit={onEdit} onExpand={onExpand} />
       </div>
       {/* An edge, so a dark card does not run into the dark app behind it. */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_0_0_1px_var(--color-border-secondary)]" />

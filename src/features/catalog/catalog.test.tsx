@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { CustomEmojiProvider } from "./CustomEmojiProvider";
+import { reactionOf } from "./puffs";
+import { frequentEmoji, savedTone } from "../emoji/recent";
 import { EmojiPickerPopover } from "../../components/ui/EmojiPickerPopover";
 import { EmojiText } from "../../components/ui/Emoji";
 import { replaceShortcodes } from "../../lib/shortcodes";
@@ -11,8 +14,13 @@ import { renderWithProviders } from "../../test/render";
 import type { CatalogItem } from "./api";
 import { CustomEmojiContext, type CustomEmojiIndex } from "./customEmojiContext";
 
-// emoji-mart needs real image decoding and a sprite sheet; the tabs are what is under test here.
-vi.mock("../../components/ui/EmojiPicker", () => ({ default: () => <div data-testid="emoji-grid" /> }));
+// The whole set is 1,850 buttons, slow to query by role in jsdom: a few of each kind say as much.
+vi.mock("@emoji-mart/data/sets/15/twitter.json", async (importOriginal) => {
+  const { default: all } = await importOriginal<{ default: { categories: { id: string; emojis: string[] }[]; emojis: Record<string, unknown> } }>();
+  const kept = ["+1", "joy", "heart", "tada", "parrot", "wave"];
+  const categories = all.categories.map((c) => ({ ...c, emojis: c.emojis.filter((id, i) => i < 4 || kept.includes(id)) }));
+  return { default: { ...all, categories, emojis: Object.fromEntries(categories.flatMap((c) => c.emojis).map((id) => [id, all.emojis[id]])) } };
+});
 
 beforeEach(() => {
   signIn("tok");
@@ -82,35 +90,95 @@ describe("custom emoji in text", () => {
   });
 });
 
-describe("the picker's custom and sticker tabs", () => {
-  const catalog = () => routeFetch({ "GET /api/v1/stickers": { stickers: [parrot, hello, old] } });
+describe("the picker", () => {
+  const catalog = (stickers = [parrot, hello, old]) =>
+    routeFetch({ "GET /api/v1/stickers": { stickers }, "GET /api/v1/system/server-info": { server_info: { server_id: "x", server_name: "Reef" } } });
+  const open = (props: Partial<Parameters<typeof EmojiPickerPopover>[0]> = {}) => {
+    const handlers = { onSelect: vi.fn(), onCustom: vi.fn(), onSticker: vi.fn(), onClose: vi.fn() };
+    renderWithProviders(<EmojiPickerPopover x={10} y={10} {...handlers} {...props} />);
+    return { ...handlers, user: userEvent.setup() };
+  };
+  const loaded = () => screen.findByRole("region", { name: "Smileys & people" }, { timeout: 5_000 });
 
-  it("offers no extra tabs when nothing can use them", () => {
-    catalog();
-    renderWithProviders(<EmojiPickerPopover x={10} y={10} onSelect={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  beforeEach(() => {
+    localStorage.removeItem("emoji-mart.frequently");
+    localStorage.removeItem("emoji-mart.skin");
   });
 
-  it("lists the custom emoji and picks one", async () => {
-    const user = userEvent.setup();
+  it("offers only standard emoji when nothing can use the others", async () => {
     catalog();
-    const onCustom = vi.fn();
-    renderWithProviders(<EmojiPickerPopover x={10} y={10} onSelect={vi.fn()} onCustom={onCustom} onSticker={vi.fn()} onClose={vi.fn()} />);
+    open({ onCustom: undefined, onSticker: undefined });
+    await loaded();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Pufferfish" })).not.toBeInTheDocument();
+  });
 
-    await user.click(screen.getByRole("tab", { name: "Custom" }));
-    expect(await screen.findByRole("button", { name: ":party_parrot:" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Big hello" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: ":party_parrot:" }));
+  it("shows the server's own emoji and the puffers beside the standard ones", async () => {
+    catalog();
+    const { user, onCustom } = open();
+    await loaded();
+    const own = await screen.findByRole("region", { name: "Reef" });
+    await user.click(within(own).getByRole("button", { name: ":party_parrot:" }));
     expect(onCustom).toHaveBeenCalledWith(expect.objectContaining({ sticker_id: "e1" }));
+
+    const puffs = screen.getByRole("region", { name: "Pufferfish" });
+    expect(within(puffs).getAllByRole("button")).toHaveLength(6);
+    await user.click(within(puffs).getByRole("button", { name: ":puff_happy:" }));
+    expect(onCustom).toHaveBeenLastCalledWith(expect.objectContaining({ sticker_id: "puff:happy" }));
+    expect(screen.queryByRole("button", { name: "Big hello" })).not.toBeInTheDocument();
+  });
+
+  it("searches everything at once, and Enter picks the best match", async () => {
+    catalog();
+    const { user, onSelect, onCustom } = open();
+    await loaded();
+    await screen.findByRole("region", { name: "Reef" });
+    const field = screen.getByLabelText("Search emoji");
+    expect(field).toHaveFocus();
+
+    await user.type(field, ":parr");
+    const results = await screen.findByRole("region", { name: "Search results" });
+    await user.keyboard("{Enter}");
+    expect(onCustom).toHaveBeenCalledWith(expect.objectContaining({ sticker_id: "e1" }));
+    expect(within(results).getByRole("button", { name: ":parrot:" })).toBeInTheDocument();
+
+    await user.clear(field);
+    await user.type(field, "tada");
+    await waitFor(() => expect(screen.queryByRole("button", { name: ":parrot:" })).not.toBeInTheDocument());
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledWith("🎉");
+
+    await user.clear(field);
+    await user.type(field, "zzzz");
+    expect(await screen.findByText(/No emoji called/)).toBeInTheDocument();
+  });
+
+  it("moves through the grid with the arrow keys", async () => {
+    catalog([]);
+    const { user, onSelect } = open();
+    await loaded();
+    // The first row is what is used most; one across, then Enter.
+    await user.keyboard("{ArrowDown}{ArrowRight}{Enter}");
+    expect(onSelect).toHaveBeenCalledWith("😂");
+  });
+
+  it("remembers what is used and the skin tone", async () => {
+    catalog([]);
+    const { user, onSelect } = open();
+    await loaded();
+    await user.click(screen.getByRole("button", { name: "Skin tone" }));
+    await user.click(screen.getByRole("button", { name: "Dark" }));
+    await user.type(screen.getByLabelText("Search emoji"), "wave");
+    await screen.findByRole("region", { name: "Search results" });
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledWith("👋🏿");
+    expect(frequentEmoji()[0]).toBe("wave");
+    expect(savedTone()).toBe(5);
   });
 
   it("lists the stickers (an old instance's rows are stickers) and picks one", async () => {
-    const user = userEvent.setup();
     catalog();
-    const onSticker = vi.fn();
-    renderWithProviders(<EmojiPickerPopover x={10} y={10} onSelect={vi.fn()} onCustom={vi.fn()} onSticker={onSticker} onClose={vi.fn()} />);
-
+    const { user, onSticker } = open();
     await user.click(screen.getByRole("tab", { name: "Stickers" }));
     expect(await screen.findByRole("button", { name: "Big hello" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "From an old instance" })).toBeInTheDocument();
@@ -118,29 +186,34 @@ describe("the picker's custom and sticker tabs", () => {
 
     await user.click(screen.getByRole("button", { name: "Big hello" }));
     expect(onSticker).toHaveBeenCalledWith(expect.objectContaining({ sticker_id: "s9" }));
+    await user.type(screen.getByLabelText("Search stickers"), "zzz");
+    expect(screen.getByText(/No sticker called/)).toBeInTheDocument();
   });
 
-  it("searches by name or shortcode, and says when there is none", async () => {
-    const user = userEvent.setup();
-    routeFetch({ "GET /api/v1/stickers": { stickers: [parrot] } });
-    renderWithProviders(<EmojiPickerPopover x={10} y={10} onSelect={vi.fn()} onCustom={vi.fn()} onClose={vi.fn()} />);
-
-    await user.click(screen.getByRole("tab", { name: "Custom" }));
-    await screen.findByRole("button", { name: ":party_parrot:" });
-    await user.type(screen.getByLabelText("Search custom emoji"), ":parr");
-    expect(screen.getByRole("button", { name: ":party_parrot:" })).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Search custom emoji"));
-    await user.type(screen.getByLabelText("Search custom emoji"), "zzz");
-    expect(screen.queryByRole("button", { name: ":party_parrot:" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Nothing matches/)).toBeInTheDocument();
+  it("says when there are no stickers yet, and who can add them", async () => {
+    catalog([]);
+    const { user } = open();
+    await user.click(screen.getByRole("tab", { name: "Stickers" }));
+    expect(await screen.findByText("No stickers yet")).toBeInTheDocument();
   });
+});
 
-  it("says there are none yet, and who can add them", async () => {
-    const user = userEvent.setup();
+describe("the puffer emoji", () => {
+  it("are drawn in text on a server with no emoji of its own", async () => {
     routeFetch({ "GET /api/v1/stickers": { stickers: [] } });
-    renderWithProviders(<EmojiPickerPopover x={10} y={10} onSelect={vi.fn()} onCustom={vi.fn()} onClose={vi.fn()} />);
-    await user.click(screen.getByRole("tab", { name: "Custom" }));
-    expect(await screen.findByText("No custom emoji yet")).toBeInTheDocument();
+    renderWithProviders(
+      <CustomEmojiProvider>
+        <EmojiText text="hello :puff_wink: there" />
+      </CustomEmojiProvider>,
+    );
+    const face = screen.getByRole("img", { name: ":puff_wink:" });
+    expect(face.getAttribute("src")).toMatch(/wink/);
+    expect(face.getAttribute("src")).not.toContain("localhost:7575"); // ships with the app
+  });
+
+  it("react as a face, where a server's own react as a sticker", () => {
+    expect(reactionOf({ sticker_id: "puff:happy" })).toBe("puff:happy");
+    expect(reactionOf(parrot)).toBe("sticker:e1");
   });
 });
 

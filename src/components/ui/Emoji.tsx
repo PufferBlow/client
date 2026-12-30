@@ -21,7 +21,7 @@ export function Emoji({ char, size = "1.25em", className = "" }: { char: string;
 }
 
 /** One of the instance's custom emoji (or a sticker used to react), drawn at emoji size. It can be animated. */
-export function CustomEmoji({ item, size = "1.25em", className = "" }: { item: Pick<CatalogItem, "alias" | "display_name" | "sticker_url">; size?: number | string; className?: string }) {
+export function CustomEmoji({ item, size = "1.25em", className = "" }: { item: Pick<CatalogItem, "alias" | "display_name" | "sticker_url" | "sticker_id">; size?: number | string; className?: string }) {
   const src = catalogSrc(item);
   const name = item.alias ? `:${item.alias}:` : item.display_name;
   if (!src) return <span className={className}>{name}</span>;

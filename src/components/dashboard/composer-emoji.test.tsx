@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/render";
 import { Composer } from "./Composer";
 
-// emoji-mart needs a real browser; the picker is replaced with one button per emoji we want to pick.
+// The picker has its own tests; here it is replaced with one button per emoji we want to pick.
 vi.mock("../ui/EmojiPicker", () => ({
   default: ({ onSelect }: { onSelect: (e: { native: string }) => void }) => (
     <div data-testid="picker">
