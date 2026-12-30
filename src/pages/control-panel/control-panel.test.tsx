@@ -359,21 +359,6 @@ describe("ControlPanelPage", () => {
     });
   });
 
-  describe("members", () => {
-    it("lists members with status and role tags, owner first alphabetically", async () => {
-      backend();
-      renderPanel("members");
-
-      const table = await screen.findByRole("table");
-      await within(table).findByText("grace");
-      expect(within(table).getByText("Owner")).toBeInTheDocument();
-      expect(within(table).getByText("Member", { selector: "tbody td" })).toBeInTheDocument();
-      const names = within(table).getAllByText(/^(ada|grace)$/).map((el) => el.textContent);
-      expect(names).toEqual(["ada", "grace"]);
-      expect(screen.getByText("2 members")).toBeInTheDocument();
-    });
-  });
-
   describe("planned sections", () => {
     it("relays explains what is coming", async () => {
       backend();

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { serverKeys } from "../server/hooks";
 import { userKeys } from "../users/hooks";
 import * as api from "./api";
-import { moderationStates } from "./moderation";
+import { memberKeys } from "./members";
 
 export const adminKeys = {
   roles: ["admin", "roles"] as const,
@@ -14,8 +14,9 @@ export const adminKeys = {
 
 const NO_RETRY = { retry: false, staleTime: 15_000 } as const;
 
-export const useRoles = () =>
-  useQuery({ queryKey: adminKeys.roles, queryFn: api.listRoles, ...NO_RETRY });
+/** Only someone who manages roles may read them; `enabled` keeps anyone else from asking. */
+export const useRoles = (enabled = true) =>
+  useQuery({ queryKey: adminKeys.roles, queryFn: api.listRoles, enabled, ...NO_RETRY });
 export const usePrivileges = () =>
   useQuery({ queryKey: adminKeys.privileges, queryFn: api.listPrivileges, ...NO_RETRY });
 export const useReports = () =>
@@ -25,12 +26,6 @@ export const useAudit = () =>
 export const useBlockedIps = () =>
   useQuery({ queryKey: adminKeys.blockedIps, queryFn: api.listBlockedIps, ...NO_RETRY });
 
-/** Who is banned or timed out, from the audit log. */
-export function useModerationStates() {
-  const { data, ...rest } = useAudit();
-  return { ...rest, data: data ? moderationStates(data) : undefined };
-}
-
 /** Every change to roles and to who holds them; each refreshes what depends on it. */
 export function useRoleAdmin() {
   const queryClient = useQueryClient();
@@ -38,6 +33,7 @@ export function useRoleAdmin() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: adminKeys.roles }),
       queryClient.invalidateQueries({ queryKey: adminKeys.audit }),
+      queryClient.invalidateQueries({ queryKey: memberKeys.all }),
       queryClient.invalidateQueries({ queryKey: userKeys.list }),
       queryClient.invalidateQueries({ queryKey: userKeys.profile }),
     ]);
@@ -62,6 +58,7 @@ export function useModerationAdmin() {
   const queryClient = useQueryClient();
   const refresh = () =>
     Promise.all([
+      queryClient.invalidateQueries({ queryKey: memberKeys.all }),
       queryClient.invalidateQueries({ queryKey: adminKeys.audit }),
       queryClient.invalidateQueries({ queryKey: adminKeys.reports }),
     ]);
