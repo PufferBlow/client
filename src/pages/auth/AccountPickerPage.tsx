@@ -13,7 +13,7 @@ function avatarOf(account: Account): string {
 }
 
 /**
- * "Who's playing?": the accounts saved on this device, one per instance. An account whose session is
+ * The accounts saved on this device, one per instance. An account whose session is
  * still good opens with one click; one that has signed out asks for its password, on its own instance.
  * Saved accounts stay on this device, and each signs in only to the instance it belongs to.
  */

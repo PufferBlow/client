@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { useEffect } from "react";
-import { useAuthArt } from "../../layouts/authLayoutContext";
 import { useHandleInstance } from "../../features/instance/useHandleInstance";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../../services/api";
-import { ArrowRight, AtSign } from "lucide-react";
+import { AtSign } from "lucide-react";
 import { Button } from "@pufferblow/spines";
 import { AuthField, FoundBadge, Notice, PasswordField, Switch } from "../../components/auth/AuthFields";
 import { signup } from "../../services/auth";
@@ -35,9 +33,7 @@ export function SignupPage() {
 
   const [handle, setHandle] = useState("");
   const [password, setPassword] = useState("");
-  const { instance: pointedAt, preview, probe } = useHandleInstance(handle);
-  const setArt = useAuthArt();
-  useEffect(() => setArt({ instance: pointedAt, info: preview }), [setArt, pointedAt, preview]);
+  const { preview, probe } = useHandleInstance(handle);
   const [confirm, setConfirm] = useState("");
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -91,7 +87,7 @@ export function SignupPage() {
 
   if (waiting) {
     return (
-      <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-4">
+      <div className="flex w-full flex-col gap-4">
         <Clock size={28} className="text-primary" aria-hidden="true" />
         <h1 className="font-display text-2xl font-normal leading-[1.1]">Request sent</h1>
         <p role="status" className="m-0 text-sm leading-relaxed text-text-tertiary">
@@ -105,9 +101,9 @@ export function SignupPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-[18px]">
+    <div className="flex w-full flex-col gap-[18px]">
       <div>
-        <h1 className="m-0 font-display text-2xl font-normal leading-[1.1] tracking-normal ">
+        <h1 className="m-0 font-display text-2xl font-normal leading-[1.1]">
           Create your account
         </h1>
       </div>
@@ -126,7 +122,7 @@ export function SignupPage() {
           spellCheck={false}
           autoFocus
           error={errors.handle}
-          hint="Your name, then the instance you're joining."
+          hint={preview ? `You're joining ${preview.server_name}.` : "Your name, then the instance you're joining."}
           trailing={probe === "idle" ? undefined : <FoundBadge state={probe} />}
         />
 
@@ -162,7 +158,7 @@ export function SignupPage() {
           />
         )}
         {joinMode === "request" && !code.trim() && (
-          <AuthField icon={<MessageSquare size={16} aria-hidden="true" />} label="Note for the moderators (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Who you are, who sent you" hint="They see this when they decide." />
+          <AuthField icon={<MessageSquare size={16} aria-hidden="true" />} label="Note for the moderators (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Who you are, who sent you" />
         )}
 
         <Switch checked={remember} onChange={setRemember}>
@@ -171,11 +167,10 @@ export function SignupPage() {
 
         <Button type="submit" size="lg" fullWidth loading={loading} className="mt-1">
           {loading ? "Creating account" : "Create account"}
-          {!loading && <ArrowRight size={16} aria-hidden="true" />}
         </Button>
       </form>
 
-      <p className="mt-auto pt-6 text-center text-sm text-text-tertiary">
+      <p className="m-0 mt-2 text-center text-sm text-text-tertiary">
         Already have an account?{" "}
         <Link to={buildSiblingAuthLink("/login", redirect, adding)} className="font-semibold text-primary hover:underline">
           Sign in

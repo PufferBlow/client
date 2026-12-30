@@ -1,20 +1,15 @@
-import { useState } from "react";
 import { Outlet } from "react-router";
-import { AuthArt } from "../components/auth/AuthArt";
 import { BrandLockup } from "@pufferblow/spines";
-import type { AuthArtState, AuthLayoutContext } from "./authLayoutContext";
 
+/** Signing in and signing up: the form, in the middle of the window, and nothing beside it. */
 export function AuthLayout() {
-  const [art, setArt] = useState<AuthArtState>({ instance: null, info: null });
-
   return (
-    <div className="grid h-full w-full gap-2.5 bg-background p-2.5 lg:grid-cols-[minmax(0,1fr)_460px]">
-      <AuthArt instance={art.instance} info={art.info} />
-
-      <main className="flex min-h-0 flex-col overflow-y-auto rounded-lg bg-surface px-6 py-10 sm:px-10 lg:py-12">
-        <BrandLockup size={34} className="mb-8 lg:hidden" />
-        <Outlet context={{ setArt } satisfies AuthLayoutContext} />
-      </main>
-    </div>
+    // Held from the top rather than centred, so fields that appear while you type (an invitation code) don't move the rest.
+    <main className="h-full w-full overflow-y-auto bg-background px-6 pb-10 pt-[clamp(2rem,12vh,9rem)]">
+      <div className="mx-auto w-full max-w-[380px]">
+        <BrandLockup size={34} className="mb-8" />
+        <Outlet />
+      </div>
+    </main>
   );
 }

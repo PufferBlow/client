@@ -1,9 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { useEffect } from "react";
-import { useAuthArt } from "../../layouts/authLayoutContext";
 import { useHandleInstance } from "../../features/instance/useHandleInstance";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, AtSign } from "lucide-react";
+import { AtSign } from "lucide-react";
 import { Button } from "@pufferblow/spines";
 import { AuthField, FoundBadge, Notice, PasswordField, Switch } from "../../components/auth/AuthFields";
 import { login } from "../../services/auth";
@@ -30,10 +28,7 @@ export function LoginPage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
 
-  // The art beside the form follows the instance the handle points at.
-  const { instance: pointedAt, preview, probe } = useHandleInstance(handle);
-  const setArt = useAuthArt();
-  useEffect(() => setArt({ instance: pointedAt, info: preview }), [setArt, pointedAt, preview]);
+  const { preview, probe } = useHandleInstance(handle);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -63,10 +58,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-[18px]">
+    <div className="flex w-full flex-col gap-[18px]">
       <div>
-        <h1 className="m-0 font-display text-2xl font-normal leading-[1.1] tracking-normal ">
-          {adding ? "Join another instance" : "Sign in to your instance"}
+        <h1 className="m-0 font-display text-2xl font-normal leading-[1.1]">
+          {adding ? "Join another instance" : "Sign in"}
         </h1>
         {adding && (
           <p className="m-0 mt-3 text-sm leading-relaxed text-text-tertiary">
@@ -89,6 +84,7 @@ export function LoginPage() {
           spellCheck={false}
           autoFocus
           error={errors.handle}
+          hint={preview ? `On ${preview.server_name}.` : "Your name, then the instance you're on."}
           trailing={probe === "idle" ? undefined : <FoundBadge state={probe} />}
         />
 
@@ -107,11 +103,10 @@ export function LoginPage() {
 
         <Button type="submit" size="lg" fullWidth loading={loading} className="mt-1">
           {loading ? (adding ? "Adding" : "Signing in") : adding ? "Add instance" : "Sign in"}
-          {!loading && <ArrowRight size={16} aria-hidden="true" />}
         </Button>
       </form>
 
-      <p className="mt-auto pt-6 text-center text-sm text-text-tertiary">
+      <p className="m-0 mt-2 text-center text-sm text-text-tertiary">
         {adding && (
           <>
             <Link to={lastAppLocation()} className="font-semibold text-text-secondary hover:underline">
