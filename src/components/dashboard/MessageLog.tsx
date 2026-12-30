@@ -1,4 +1,4 @@
-import { forwardRef, Fragment, useCallback, useImperativeHandle, useMemo, useState, type ReactNode } from "react";
+import { forwardRef, Fragment, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { callLogOf } from "../../features/calls/log";
 import type { Message } from "../../features/messages/types";
@@ -13,6 +13,7 @@ import { EmojiPickerPopover } from "../ui/EmojiPickerPopover";
 import { ErrorState, LoadingState, Button } from "@pufferblow/spines";
 import { classifyAuthError } from "../../utils/authErrors";
 import { JumpToPresent } from "./JumpToPresent";
+import { ForwardDialog } from "./ForwardDialog";
 import { DeleteMessageDialog } from "./MessageDialogs";
 import { CallLogRow } from "./CallLogRow";
 import { LogDivider } from "./LogDivider";
@@ -49,6 +50,10 @@ interface MessageLogProps {
   onRetrySend?: (id: string) => void;
   onDiscard?: (id: string) => void;
   onReply: (id: string) => void;
+  /** The message a reply is being written to: it stays marked in the log meanwhile. */
+  replyingToId?: string;
+  /** Goes and finds a message that is further back than what is loaded. */
+  onFindOlder?: (id: string) => void;
   permissions?: MessagePermissions;
   /** Offered in the menu when the permissions allow it. */
   onReport?: (id: string) => void;
@@ -83,6 +88,8 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
     onRetrySend,
     onDiscard,
     onReply,
+    replyingToId,
+    onFindOlder,
     permissions = CHANNEL_PERMISSIONS,
     onReport,
     pins,
@@ -96,6 +103,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   const [picker, setPicker] = useState<({ id: string } & MenuPoint) | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [forwardId, setForwardId] = useState<string | null>(null);
 
   const rows = useMemo(() => groupMessages(messages), [messages]);
 
@@ -103,6 +111,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   const menuMessage = byId(menu?.id ?? null);
   const pickerMessage = byId(picker?.id ?? null);
   const deleteTarget = byId(deleteId);
+  const forwardTarget = byId(forwardId);
 
   // A message that disappears (deleted elsewhere, history refetched) takes its menu and dialog with it.
   if (menu && !menuMessage) setMenu(null);
@@ -116,6 +125,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
     setPicker(null);
   };
   if (deleteId && !deleteTarget) setDeleteId(null);
+  if (forwardId && !forwardTarget) setForwardId(null);
 
   // Stable callbacks let memoised rows skip re-rendering when something else changes.
   const handleReaction = useCallback(
@@ -149,6 +159,10 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   const jumpTo = useCallback(
     (id: string, { instant = false }: { instant?: boolean } = {}) => {
       const row = Array.from(scrollerRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find((el) => el.dataset.messageId === id);
+      if (!row && !instant && onFindOlder) {
+        onFindOlder(id);
+        return;
+      }
       if (!row) {
         showToast("That message is further back than what's loaded. Load older messages to reach it.", "info");
         return;
@@ -159,9 +173,42 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
       row.classList.add("bg-primary/15");
       setTimeout(() => row.classList.remove("bg-primary/15"), 1800);
     },
-    [showToast, scrollerRef, release],
+    [showToast, scrollerRef, release, onFindOlder],
   );
   useImperativeHandle(ref, () => ({ jumpTo }), [jumpTo]);
+
+  /** The menu of one message; `at` is where its emoji picker opens. */
+  const entriesFor = (message: Message, at: MenuPoint) =>
+    messageMenuEntries(
+      message,
+      me,
+      {
+        react: (emoji, present) => handleReaction(message.id, emoji, present),
+        openPicker: () => setPicker({ id: message.id, ...at }),
+        reply: () => onReply(message.id),
+        forward: () => setForwardId(message.id),
+        copyText: () => void copy(message.text, "Message text copied."),
+        copyId: () => void copy(message.id, "Message ID copied."),
+        edit: () => setEditingId(message.id),
+        requestDelete: () => requestDelete(message.id),
+        report: () => onReport?.(message.id),
+        pin: pins && message.status === undefined ? { pinned: pins.ids.has(message.id), toggle: () => pins.toggle(message.id, !pins.ids.has(message.id)) } : undefined,
+      },
+      onReport ? permissions : { ...permissions, canReport: () => false },
+    );
+
+  // The keys written in the menu also work on a focused message, for exactly the actions its menu would offer.
+  const runShortcut = useRef<(id: string, key: string) => boolean>(() => false);
+  useLayoutEffect(() => {
+    runShortcut.current = (id, key) => {
+      const message = byId(id);
+      const entry = message && entriesFor(message, { x: 0, y: 0 }).find((e) => e.kind === "item" && e.shortcut?.key === key);
+      if (entry?.kind !== "item") return false;
+      entry.onSelect();
+      return true;
+    };
+  });
+  const handleShortcut = useCallback((id: string, key: string) => runShortcut.current(id, key), []);
 
   return (
     <>
@@ -218,6 +265,9 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
                       onRetry={onRetrySend}
                       onDiscard={onDiscard}
                       onReply={onReply}
+                      onForward={setForwardId}
+                      onShortcut={handleShortcut}
+                      marked={replyingToId === message.id || menu?.id === message.id}
                       onJumpTo={jumpTo}
                     />
                   </Fragment>
@@ -235,22 +285,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
           y={menu.y}
           label="Message actions"
           onClose={() => setMenu(null)}
-          entries={messageMenuEntries(
-            menuMessage,
-            me,
-            {
-              react: (emoji, present) => handleReaction(menuMessage.id, emoji, present),
-              openPicker: () => setPicker({ id: menuMessage.id, x: menu.x, y: menu.y }),
-              reply: () => onReply(menuMessage.id),
-              copyText: () => void copy(menuMessage.text, "Message text copied."),
-              copyId: () => void copy(menuMessage.id, "Message ID copied."),
-              edit: () => setEditingId(menuMessage.id),
-              requestDelete: () => requestDelete(menuMessage.id),
-              report: () => onReport?.(menuMessage.id),
-              pin: pins && menuMessage.status === undefined ? { pinned: pins.ids.has(menuMessage.id), toggle: () => pins.toggle(menuMessage.id, !pins.ids.has(menuMessage.id)) } : undefined,
-            },
-            onReport ? permissions : { ...permissions, canReport: () => false },
-          )}
+          entries={entriesFor(menuMessage, { x: menu.x, y: menu.y })}
         />
       )}
 
@@ -264,6 +299,8 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
           onSticker={(item) => react(reactionOf(item))}
         />
       )}
+
+      {forwardTarget && <ForwardDialog message={forwardTarget} onClose={() => setForwardId(null)} />}
 
       {deleteTarget && (
         <DeleteMessageDialog

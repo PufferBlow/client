@@ -6,7 +6,7 @@ import { useNavigate } from "react-router";
 import { ChannelDialogs, type ChannelDialog } from "../channels/ChannelDialogs";
 import { AboutServerDialog, LeaveServerDialog } from "../server/ServerDialogs";
 import { ContextMenu } from "../ui/ContextMenu";
-import { canManageInvites, canManageRequests } from "../../features/admin/access";
+import { canManageInvites, canOpenControlPanel } from "../../features/admin/access";
 import { setHideMuted, useHideMuted } from "../../features/channels/hideMuted";
 import { useChannels, useMarkAllChannelsRead, useUnreadCounts } from "../../features/channels/hooks";
 import { canCreateChannels } from "../../features/channels/permissions";
@@ -84,7 +84,7 @@ export function useServerMenu(notify: Notify) {
               hidingMuted,
               canCreate: canCreateChannels(me),
               canInvite,
-              canOpenPanel: canInvite || canManageRequests(me?.resolved_privileges),
+              canOpenPanel: isOwner || canOpenControlPanel(me?.resolved_privileges),
               isOwner,
               actions: {
                 about: () => setShowing("about"),

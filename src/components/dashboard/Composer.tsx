@@ -19,7 +19,10 @@ import {
   type ShortcodeSuggestion,
 } from "../../lib/shortcodes";
 import { Emoji } from "../ui/Emoji";
+import { attachmentLabel } from "../../features/messages/replies";
+import type { Message } from "../../features/messages/types";
 import { Avatar } from "./Avatar";
+import { MessageSnippet } from "./MessageQuote";
 import { TypingIndicator } from "./TypingIndicator";
 import { Button, Input, Textarea } from "@pufferblow/spines";
 
@@ -35,7 +38,9 @@ interface ComposerProps {
   /** Instance limit for all attachments of one message together, in MB, when known. */
   maxAttachmentMB?: number;
   /** The message being replied to, shown above the field until sent or cancelled. */
-  replyingTo?: { id: string; authorName: string };
+  replyingTo?: { id: string; authorName: string } & Partial<Pick<Message, "text" | "attachments">> & { colour?: string };
+  /** Shows the message being replied to in the log. */
+  onShowReplied?: (id: string) => void;
   onCancelReply?: () => void;
   /** People (and `@everyone`, if the viewer may use it) offered when typing `@`. Omit for no suggestions. */
   mentionables?: Mentionable[];
@@ -86,6 +91,7 @@ export function Composer({
   maxAttachmentMB,
   replyingTo,
   onCancelReply,
+  onShowReplied,
   mentionables,
   onSend,
   onSendSticker,
@@ -365,20 +371,37 @@ export function Composer({
         className="rounded-lg bg-surface-secondary text-text-tertiary"
       >
         {replyingTo && (
-          <div className="flex items-center gap-2 rounded-t-lg border-b border-border-secondary bg-surface-tertiary/50 py-1.5 pl-3.5 pr-2 text-sm">
-            <Reply size={14} aria-hidden="true" className="shrink-0 text-text-muted" />
-            <span className="min-w-0 truncate text-text-muted">
-              Replying to <span className="font-semibold text-text-secondary">{replyingTo.authorName}</span>
+          <div className="flex items-center gap-3 border-b border-border-secondary py-2 pl-3 pr-2 text-sm">
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center text-text-muted">
+              <Reply size={16} />
             </span>
+            <Button variant="plain"
+              type="button"
+              title="Show the message"
+              onClick={() => onShowReplied?.(replyingTo.id)}
+              className="min-w-0 flex-1 rounded-sm border-0 bg-transparent p-0 text-left leading-5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <span className="block truncate text-text-tertiary">
+                Replying to{" "}
+                <span className="font-semibold text-text" style={{ color: replyingTo.colour }}>
+                  {replyingTo.authorName}
+                </span>
+              </span>
+              {replyingTo.text !== undefined && (
+                <span className="block truncate text-text-body">
+                  <MessageSnippet text={replyingTo.text} attachment={attachmentLabel(replyingTo.attachments ?? [])} />
+                </span>
+              )}
+            </Button>
             {onCancelReply && (
               <Button variant="plain"
                 type="button"
                 aria-label="Cancel reply"
                 title="Cancel reply (Esc)"
                 onClick={onCancelReply}
-                className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full text-text-muted transition-colors hover:bg-surface-tertiary hover:text-text"
+                className="ml-auto grid size-8 shrink-0 place-items-center rounded-md text-text-tertiary transition-colors hover:bg-surface-tertiary hover:text-text"
               >
-                <X size={14} />
+                <X size={16} />
               </Button>
             )}
           </div>

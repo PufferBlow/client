@@ -1,4 +1,4 @@
-import { Copy, Fingerprint, Flag, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2 } from "lucide-react";
+import { Copy, Fingerprint, Flag, Forward, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2 } from "lucide-react";
 import { PUFF_FACES, PuffFace, puffReaction } from "@pufferblow/spines";
 import type { MenuEntry } from "../ui/ContextMenu";
 import { canDeleteMessage, canEditMessage, canReportMessage } from "../../features/messages/permissions";
@@ -9,6 +9,7 @@ export interface MessageMenuActions {
   react: (emoji: string, present: boolean) => void;
   openPicker: () => void;
   reply: () => void;
+  forward: () => void;
   copyText: () => void;
   copyId: () => void;
   edit: () => void;
@@ -32,8 +33,9 @@ export const CHANNEL_PERMISSIONS: MessagePermissions = {
 };
 
 /**
- * The actions offered for one message. Only things the app and backend support are listed;
- * forward, mark-unread and permalinks are intentionally absent until they exist.
+ * The actions offered for one message, in groups: react, answer or pass on, keep, and last what takes it away.
+ * Only things the app and backend support are listed; mark-unread and permalinks are absent until they exist.
+ * The keys work in the open menu and on a focused message (see `MessageLog`).
  */
 export function messageMenuEntries(
   message: Message,
@@ -69,11 +71,16 @@ export function messageMenuEntries(
       ],
     },
     { kind: "separator", id: "sep-react" },
-    { kind: "item", id: "reply", label: "Reply", icon: <Reply size={15} />, onSelect: actions.reply },
+    { kind: "item", id: "reply", label: "Reply", icon: <Reply size={15} />, onSelect: actions.reply, shortcut: { key: "r", label: "R" } },
+    { kind: "item", id: "forward", label: "Forward", icon: <Forward size={15} />, onSelect: actions.forward, shortcut: { key: "f", label: "F" } },
   ];
+  // A forwarded message is someone else's words: changing them under its label would be putting words in their mouth.
+  if (permissions.canEdit(message, viewer) && !message.forwarded) {
+    entries.push({ kind: "item", id: "edit", label: "Edit message", icon: <Pencil size={15} />, onSelect: actions.edit, shortcut: { key: "e", label: "E" } });
+  }
 
-  if (hasText) entries.push({ kind: "item", id: "copy-text", label: "Copy text", icon: <Copy size={15} />, onSelect: actions.copyText });
-  entries.push({ kind: "item", id: "copy-id", label: "Copy message ID", icon: <Fingerprint size={15} />, onSelect: actions.copyId });
+  entries.push({ kind: "separator", id: "sep-keep" });
+  if (hasText) entries.push({ kind: "item", id: "copy-text", label: "Copy text", icon: <Copy size={15} />, onSelect: actions.copyText, shortcut: { key: "c", label: "C" } });
   if (actions.pin) {
     entries.push({
       kind: "item",
@@ -81,20 +88,17 @@ export function messageMenuEntries(
       label: actions.pin.pinned ? "Unpin message" : "Pin message",
       icon: actions.pin.pinned ? <PinOff size={15} /> : <Pin size={15} />,
       onSelect: actions.pin.toggle,
+      shortcut: { key: "p", label: "P" },
     });
   }
+  entries.push({ kind: "item", id: "copy-id", label: "Copy message ID", icon: <Fingerprint size={15} />, onSelect: actions.copyId });
 
-  if (permissions.canEdit(message, viewer)) {
-    entries.push({ kind: "item", id: "edit", label: "Edit message", icon: <Pencil size={15} />, onSelect: actions.edit });
-  }
-  if (permissions.canReport(message, viewer)) {
-    entries.push({ kind: "item", id: "report", label: "Report message", icon: <Flag size={15} />, onSelect: actions.report });
-  }
-  if (permissions.canDelete(message, viewer)) {
-    entries.push(
-      { kind: "separator", id: "sep-danger" },
-      { kind: "item", id: "delete", label: "Delete message", icon: <Trash2 size={15} />, onSelect: actions.requestDelete, danger: true },
-    );
+  const canReport = permissions.canReport(message, viewer);
+  const canDelete = permissions.canDelete(message, viewer);
+  if (canReport || canDelete) entries.push({ kind: "separator", id: "sep-danger" });
+  if (canReport) entries.push({ kind: "item", id: "report", label: "Report message", icon: <Flag size={15} />, onSelect: actions.report, danger: true });
+  if (canDelete) {
+    entries.push({ kind: "item", id: "delete", label: "Delete message", icon: <Trash2 size={15} />, onSelect: actions.requestDelete, danger: true, shortcut: { key: "delete", label: "Del" } });
   }
 
   return entries;

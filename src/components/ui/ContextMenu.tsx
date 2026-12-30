@@ -1,8 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@pufferblow/spines";
 
+/** A key that picks an entry while the menu is open, and how it is written beside the entry. */
+export interface MenuShortcut {
+  /** As in `KeyboardEvent.key`, lower case. */
+  key: string;
+  label: string;
+}
+
 export type MenuEntry =
-  | { kind: "item"; id: string; label: string; icon?: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean }
+  | { kind: "item"; id: string; label: string; icon?: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean; shortcut?: MenuShortcut }
   /** A row of compact buttons sharing an (unseen, announced) label, e.g. quick emoji reactions. */
   | { kind: "choices"; id: string; label: string; choices: { id: string; label: string; content: ReactNode; pressed?: boolean; onSelect: () => void }[] }
   | { kind: "separator"; id: string };
@@ -58,7 +65,13 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
   }, []);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Tab") onClose();
+    if (e.key === "Tab") return onClose();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const picked = entries.find((entry) => entry.kind === "item" && !entry.disabled && entry.shortcut?.key === e.key.toLowerCase());
+    if (picked?.kind !== "item") return;
+    e.preventDefault(); // or the menu would look for an entry starting with that letter
+    onClose();
+    picked.onSelect();
   };
 
   return (
@@ -106,6 +119,11 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
             <DropdownMenuItem key={entry.id} variant={entry.danger ? "destructive" : "default"} disabled={entry.disabled} onSelect={entry.onSelect}>
               {entry.icon && <span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">{entry.icon}</span>}
               <span className="flex-1">{entry.label}</span>
+              {entry.shortcut && (
+                <kbd aria-hidden="true" className="font-sans text-xs text-text-muted">
+                  {entry.shortcut.label}
+                </kbd>
+              )}
             </DropdownMenuItem>
           );
         })}

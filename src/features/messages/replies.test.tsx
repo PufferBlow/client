@@ -135,7 +135,7 @@ describe("a reply in the message list", () => {
 
   it("offers attachments when the original had no text", () => {
     render(<MessageItem message={message({ replyTo: { ...preview, text: "", hasAttachments: true } })} myUserId="someone" {...handlers()} />);
-    expect(screen.getByText("Click to see attachment")).toBeInTheDocument();
+    expect(screen.getByText("Attachment")).toBeInTheDocument();
   });
 
   it("tints replies to my messages", () => {
