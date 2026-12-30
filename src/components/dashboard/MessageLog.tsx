@@ -8,6 +8,7 @@ import type { UserProfile } from "../../features/users/types";
 import { copyToClipboard } from "../../lib/clipboard";
 import { recordReaction } from "../../lib/reactionUsage";
 import { ContextMenu } from "../ui/ContextMenu";
+import { reactionOf } from "../../features/catalog/puffs";
 import { EmojiPickerPopover } from "../ui/EmojiPickerPopover";
 import { ErrorState, LoadingState, Button } from "@pufferblow/spines";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -259,9 +260,8 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
           y={picker.y}
           onClose={() => setPicker(null)}
           onSelect={(emoji) => react(emoji)}
-          // A custom emoji or a sticker reacts as `sticker:<id>`, the key the instance keeps for it.
-          onCustom={(item) => react(`sticker:${item.sticker_id}`)}
-          onSticker={(item) => react(`sticker:${item.sticker_id}`)}
+          onCustom={(item) => react(reactionOf(item))}
+          onSticker={(item) => react(reactionOf(item))}
         />
       )}
 
