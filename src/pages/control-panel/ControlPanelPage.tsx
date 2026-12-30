@@ -7,9 +7,9 @@ import { useServerInfo } from "../../features/server/hooks";
 import { useServerAppearance } from "../../features/server/look";
 import { CountBadge } from "../../components/dashboard/Avatar";
 import { useMyProfile } from "../../features/users/hooks";
-import { isServerOwner } from "../../features/users/roles";
+import { isServerOwner, rolesOf } from "../../features/users/roles";
 import { classifyAuthError } from "../../utils/authErrors";
-import { canManageInvites, canManageRequests, usePendingJoinRequests } from "../../features/admin/access";
+import { canManageRequests, canOpenScreen, usePendingJoinRequests } from "../../features/admin/access";
 import { ChannelsSection } from "./ChannelsSection";
 import { InvitesSection } from "./InvitesSection";
 import { JoinRequestsSection } from "./JoinRequestsSection";
@@ -23,7 +23,7 @@ import { AuditSection } from "./AuditSection";
 import { BlockedIpsSection } from "./BlockedIpsSection";
 import { MembersSection } from "./MembersSection";
 import { ReportsSection } from "./ReportsSection";
-import { RolesSection } from "./RolesSection";
+import { RolesSection } from "./roles/RolesSection";
 import { SettingsSection } from "./SettingsSection";
 import { OverviewSection } from "./OverviewSection";
 import { DEFAULT_SECTION, GROUPS, isSectionId, SECTIONS, type SectionId } from "./sections";
@@ -69,8 +69,8 @@ function SectionBody({ id }: { id: SectionId }) {
 }
 
 /**
- * Server administration. The owner has all of it; someone who may decide join requests or make invitation codes (a
- * moderator, by default) has just those screens. The server enforces every privilege too; this only gates the screen.
+ * Server administration. The owner has all of it; anyone else has the screens their privileges open (join requests and
+ * invitations for a moderator, by default). The server enforces every privilege too; this only gates the screen.
  */
 export function ControlPanelPage() {
   const { section } = useParams();
@@ -99,11 +99,9 @@ export function ControlPanelPage() {
     );
   }
   const owner = isServerOwner(me);
-  const mayRequests = owner || canManageRequests(me?.resolved_privileges);
-  const mayInvites = owner || canManageInvites(me?.resolved_privileges);
-  if (!owner && !mayRequests && !mayInvites) return <Navigate to="/dashboard" replace />;
-  const allowed = (id: SectionId) => owner || (id === "join-requests" && mayRequests) || (id === "invites" && mayInvites);
-  const firstAllowed: SectionId = owner ? DEFAULT_SECTION : mayRequests ? "join-requests" : "invites";
+  const allowed = (id: SectionId) => owner || canOpenScreen(id, me?.resolved_privileges);
+  const firstAllowed = owner ? DEFAULT_SECTION : GROUPS.flatMap((group) => group.ids).find(allowed);
+  if (!firstAllowed) return <Navigate to="/dashboard" replace />;
   if (section !== undefined && (!isSectionId(section) || !allowed(section))) return <Navigate to="/control-panel" replace />;
 
   const active: SectionId = isSectionId(section) ? section : firstAllowed;
@@ -120,7 +118,7 @@ export function ControlPanelPage() {
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="pb-panel-header truncate leading-tight">{server?.server_name ?? " "}</span>
             <span className="pb-meta truncate text-xs">
-              {owner ? "Owner" : "Moderator"} · {server?.version || host}
+              {owner ? "Owner" : (rolesOf(me)[0]?.name ?? "Member")} · {server?.version || host}
             </span>
           </div>
         </div>
@@ -159,15 +157,17 @@ export function ControlPanelPage() {
           ))}
         </nav>
 
-        {!owner && <p className="pb-meta m-0 px-4 pb-4 pt-2 text-xs leading-snug">You can decide who joins here. The rest is for the owner.</p>}
+        {!owner && <p className="pb-meta m-0 px-4 pb-4 pt-2 text-xs leading-snug">You see the parts your roles open.</p>}
       </aside>
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-lg bg-surface px-5 py-[22px] sm:px-6">
         <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-4">
-          <header className="flex flex-col gap-1">
-            <h1 className="pb-display m-0">{current.label}</h1>
-            <p className="m-0 text-sm text-text-tertiary">{current.description}</p>
-          </header>
+          {!("ownTitle" in current) && (
+            <header className="flex flex-col gap-1">
+              <h1 className="pb-display m-0">{current.label}</h1>
+              <p className="m-0 text-sm text-text-tertiary">{current.description}</p>
+            </header>
+          )}
           <div className="flex flex-1 flex-col gap-4">
             <SectionBody id={active} />
           </div>
