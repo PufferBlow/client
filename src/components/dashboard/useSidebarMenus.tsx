@@ -4,7 +4,10 @@ import { getActiveAccountId } from "../../services/auth";
 import { leaveServer } from "../../services/servers";
 import { useMatch, useNavigate } from "react-router";
 import { ChannelDialogs, type ChannelDialog } from "../channels/ChannelDialogs";
+import { AboutServerDialog, LeaveServerDialog } from "../server/ServerDialogs";
 import { ContextMenu } from "../ui/ContextMenu";
+import { canManageInvites, canManageRequests } from "../../features/admin/access";
+import { setHideMuted, useHideMuted } from "../../features/channels/hideMuted";
 import { useChannels, useMarkAllChannelsRead, useMarkChannelRead, useUnreadCounts } from "../../features/channels/hooks";
 import { canCreateChannels, canDeleteChannels, canEditChannels } from "../../features/channels/permissions";
 import { useMuteAllChannels, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
@@ -112,6 +115,8 @@ export function useServerMenu(notify: Notify) {
 
   const [menu, setMenu] = useState<MenuPoint | null>(null);
   const [dialog, setDialog] = useState<ChannelDialog>(null);
+  const [showing, setShowing] = useState<"about" | "leave" | null>(null);
+  const hidingMuted = useHideMuted();
 
   const { data: server } = useServerInfo();
   const { data: channels } = useChannels();
@@ -132,6 +137,9 @@ export function useServerMenu(notify: Notify) {
 
   const channelIds = (channels ?? []).map((c) => c.channel_id);
   const allMuted = channelIds.length > 0 && channelIds.every((id) => muted.has(id));
+  const isOwner = isServerOwner(me);
+  const canInvite = isOwner || canManageInvites(me?.resolved_privileges);
+  const copyAddress = () => void copy(server?.server_id ?? "", "Server address copied.");
   const totalUnread = Object.values(unread ?? {}).reduce((sum, n) => sum + n, 0);
 
   return {
@@ -147,24 +155,41 @@ export function useServerMenu(notify: Notify) {
             entries={serverMenuEntries({
               totalUnread,
               allMuted,
+              anyMuted: channelIds.some((id) => muted.has(id)),
+              hidingMuted,
               canCreate: canCreateChannels(me),
-              isOwner: isServerOwner(me),
+              canInvite,
+              canOpenPanel: canInvite || canManageRequests(me?.resolved_privileges),
+              isOwner,
               actions: {
+                about: () => setShowing("about"),
+                invite: () => navigate("/control-panel/invites"),
+                toggleHideMuted: () => setHideMuted(!hidingMuted),
+                changeLook: () => navigate("/control-panel/appearance"),
                 markAllRead: () => markAll.mutate(undefined, { onError: (e) => notify(failure(e, "Couldn't mark everything as read."), "error") }),
                 toggleMute: () =>
                   muteAll.mutate(
                     { muted: !allMuted, channelIds },
                     { onError: (e) => notify(failure(e, "Couldn't change the mute setting."), "error") },
                   ),
-                copyAddress: () => void copy(server?.server_id ?? "", "Server address copied."),
+                copyAddress,
                 create: () => setDialog({ kind: "create" }),
                 openControlPanel: () => navigate("/control-panel"),
-                ...(activeMembership ? { leave: () => void leaveActive(activeMembership) } : {}),
+                ...(activeMembership ? { leave: () => setShowing("leave") } : {}),
               },
             })}
           />
         )}
         <ChannelDialogs dialog={dialog} onClose={() => setDialog(null)} onDone={(message) => notify(message)} />
+        {showing === "about" && <AboutServerDialog onClose={() => setShowing(null)} onCopyAddress={copyAddress} />}
+        {showing === "leave" && activeMembership && (
+          <LeaveServerDialog
+            name={server?.server_name ?? activeMembership.instance.raw}
+            joinMode={server?.join_mode}
+            onLeave={() => leaveActive(activeMembership)}
+            onClose={() => setShowing(null)}
+          />
+        )}
       </>
     ),
   };

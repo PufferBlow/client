@@ -244,59 +244,92 @@ describe("settings", () => {
   });
 
   describe("look", () => {
-    it("saves what was chosen from the short lists and nothing else", async () => {
+    const unset = {
+      icon_style: null, icon_face: null, tone: null, tone2: null, banner_pattern: null, banner_fill: null,
+      banner_height: null, banner_focus: null, banner_line: null, name_font: null, theme: null,
+    };
+    const withLook = (look: Record<string, string | null>, more: Record<string, unknown> = {}) => ({
+      "GET /api/v1/system/server-info": { server_info: { ...serverInfo.server_info, look, ...more } },
+      "PUT /api/v1/system/server-appearance": { status_code: 200 },
+    });
+    const press = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(screen.getByRole("button", { name }));
+    const sent = (fetchMock: ReturnType<typeof routeFetch>) => bodyOf(fetchMock, "PUT /api/v1/system/server-appearance");
+
+    it("saves what was chosen and nothing else", async () => {
       const user = userEvent.setup();
-      const fetchMock = backend({ "PUT /api/v1/system/server-appearance": { status_code: 200 } });
-      renderPanel("settings");
+      const fetchMock = backend(withLook(unset));
+      renderPanel("appearance");
 
       expect(await screen.findByRole("button", { name: "Save look" })).toBeDisabled();
-      await user.click(screen.getByRole("button", { name: "Icon style: Bubble" }));
-      await user.click(screen.getByRole("button", { name: "Colour: violet" }));
-      await user.click(screen.getByRole("button", { name: "Banner: Halftone" }));
-      expect(screen.getByRole("button", { name: "Icon style: Bubble" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      await user.click(screen.getByRole("button", { name: "Save look" }));
+      await press(user, "Icon style: Wink");
+      await press(user, "Colour: violet");
+      await press(user, "Banner: School");
+      await user.click(within(screen.getByRole("radiogroup", { name: "Height" })).getByRole("radio", { name: "Tall" }));
+      expect(screen.getByRole("button", { name: "Icon style: Wink" })).toHaveAttribute("aria-pressed", "true");
+      await press(user, "Save look");
 
       await screen.findByText("Look saved.");
-      expect(bodyOf(fetchMock, "PUT /api/v1/system/server-appearance")).toEqual({
+      expect(sent(fetchMock)).toEqual({
         auth_token: "tok",
-        look: { icon_style: "bubble", tone: "violet", tone2: null, banner_pattern: "halftone" },
+        look: { icon_face: "wink", tone: "violet", banner_pattern: "school", banner_fill: "solid", banner_height: "tall" },
       });
     });
 
-    it("offers a second colour only for the two-colour banner", async () => {
+    it("offers a second colour once something is drawn in two", async () => {
       const user = userEvent.setup();
-      backend();
-      renderPanel("settings");
+      backend(withLook(unset));
+      renderPanel("appearance");
 
       await screen.findByRole("button", { name: "Save look" });
       expect(screen.queryByRole("button", { name: "Second colour: sky" })).not.toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Banner: Two colours" }));
+      await user.click(within(screen.getByRole("radiogroup", { name: "Drawn on" })).getByRole("radio", { name: "Two colours" }));
       expect(screen.getByRole("button", { name: "Second colour: sky" })).toBeInTheDocument();
     });
 
-    it("goes back to the default the address gives", async () => {
+    it("shows a gradient saved the old way as a plain banner in two colours", async () => {
       const user = userEvent.setup();
-      const fetchMock = backend({
-        "GET /api/v1/system/server-info": {
-          server_info: {
-            ...serverInfo.server_info,
-            look: { icon_style: "school", tone: "sage", tone2: null, banner_pattern: null },
-          },
-        },
-        "PUT /api/v1/system/server-appearance": { status_code: 200 },
-      });
-      renderPanel("settings");
+      const fetchMock = backend(withLook({ ...unset, banner_pattern: "duo" }));
+      renderPanel("appearance");
 
-      await user.click(await screen.findByRole("button", { name: "Use the default" }));
-      await user.click(screen.getByRole("button", { name: "Save look" }));
+      expect(await screen.findByRole("button", { name: "Banner: Plain" })).toHaveAttribute("aria-pressed", "true");
+      await user.click(within(screen.getByRole("radiogroup", { name: "Drawn on" })).getByRole("radio", { name: "One colour" }));
+      await press(user, "Save look");
       await screen.findByText("Look saved.");
-      expect(bodyOf(fetchMock, "PUT /api/v1/system/server-appearance")).toEqual({
-        auth_token: "tok",
-        look: { icon_style: null, tone: null, tone2: null, banner_pattern: null },
-      });
+      expect(sent(fetchMock)!.look).toEqual({ banner_pattern: "plain", banner_fill: "solid" });
+    });
+
+    it("goes back to the default the address gives, and can take that back before saving", async () => {
+      const user = userEvent.setup();
+      const fetchMock = backend(withLook({ ...unset, icon_style: "school", tone: "sage" }));
+      renderPanel("appearance");
+
+      await user.click(await screen.findByRole("button", { name: "Reset look" }));
+      await press(user, "Undo changes");
+      expect(screen.getByRole("button", { name: "Colour: sage" })).toHaveAttribute("aria-pressed", "true");
+      await press(user, "Reset look");
+      await press(user, "Save look");
+      await screen.findByText("Look saved.");
+      expect(sent(fetchMock)!.look).toEqual({ icon_style: null, tone: null });
+    });
+
+    it("offers an older server only what it knows", async () => {
+      const user = userEvent.setup();
+      const fetchMock = backend(withLook({ icon_style: null, tone: null, tone2: null, banner_pattern: null }));
+      renderPanel("appearance");
+
+      await user.click(await screen.findByRole("button", { name: "Banner: Halftone" }));
+      for (const name of ["Banner: School", "Icon style: Wink", "Surprise me", "Name style: Barlow"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+      await press(user, "Save look");
+      await screen.findByText("Look saved.");
+      expect(sent(fetchMock)!.look).toEqual({ banner_pattern: "halftone" });
+    });
+
+    it("asks which part of an uploaded banner to keep, in place of the patterns", async () => {
+      backend(withLook(unset, { banner_url: "/storage/banners/b.png", banner_kind: "image" }));
+      renderPanel("appearance");
+      expect(await screen.findByRole("radiogroup", { name: "Part of the picture to keep in view" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Banner: School" })).not.toBeInTheDocument();
     });
   });
 

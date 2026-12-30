@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Clock } from "lucide-react";
 import { Button, Modal, SpaceIcon } from "@pufferblow/spines";
 import { previewAssetUrl, useInstancePreview } from "../../features/instance/preview";
+import { serverLookOf } from "../../lib/serverLook";
 import { switchAccount, type Account } from "../../services/accounts";
 import { checkRequest, HomeSessionExpired, leaveServer } from "../../services/servers";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -50,7 +51,7 @@ export function OtherServerTile({
           id={info?.server_id ?? account.instance.raw}
           name={name}
           src={info?.avatar_kind === "image" ? previewAssetUrl(account.instance, info.avatar_url) : undefined}
-          look={{ iconStyle: info?.look?.icon_style as never, tone: info?.look?.tone as never }}
+          look={serverLookOf(info?.server_id ?? account.instance.raw, info?.look).icon}
           size={48}
           radius="inherit"
           className="absolute inset-0"

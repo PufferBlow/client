@@ -7,7 +7,10 @@ import { renderWithProviders } from "../../test/render";
 import { ChannelSidebar } from "./ChannelSidebar";
 import { ServerRail } from "./ServerRail";
 
-beforeEach(() => signIn("tok"));
+beforeEach(() => {
+  localStorage.clear();
+  signIn("tok");
+});
 
 const channels: Channel[] = [
   { channel_id: "c1", channel_name: "general", channel_type: "text", is_private: false, created_at: "t" },
@@ -399,7 +402,7 @@ describe("server context menu", () => {
     const { user } = await openSidebar();
     await user.click(screen.getByRole("button", { name: "Server menu" }));
     expect(screen.getByRole("menu", { name: "Server actions" })).toBeInTheDocument();
-    expect(labels()).toEqual(["Mark all as read", "Mute server", "Copy server address"]);
+    expect(labels()).toEqual(["About this server", "Copy server address", "Mark all as read", "Mute server"]);
   });
 
   it("adds create channel and the control panel for the people who can use them", async () => {
@@ -407,6 +410,49 @@ describe("server context menu", () => {
     await user.click(screen.getByRole("button", { name: "Server menu" }));
     expect(hasEntry("Create channel")).toBe(true);
     expect(hasEntry("Server control panel")).toBe(true);
+    expect(hasEntry("Invite people")).toBe(true);
+    await user.click(entry("Change the look"));
+    expect(await screen.findByTestId("elsewhere")).toHaveTextContent("/control-panel/appearance");
+  });
+
+  it("gives a moderator the screens they have, and not the look", async () => {
+    const { user } = await openSidebar({}, profile({ resolved_privileges: ["manage_join_requests"] }));
+    await user.click(screen.getByRole("button", { name: "Server menu" }));
+    expect(hasEntry("Server control panel")).toBe(true);
+    expect(hasEntry("Invite people")).toBe(false);
+    expect(hasEntry("Change the look")).toBe(false);
+  });
+
+  it("introduces the server to anyone on it", async () => {
+    const { user } = await openSidebar({
+      "GET /api/v1/system/server-info": {
+        server_info: { server_id: "localhost:7575", server_name: "Test Server", server_description: "A friendly place", members_count: 12, online_members: 3, join_mode: "invite" },
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Server menu" }));
+    await user.click(entry("About this server"));
+    const about = await screen.findByRole("dialog", { name: "About Test Server" });
+    expect(about).toHaveTextContent("A friendly place");
+    expect(about).toHaveTextContent("3 online · 12 members");
+    expect(about).toHaveTextContent("New people need an invitation code.");
+  });
+
+  it("puts muted channels away and brings them back", async () => {
+    const { user } = await openSidebar({}, profile(), [mutedPref("c3")]);
+    await user.click(screen.getByRole("button", { name: "Server menu" }));
+    await user.click(entry("Hide muted channels"));
+    // c2 is not muted; c3 is, but someone in it is asking for you.
+    expect(link(/random/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Server menu" }));
+    await user.click(entry("Show muted channels"));
+    expect(link(/secret/)).toBeInTheDocument();
+  });
+
+  it("keeps a muted channel hidden only while nobody in it is asking for you", async () => {
+    const { user } = await openSidebar({ "GET /api/v1/notifications/": { notifications: [note("n1", "c2"), note("n2", "c2"), note("n3", "c2")] } }, profile(), [mutedPref("c3")]);
+    await user.click(screen.getByRole("button", { name: "Server menu" }));
+    await user.click(entry("Hide muted channels"));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /secret/ })).not.toBeInTheDocument());
   });
 
   it("opens the control panel", async () => {
@@ -449,7 +495,7 @@ describe("server context menu", () => {
   it("never lists server actions the app can't perform", async () => {
     const { user } = await openSidebar({}, owner);
     await user.click(screen.getByRole("button", { name: "Server menu" }));
-    for (const name of [/invite/i, /leave/i, /delete server/i, /category/i, /edit server/i, /notification settings/i]) expect(hasEntry(name)).toBe(false);
+    for (const name of [/leave/i, /delete server/i, /category/i, /edit server/i, /notification settings/i]) expect(hasEntry(name)).toBe(false);
   });
 });
 

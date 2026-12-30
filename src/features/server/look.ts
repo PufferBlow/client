@@ -1,4 +1,4 @@
-import { serverLookOf, type ServerLook, type ServerLookChoice } from "../../lib/serverLook";
+import { serverLookOf, type ServerLook } from "../../lib/serverLook";
 import { resolveAssetUrl } from "../../services/authed";
 import { getStoredInstance } from "../../services/instance";
 import type { ServerInfo } from "./types";
@@ -32,6 +32,5 @@ export interface ServerAppearance {
 export function useServerAppearance(): ServerAppearance {
   const { data: server } = useServerInfo();
   const id = serverIdentityId(server);
-  const choice = server?.look as ServerLookChoice | undefined;
-  return { id, look: serverLookOf(id, choice), ...serverPictures(server) };
+  return { id, look: serverLookOf(id, server?.look), ...serverPictures(server) };
 }

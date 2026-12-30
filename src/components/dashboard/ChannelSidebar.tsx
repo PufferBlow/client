@@ -2,9 +2,10 @@ import { Skeleton, Button } from "@pufferblow/spines";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useServerAppearance } from "../../features/server/look";
 import { NavLink, useMatch } from "react-router";
-import { BellOff, ChevronDown, ChevronRight, Globe, Hash, Lock, MoreHorizontal } from "lucide-react";
+import { BellOff, ChevronDown, ChevronRight, Hash, Lock, MoreHorizontal } from "lucide-react";
 import { groupChannels, useCategories } from "../../features/channels/categories";
 import { useCollapsedCategories } from "../../features/channels/collapsed";
+import { useHideMuted } from "../../features/channels/hideMuted";
 import { useChannels, useUnreadCounts } from "../../features/channels/hooks";
 import { hasText, type Channel } from "../../features/channels/types";
 import { useChannelPings, useMutedChannels } from "../../features/notifications/hooks";
@@ -12,6 +13,7 @@ import { useServerInfo } from "../../features/server/hooks";
 import { showToast } from "../../lib/toast";
 import { CountBadge } from "./Avatar";
 import { useChannelMenu, useServerMenu, type MenuPoint } from "./useSidebarMenus";
+import { ServerBanner } from "../server/ServerBanner";
 import { VoiceChannelRow } from "./VoiceChannelRow";
 import { drawerClasses, useSidebarDrawer } from "../../features/navigation/sidebarDrawerContext";
 
@@ -102,43 +104,32 @@ function TextChannelLink({ channel, unread, pings, muted, onMenu }: { channel: C
   );
 }
 
+/** The banner is the button: pressing anywhere on it (or right-clicking) opens the server's menu under it. */
 function SidebarHeader({ onMenu }: { onMenu: (point: MenuPoint) => void }) {
   const { data: server } = useServerInfo();
   const { banner, look } = useServerAppearance();
 
   return (
-    <div
-      className="relative h-[118px] shrink-0 bg-cover bg-center"
-      style={{
-        background: `linear-gradient(transparent 30%, rgba(10, 10, 10,.85)), ${banner ? `url("${banner}") center / cover` : look.banner("85% 30%")}`,
-      }}
-    >
+    <ServerBanner look={look} picture={banner} name={server?.server_name ?? " "} address={server?.server_id} info={server}>
       <Button variant="plain"
         type="button"
         aria-label="Server menu"
         aria-haspopup="menu"
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
-          onMenu({ x: rect.left, y: rect.bottom + 4 });
+          onMenu({ x: rect.left + 8, y: rect.bottom + 4 });
         }}
-        className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-lg bg-black/30 text-[#dadada] hover:bg-black/50"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onMenu({ x: e.clientX, y: e.clientY });
+        }}
+        className="group/banner absolute inset-0 block w-full cursor-pointer rounded-t-lg border-0 bg-transparent transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
-        <ChevronDown size={15} aria-hidden="true" />
+        <span aria-hidden="true" className="absolute bottom-3 right-3 grid size-7 place-items-center rounded-full bg-black/45 text-text group-hover/banner:bg-black/65">
+          <ChevronDown size={16} />
+        </span>
       </Button>
-      <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between">
-        <div className="min-w-0">
-          <h2 className="pb-panel-header truncate text-xl">
-            {server?.server_name ?? " "}
-          </h2>
-          {server && (
-            <div className="mt-1 inline-flex items-center gap-1 text-xs text-[#dadada]">
-              <Globe size={11} aria-hidden="true" />
-              {server.server_id}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+    </ServerBanner>
   );
 }
 
@@ -154,9 +145,15 @@ export function ChannelSidebar() {
   const { data: categories = [] } = useCategories();
   const { collapsed, toggle } = useCollapsedCategories();
   const activeChannelId = useMatch("/dashboard/channels/:channelId")?.params.channelId;
+  const hideMuted = useHideMuted();
+  const { look } = useServerAppearance();
+  /** Muted channels put away stay in view while you are in them, or when someone in them is asking for you. */
+  const kept = (c: Channel) => !hideMuted || !muted.has(c.channel_id) || c.channel_id === activeChannelId || (pings[c.channel_id] ?? 0) > 0;
   /** In a folded group only the channel you are in and those with something unread stay in view. */
   const shown = (group: string, list: Channel[]) =>
-    collapsed.has(group) ? list.filter((c) => c.channel_id === activeChannelId || (unread[c.channel_id] ?? 0) > 0 || (pings[c.channel_id] ?? 0) > 0) : list;
+    collapsed.has(group)
+      ? list.filter((c) => kept(c) && (c.channel_id === activeChannelId || (unread[c.channel_id] ?? 0) > 0 || (pings[c.channel_id] ?? 0) > 0))
+      : list.filter(kept);
   // Channels in a category are shown with it, text and voice together; the rest keep the two plain groups.
   const groups = groupChannels(channels ?? [], categories);
   const categorised = groups.filter((g) => g.category !== null);
@@ -185,7 +182,7 @@ export function ChannelSidebar() {
     );
 
   return (
-    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-background-secondary ${drawerClasses(drawer.open)}`}>
+    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-background-secondary ${drawerClasses(drawer.open)}`} style={look.sidebar}>
       <SidebarHeader onMenu={serverMenu.open} />
 
       <nav aria-label="Channels" className="min-h-0 flex-1 overflow-y-auto px-2 pt-1">
