@@ -123,6 +123,7 @@ export function useDecideJoinRequest() {
 export const SCREEN_PRIVILEGES: Readonly<Record<string, string>> = {
   overview: "view_server_stats",
   health: "view_server_stats",
+  storage: "view_files",
   settings: "manage_server_settings",
   appearance: "manage_server_settings",
   "join-requests": "manage_join_requests",

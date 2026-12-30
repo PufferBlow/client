@@ -15,7 +15,7 @@ import { InvitesSection } from "./InvitesSection";
 import { JoinRequestsSection } from "./JoinRequestsSection";
 import { BlocklistSection } from "./BlocklistSection";
 import { EmojiSection } from "./EmojiSection";
-import { HealthSection } from "./HealthSection";
+import { HealthSection } from "./health/HealthSection";
 import { PeersSection } from "./PeersSection";
 import { ComingSoon } from "./ListSections";
 import { AppearanceSection } from "./AppearanceSection";
@@ -24,6 +24,7 @@ import { BlockedIpsSection } from "./BlockedIpsSection";
 import { MembersSection } from "./MembersSection";
 import { ReportsSection } from "./ReportsSection";
 import { RolesSection } from "./roles/RolesSection";
+import { StorageSection } from "./storage/StorageSection";
 import { SettingsSection } from "./SettingsSection";
 import { OverviewSection } from "./OverviewSection";
 import { DEFAULT_SECTION, GROUPS, isSectionId, SECTIONS, type SectionId } from "./sections";
@@ -43,6 +44,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <InvitesSection />;
     case "health":
       return <HealthSection />;
+    case "storage":
+      return <StorageSection />;
     case "peers":
       return <PeersSection />;
     case "blocklist":

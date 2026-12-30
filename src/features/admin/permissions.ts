@@ -58,7 +58,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       p("manage_server_settings", "Change server settings", "Name, privacy, upload limits and the server look.", "change settings"),
       p("manage_stickers", "Manage emoji and stickers", "Add and remove the custom ones.", "manage emoji"),
       p("view_server_stats", "See server health", "The overview and health screens.", "see server health"),
-      p("view_files", "Browse all uploaded files", "Every stored file, and who uploaded it.", "browse files"),
+      p("view_files", "Browse all uploaded files", "The storage screen: every stored file and who uploaded it. Files from direct messages show without a name.", "browse files"),
       p("delete_files", "Delete uploaded files", "Remove any stored file.", "delete files"),
       p("manage_storage", "Clean up storage", "Clear out files nothing uses any more.", "clean up storage"),
       p("manage_background_tasks", "Run background tasks", "See scheduled jobs and start one by hand.", "run tasks"),

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { jsonResponse, routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
 import type { InstanceHealth } from "../../features/health/types";
@@ -52,131 +52,126 @@ const health = (over: Partial<InstanceHealth> = {}): InstanceHealth => ({
   ...over,
 });
 
-const backend = (value: InstanceHealth | Response = health()) =>
+const backend = (value: InstanceHealth | Response = health(), me: object = owner) =>
   routeFetch({
-    "POST /api/v1/users/profile": { user_data: owner },
+    "POST /api/v1/users/profile": { user_data: me },
     "GET /api/v1/system/server-info": { server_info: { server_id: "x", server_name: "Switchyard", version: "0.9.2", avatar_url: null, banner_url: null } },
     "GET /api/v1/channels/read-history": { unread_counts: {} },
     "POST /api/v1/channels/list/": { channels: [] },
     "GET /api/v1/users/list": { users: [owner] },
     "GET /api/v1/system/health": value instanceof Response ? value : { health: value },
+    "POST /api/v1/background-tasks/run": { status_code: 200 },
   });
 
 const renderPanel = (section: string) => renderWithProviders(<ControlPanelPage />, { route: `/control-panel/${section}`, path: "/control-panel/:section?" });
 
 describe("the Health page", () => {
-  it("shows the instance, its version and uptime, and that it is operational", async () => {
-    backend();
-    renderPanel("health");
+  const well = health({ resources: { cpu: 23.5, memory: 41, disk: 50 } });
 
-    expect(await screen.findByRole("heading", { name: "switchyard.works" })).toBeInTheDocument();
-    expect(screen.getByText(/Pufferblow 0\.9\.2 · up 29d 23h/)).toBeInTheDocument();
-    expect(screen.getByText("Operational")).toBeInTheDocument();
+  it("opens with whether everything works, the version and how long it has run", async () => {
+    backend(well);
+    renderPanel("health");
+    expect(await screen.findByRole("heading", { name: "Everything is working" })).toBeInTheDocument();
+    expect(screen.getByText(/Pufferblow 0\.9\.2, running for 29d 23h/)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Needs attention" })).not.toBeInTheDocument();
   });
 
-  it("says Degraded when the instance says it is", async () => {
-    backend(health({ status: "degraded" }));
+  it("says in plain words what is down, what that means and what the server reported", async () => {
+    backend(health({ status: "degraded", resources: null, checks: { database: { status: "ok", ms: 4, note: "Answering queries" }, storage: { status: "down", ms: 0, note: "The disk is read-only" } } }));
     renderPanel("health");
-    expect(await screen.findByText("Degraded")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Something is not working" })).toBeInTheDocument();
+    const list = within(screen.getByRole("list", { name: "Needs attention" }));
+    expect(list.getByText("Files can't be saved")).toBeInTheDocument();
+    expect(list.getByText(/uploads fail\. The server says: The disk is read-only/)).toBeInTheDocument();
+    expect(list.getByRole("link", { name: "Open storage" })).toHaveAttribute("href", "/control-panel/storage");
   });
 
-  it("shows the headline figures", async () => {
-    backend();
+  it("offers no link to a screen the viewer may not open", async () => {
+    backend(health({ storage_use: { used_bytes: 95, limit_bytes: 100, nearly_full: true } }), { ...owner, roles_ids: ["mod"], resolved_privileges: ["view_server_stats"] });
     renderPanel("health");
-    await screen.findByText("Operational");
-
-    expect(screen.getByText("99.98")).toBeInTheDocument();
-    expect(screen.getByText("88")).toBeInTheDocument(); // p95
-    expect(screen.getByText(/p50 12 ms · SLO 250 ms/)).toBeInTheDocument();
-    expect(screen.getByText("4,021")).toBeInTheDocument();
-    expect(screen.getByText("1 day with trouble")).toBeInTheDocument();
+    expect(await screen.findByText("Storage is nearly full")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open storage" })).not.toBeInTheDocument();
   });
 
   it("draws the 90 days and describes them for a screen reader", async () => {
     backend();
     renderPanel("health");
-    const bar = await screen.findByRole("img", { name: /Uptime over 90 days: 99.98%, 1 day with trouble/ });
+    const bar = await screen.findByRole("img", { name: /Working 99.98% of the time over 90 days\. Trouble on 1 day/ });
     expect(bar.querySelectorAll("span[title]")).toHaveLength(90);
-    expect(bar.querySelector('span[title*="not watched"]')).not.toBeNull();
+    expect(bar.querySelector('span[title*="not running"]')).not.toBeNull();
   });
 
-  it("charts latency and shows the values under the cursor", async () => {
+  it("charts the speed and shows the values under the pointer", async () => {
     backend();
     renderPanel("health");
-    const chart = await screen.findByRole("img", { name: "Request latency over the last day" });
-    expect(chart.querySelectorAll("polyline")).toHaveLength(2);
-
-    const area = chart.closest("div.relative")!;
-    area.getBoundingClientRect = () => ({ left: 0, top: 0, width: 634, height: 200, right: 634, bottom: 200, x: 0, y: 0, toJSON: () => ({}) });
-    fireEvent.mouseMove(area, { clientX: 634 });
-    expect(await screen.findByText(/p95 95 ms · p50 13 ms · 300 requests/)).toBeInTheDocument();
-    fireEvent.mouseLeave(area);
-    await waitFor(() => expect(screen.queryByText(/p95 95 ms/)).not.toBeInTheDocument());
+    const plot = await screen.findByTestId("speed-plot");
+    expect(screen.getByRole("img", { name: /slowest 5% peaked at 95 ms/ }).querySelectorAll("polyline")).toHaveLength(2);
+    expect(screen.queryByText("Feels slow")).not.toBeInTheDocument();
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 644, height: 184, right: 644, bottom: 184, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerMove(plot, { clientX: 644 });
+    expect(await within(plot).findByText("95 ms")).toBeInTheDocument();
+    expect(within(plot).getByText("13 ms")).toBeInTheDocument();
+    fireEvent.pointerLeave(plot);
+    await waitFor(() => expect(within(plot).queryByText("95 ms")).not.toBeInTheDocument());
   });
 
   it("explains an empty chart instead of drawing nothing", async () => {
     backend(health({ latency: { p50: 0, p95: 0, samples: 0, window_seconds: 3600, series: [] } }));
     renderPanel("health");
-    expect(await screen.findByText(/No requests recorded yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/The chart fills in as people use the server/)).toBeInTheDocument();
+    expect(screen.getByText("Nobody has used the server in the last hour.")).toBeInTheDocument();
   });
 
-  it("lists the checks, and can show them as JSON", async () => {
-    backend(health({ checks: { database: { status: "down", ms: 0, note: "connection refused" }, storage: { status: "ok", ms: 0, note: "Writable" } } }));
-    const { user } = renderPanel("health");
-
-    expect(await screen.findByText("connection refused")).toBeInTheDocument();
-    expect(screen.getByText("Down")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "JSON" }));
-    expect(screen.getByText(/"status": "down"/)).toBeInTheDocument();
-  });
-
-  it("shows resources as gauges, and says so when the instance cannot read them", async () => {
-    backend();
+  it("shows how busy the machine is, with amounts when the server sends them", async () => {
+    backend(health({ resources: { cpu: 23.5, memory: 84.2, disk: 91, disk_used_bytes: 91 * 1024 ** 3, disk_total_bytes: 100 * 1024 ** 3 } }));
     const first = renderPanel("health");
-    expect(await screen.findByRole("img", { name: "Disk 91%" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "CPU 23.5%" })).toBeInTheDocument();
+    expect(await screen.findByRole("meter", { name: "Disk" })).toHaveAttribute("aria-valuetext", "91%, 91 GB of 100 GB");
+    expect(screen.getByRole("meter", { name: "Processor" })).toHaveAttribute("aria-valuenow", "24");
+    expect(screen.getByText("The disk is nearly full")).toBeInTheDocument();
     first.unmount();
 
     backend(health({ resources: null }));
     renderPanel("health");
-    expect(await screen.findByText(/can't read its own resource use/)).toBeInTheDocument();
+    expect(await screen.findByText(/can't read how busy its machine is/)).toBeInTheDocument();
   });
 
-  it("lists peers with how recently they were active", async () => {
-    backend();
+  it("sums up the links to other servers and the backups", async () => {
+    backend(health({ deliveries: { waiting: 3, failed: 1 }, backup: { enabled: false, mode: "file", last_at: null, every_hours: 24 } }));
     renderPanel("health");
-    expect(await screen.findByText("@mesh.garden")).toBeInTheDocument();
-    expect(screen.getByText(/2 follows · active 3 min ago/)).toBeInTheDocument();
-    expect(screen.getByText(/5 follows · active Never/)).toBeInTheDocument();
+    expect(await screen.findByText("Linked to 2, 3 messages on the way, 1 given up on")).toBeInTheDocument();
+    expect(screen.getByText("The database is not being copied anywhere")).toBeInTheDocument();
   });
 
-  it("tells the story of an incident, open or resolved", async () => {
+  it("lists the scheduled jobs and runs one", async () => {
+    const jobs = [{ id: "database_backup", enabled: true, running: false, every_minutes: 1440, last_run: null, next_run: null, failing: true, failed_at: new Date(Date.now() - 180_000).toISOString() }];
+    const fetch = backend(health({ jobs }));
+    const { user } = renderPanel("health");
+    expect(await screen.findByText("\"Back up the database\" failed")).toBeInTheDocument();
+    expect(screen.getByText("Failed 3 min ago")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: 'Run "Back up the database" now' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes("/background-tasks/run"))).toBe(true));
+  });
+
+  it("tells the story of what went wrong, open or over", async () => {
     backend(
       health({
         incidents: [
-          { incident_id: "i1", title: "Trouble with database", state: "investigating", body: "Found by the instance's own check", started_at: new Date(Date.now() - 60_000).toISOString(), ended_at: null },
-          { incident_id: "i2", title: "Trouble with voice", state: "resolved", body: "", started_at: new Date(Date.now() - 7_200_000).toISOString(), ended_at: new Date(Date.now() - 3_600_000).toISOString() },
+          { incident_id: "i1", title: "Trouble with database", state: "investigating", body: "", started_at: new Date(Date.now() - 60_000).toISOString(), ended_at: null },
+          { incident_id: "i2", title: "Trouble with voice, storage", state: "resolved", body: "", started_at: new Date(Date.now() - 7_200_000).toISOString(), ended_at: new Date(Date.now() - 3_600_000).toISOString() },
         ],
       }),
     );
     renderPanel("health");
-    expect(await screen.findByText("Trouble with database")).toBeInTheDocument();
-    expect(screen.getByText("Investigating")).toBeInTheDocument();
-    expect(screen.getByText("Resolved")).toBeInTheDocument();
-    expect(screen.getByText(/resolved 1 h ago/)).toBeInTheDocument();
-  });
-
-  it("says plainly when nothing has gone wrong", async () => {
-    backend();
-    renderPanel("health");
-    expect(await screen.findByText("Nothing has gone wrong")).toBeInTheDocument();
+    expect(await screen.findByText("Trouble with the database")).toBeInTheDocument();
+    expect(screen.getByText("Still going on")).toBeInTheDocument();
+    expect(screen.getByText("Trouble with voice and file storage")).toBeInTheDocument();
+    expect(screen.getByText("Lasted an hour")).toBeInTheDocument();
   });
 
   it("shows an error with retry when the health cannot be read", async () => {
     backend(jsonResponse({ error_code: "auth.privilege_denied", message: "no", user_message: "Only admins can do that." }, 403));
     renderPanel("health");
-    expect(await screen.findByText("Couldn't load the instance's health")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't check the server's health")).toBeInTheDocument();
     expect(screen.getByText("Only admins can do that.")).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import {
   Eye,
   Flag,
   Globe,
+  HardDrive,
   Hash,
   Key,
   LayoutDashboard,
@@ -32,7 +33,8 @@ export interface ControlPanelSection {
 
 export const SECTIONS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, description: "How your server is doing at a glance." },
-  { id: "health", label: "Health", icon: Activity, description: "Is everything up, how fast, and what went wrong." },
+  { id: "health", label: "Health", icon: Activity, description: "Whether everything works, how fast it is, and what went wrong before." },
+  { id: "storage", label: "Storage", icon: HardDrive, description: "What people have uploaded, how much room it takes, and what can go." },
   {
     id: "settings",
     label: "Settings",
@@ -90,7 +92,7 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 
 /** How the navigation groups the sections, in order. */
 export const GROUPS: ReadonlyArray<{ name: string; ids: readonly SectionId[] }> = [
-  { name: "Instance", ids: ["overview", "health", "settings", "appearance"] },
+  { name: "Instance", ids: ["overview", "health", "storage", "settings", "appearance"] },
   { name: "Community", ids: ["members", "join-requests", "invites", "channels", "roles", "emoji"] },
   { name: "Federation", ids: ["peers", "relays", "blocklist"] },
   { name: "Safety", ids: ["reports", "blocked-ips", "audit"] },

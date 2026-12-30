@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, badDays, buildChart, dayTone, formatPercent, formatUptime, niceMax, resourceTone, sparkline } from "./format";
+import { ago, badDays, buildChart, dayTone, formatPercent, formatUptime, lasted, niceMax, resourceTone, until } from "./format";
 
 describe("health formatting", () => {
   it("writes uptime with its two biggest units", () => {
@@ -45,6 +45,28 @@ describe("health formatting", () => {
   });
 });
 
+describe("times", () => {
+  const now = Date.parse("2026-10-20T12:00:00Z");
+
+  it("says when something is due", () => {
+    expect(until("2026-10-20T12:05:00Z", now)).toBe("in 5 min");
+    expect(until("2026-10-20T15:00:00Z", now)).toBe("in 3 h");
+    expect(until("2026-10-20T11:59:00Z", now)).toBe("any moment");
+    expect(until(null, now)).toBe("not planned");
+  });
+
+  it("says how long something lasted", () => {
+    const from = "2026-10-20T12:00:00Z";
+    expect(["2026-10-20T12:00:20Z", "2026-10-20T12:12:00Z", "2026-10-20T13:00:00Z", "2026-10-20T15:00:00Z", "2026-10-22T12:00:00Z"].map((to) => lasted(from, to))).toEqual([
+      "a minute",
+      "12 minutes",
+      "an hour",
+      "3 hours",
+      "2 days",
+    ]);
+  });
+});
+
 describe("latency chart", () => {
   const series = [
     { t: 1000, count: 10, p50: 10, p95: 40 },
@@ -80,19 +102,5 @@ describe("latency chart", () => {
   it("copes with no data and with a single point", () => {
     expect(buildChart([], 600, 180).p95).toBe("");
     expect(buildChart([series[0]!], 600, 180).p95.split(",")[0]).toBe("300.0");
-  });
-
-  it("draws a sparkline inside its box", () => {
-    const points = sparkline([1, 5, 3], 120, 32)
-      .split(" ")
-      .map((p) => p.split(",").map(Number) as [number, number]);
-    expect(points).toHaveLength(3);
-    for (const [x, y] of points) {
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x).toBeLessThanOrEqual(120);
-      expect(y).toBeGreaterThanOrEqual(0);
-      expect(y).toBeLessThanOrEqual(32);
-    }
-    expect(sparkline([])).toBe("");
   });
 });
