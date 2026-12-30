@@ -1,27 +1,22 @@
 import { useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Users } from "lucide-react";
+import { Link } from "react-router";
 import { Panel } from "../../components/control-panel/Panel";
+import { ServerCard } from "../../components/server/ServerCard";
 import { ExtensionList } from "../../components/settings/ExtensionList";
-import { PictureUploader } from "../../components/settings/PictureUploader";
-import { Group, Swatches } from "../../components/settings/Pickers";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, ErrorState, Input, LoadingState, SpaceIcon, RadioGroup, RadioGroupItem, Textarea, Label } from "@pufferblow/spines";
+import { Button, ErrorState, Input, LoadingState, RadioGroup, RadioGroupItem, Textarea, Label } from "@pufferblow/spines";
 import { useServerSettingsAdmin } from "../../features/admin/hooks";
 import type { ServerSettingsChange } from "../../features/admin/api";
-import { uploadPicture, type PictureKind } from "../../features/pictures/upload";
-import { serverKeys, useServerInfo } from "../../features/server/hooks";
+import { useServerInfo } from "../../features/server/hooks";
 import { serverIdentityId, serverPictures } from "../../features/server/look";
 import type { JoinMode, ServerInfo } from "../../features/server/types";
-import { ICON_STYLE_CHOICES, SERVER_BANNER_CHOICES, serverLookOf, type ServerLookChoice } from "../../lib/serverLook";
+import { serverLookOf } from "../../lib/serverLook";
 import { classifyAuthError } from "../../utils/authErrors";
 
 const NAME_MAX = 64;
 const DESCRIPTION_MAX = 500;
 const WELCOME_MAX = 500;
-/** The panel's own surface, for the ring around a picked colour. */
-const GROUND = "var(--color-background-secondary)";
 
 const textarea =
   "block w-full resize-none rounded-md border-0 bg-surface-secondary px-3.5 py-3 text-sm leading-normal text-text outline-none placeholder:text-text-muted focus:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]";
@@ -48,41 +43,25 @@ interface Draft {
   name: string;
   description: string;
   welcome: string;
-  look: ServerLookChoice;
 }
 
-/** The server's card with the choices applied as they are made: the same banner and icon the sidebar and the hub draw. */
+/** The server's card with the words applied as they are typed. How it looks is chosen under Appearance. */
 function Preview({ info, draft }: { info: ServerInfo; draft: Draft }) {
   const id = serverIdentityId(info);
-  const look = serverLookOf(id, draft.look);
   const pictures = serverPictures(info);
-  const name = draft.name.trim() || info.server_name;
   return (
-    <article aria-label="Preview of the server" className="w-full overflow-hidden rounded-2xl bg-[#1f1f1f] shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
-      <div className="h-[104px]" style={{ background: pictures.banner ? `url("${pictures.banner}") center / cover` : look.banner("80% 70%") }} />
-      <div className="flex flex-col gap-2.5 px-4 pb-4">
-        <div className="-mt-9 w-fit rounded-[24px] bg-[#1f1f1f] p-1">
-          <SpaceIcon id={id} name={name} src={pictures.avatar} look={{ iconStyle: look.iconStyle, tone: look.tone }} size={72} radius={20} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="m-0 break-words font-display text-xl font-normal leading-[1.1] [overflow-wrap:anywhere]">{name}</h3>
-          <span className="text-sm text-text-tertiary">{id}</span>
-        </div>
-        <p className="m-0 whitespace-pre-wrap break-words text-sm leading-normal text-text-body [overflow-wrap:anywhere]">{draft.description.trim() || "No description yet."}</p>
-        {info.members_count != null && (
-          <span className="flex items-center gap-1.5 text-xs text-text-tertiary">
-            <Users size={13} aria-hidden="true" />
-            {info.members_count} {info.members_count === 1 ? "member" : "members"}
-          </span>
-        )}
-        {draft.welcome.trim() && (
-          <div className="rounded-xl bg-black/35 p-3">
-            <span className="pb-section-label mb-1.5 block">Welcome message</span>
-            <p className="m-0 whitespace-pre-wrap break-words text-sm leading-normal text-text-body [overflow-wrap:anywhere]">{draft.welcome.trim()}</p>
-          </div>
-        )}
-      </div>
-    </article>
+    <ServerCard
+      label="Preview of the server"
+      id={id}
+      name={draft.name.trim() || info.server_name}
+      address={id}
+      look={serverLookOf(id, info.look)}
+      avatar={pictures.avatar}
+      banner={pictures.banner}
+      info={info}
+      description={draft.description.trim() || "No description yet."}
+      welcome={draft.welcome.trim()}
+    />
   );
 }
 
@@ -148,139 +127,6 @@ function GeneralPanel({ info, draft, onDraft }: { info: ServerInfo; draft: Draft
           <FeedbackLine feedback={feedback} />
         </div>
       </form>
-    </Panel>
-  );
-}
-
-// ---- how the server looks
-
-/** True when two looks choose the same things (null and missing are the same: nothing chosen). */
-const sameLook = (a: ServerLookChoice, b: ServerLookChoice) =>
-  (["icon_style", "tone", "tone2", "banner_pattern"] as const).every((key) => (a[key] ?? null) === (b[key] ?? null));
-
-function AppearancePanel({ info, draft, onDraft }: { info: ServerInfo; draft: Draft; onDraft: (change: Partial<Draft>) => void }) {
-  const admin = useServerSettingsAdmin();
-  const { run, loading, feedback } = useSave("Look saved.");
-  const saved = (info.look ?? {}) as ServerLookChoice;
-  const id = serverIdentityId(info);
-  const look = serverLookOf(id, draft.look);
-  const picture = serverPictures(info);
-  const set = (change: ServerLookChoice) => onDraft({ look: { ...draft.look, ...change } });
-  const changed = !sameLook(draft.look, saved);
-  const nothingChosen = Object.values(draft.look).every((v) => v == null);
-  const queryClient = useQueryClient();
-  // A picture is a file, so it goes up on its own and the server's card follows at once.
-  const sendPicture = (kind: PictureKind) => async (file: File, onProgress: (loaded: number, total: number) => void) => {
-    const url = await uploadPicture("server", kind, file, onProgress);
-    if (url) {
-      const fields = kind === "avatar" ? { avatar_url: url, avatar_kind: "image" } : { banner_url: url, banner_kind: "image" };
-      queryClient.setQueryData<ServerInfo>(serverKeys.info, (old) => (old ? { ...old, ...fields } : old));
-    }
-  };
-  const revertPicture = (kind: PictureKind) => () =>
-    admin.appearance.mutateAsync(kind === "avatar" ? { avatar_kind: "identicon" } : { banner_kind: "default" }).then(() => undefined);
-
-  return (
-    <Panel title="Look" description="The icon and banner of the server, drawn the same way in the sidebar, the hub and the invitation. Every choice is from a short list.">
-      <div className="flex flex-col gap-6">
-        <div className="grid gap-6 xl:grid-cols-2">
-          <PictureUploader
-            label="Icon"
-            kind="avatar"
-            current={picture.avatar}
-            custom={picture.avatar !== null}
-            upload={sendPicture("avatar")}
-            revert={revertPicture("avatar")}
-            maxMb={info.max_image_size}
-            hint="It replaces the icon style below in the rail and the sidebar."
-          />
-          <PictureUploader
-            label="Banner"
-            kind="banner"
-            current={picture.banner}
-            custom={picture.banner !== null}
-            upload={sendPicture("banner")}
-            revert={revertPicture("banner")}
-            maxMb={info.max_image_size}
-            hint="It replaces the pattern below behind the server name."
-          />
-        </div>
-        <p className="m-0 text-sm text-text-tertiary">Your own pictures can move: an animated GIF or WebP plays as it is. The choices below are used wherever there is no picture.</p>
-
-        <Group label="Icon style">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {ICON_STYLE_CHOICES.map((choice) => {
-              const selected = look.iconStyle === choice.id;
-              return (
-                <Button variant="plain"
-                  key={choice.id}
-                  type="button"
-                  aria-label={`Icon style: ${choice.label}`}
-                  aria-pressed={selected}
-                  onClick={() => set({ icon_style: choice.id })}
-                  className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-0 bg-surface-secondary p-3 transition-colors hover:bg-surface-tertiary aria-pressed:bg-surface-tertiary aria-pressed:shadow-[0_0_0_2px_var(--color-text)]"
-                >
-                  <SpaceIcon id={id} name={draft.name.trim() || info.server_name} look={{ iconStyle: choice.id, tone: look.tone }} size={52} radius={16} />
-                  <span className="text-xs font-semibold text-text-body">{choice.label}</span>
-                </Button>
-              );
-            })}
-          </div>
-        </Group>
-
-        <div className="grid gap-6 sm:grid-cols-2">
-          <Group label="Colour">
-            <Swatches label="Colour" value={look.tone} ground={GROUND} onChange={(tone) => set({ tone })} />
-          </Group>
-          {look.bannerPattern === "duo" && (
-            <Group label="Second colour">
-              <Swatches label="Second colour" value={look.tone2} ground={GROUND} onChange={(tone2) => set({ tone2 })} />
-            </Group>
-          )}
-        </div>
-
-        <Group label="Banner">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-            {SERVER_BANNER_CHOICES.map((choice) => {
-              const preview = serverLookOf(id, { ...draft.look, banner_pattern: choice.id });
-              return (
-                <Button variant="plain"
-                  key={choice.id}
-                  type="button"
-                  aria-label={`Banner: ${choice.label}`}
-                  aria-pressed={look.bannerPattern === choice.id}
-                  onClick={() => set({ banner_pattern: choice.id })}
-                  className="relative flex h-14 cursor-pointer items-end overflow-hidden rounded-md border-0 p-1.5 text-left aria-pressed:shadow-[0_0_0_2px_var(--color-background-secondary),0_0_0_4px_var(--color-text)]"
-                  style={{ background: preview.banner(choice.id === "crowd" ? undefined : "16% 130%") }}
-                >
-                  <span className="rounded-[5px] bg-black/60 px-1.5 py-[3px] text-xs font-semibold leading-none text-text">{choice.label}</span>
-                </Button>
-              );
-            })}
-          </div>
-        </Group>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            loading={loading}
-            disabled={!changed}
-            onClick={() =>
-              void run(() =>
-                admin.appearance
-                  .mutateAsync({ look: { icon_style: draft.look.icon_style ?? null, tone: draft.look.tone ?? null, tone2: draft.look.tone2 ?? null, banner_pattern: draft.look.banner_pattern ?? null } })
-                  .then(() => undefined),
-              )
-            }
-          >
-            Save look
-          </Button>
-          <Button variant="secondary" disabled={nothingChosen} onClick={() => onDraft({ look: {} })}>
-            Use the default
-          </Button>
-          <FeedbackLine feedback={feedback} />
-        </div>
-        <p className="m-0 text-xs text-text-muted">The default is what the server&rsquo;s address gives it, the same on every client.</p>
-      </div>
     </Panel>
   );
 }
@@ -397,7 +243,6 @@ function Editor({ info }: { info: ServerInfo }) {
     name: info.server_name,
     description: info.server_description ?? "",
     welcome: info.welcome_message ?? "",
-    look: { ...((info.look ?? {}) as ServerLookChoice) },
   }));
   const update = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
 
@@ -405,15 +250,18 @@ function Editor({ info }: { info: ServerInfo }) {
     <div className="grid flex-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-4">
         <GeneralPanel info={info} draft={draft} onDraft={update} />
-        <AppearancePanel info={info} draft={draft} onDraft={update} />
         <LimitsPanel info={info} />
         <FileTypesPanel info={info} />
       </div>
       <div className="flex flex-col gap-3 lg:sticky lg:top-0">
-        <div className="rounded-lg bg-background-secondary p-4">
-          <Preview info={info} draft={draft} />
-        </div>
-        <p className="pb-meta m-0 px-1 text-xs">Members see this card, updating as you choose. It is saved with the Save buttons on the left.</p>
+        <Preview info={info} draft={draft} />
+        <p className="pb-meta m-0 px-1 text-xs">
+          Members see this card under About this server. Its banner, icon and colours are under{" "}
+          <Link to="/control-panel/appearance" className="text-text underline">
+            Appearance
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );
@@ -429,7 +277,6 @@ export function SettingsSection() {
     data.server_description,
     data.welcome_message,
     data.is_private,
-    data.look,
     data.max_message_length,
     data.max_image_size,
     data.max_video_size,

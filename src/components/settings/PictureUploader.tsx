@@ -20,13 +20,15 @@ export interface PictureUploaderProps {
   maxMb?: number | null;
   /** A line under the buttons about where the picture shows. */
   hint?: string;
+  /** Leave the label out of sight where a heading right above already says it. */
+  hideLabel?: boolean;
 }
 
 /**
  * Choosing a picture: a tile showing what is there now (animated ones move), a button or a dropped file
  * to replace it, a progress bar while it goes up, and a way back to the default art.
  */
-export function PictureUploader({ label, kind, current, custom, upload, revert, maxMb, hint }: PictureUploaderProps) {
+export function PictureUploader({ label, kind, current, custom, upload, revert, maxMb, hint, hideLabel }: PictureUploaderProps) {
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
   const [reverting, setReverting] = useState(false);
@@ -77,7 +79,7 @@ export function PictureUploader({ label, kind, current, custom, upload, revert, 
 
   return (
     <div role="group" aria-label={`${label} picture`} className="flex flex-col gap-2.5">
-      <span className="pb-section-label text-text-tertiary">{label}</span>
+      {!hideLabel && <span className="pb-section-label text-text-tertiary">{label}</span>}
       <div className="flex flex-wrap items-center gap-4">
         <div
           data-testid={`${kind}-tile`}

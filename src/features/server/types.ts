@@ -1,3 +1,5 @@
+import type { ServerLookChoice } from "../../lib/serverLook";
+
 export type JoinMode = "open" | "invite" | "request";
 
 /** Public `GET /system/server-info` payload (fields the client uses). */
@@ -21,8 +23,9 @@ export interface ServerInfo {
   /** For all attachments of one message together, in MB. */
   max_total_attachment_size: number | null;
   welcome_message?: string | null;
-  /** How the owner chose the server to look; each part is null until chosen (then it comes from the server id). */
-  look?: { icon_style: string | null; tone: string | null; tone2: string | null; banner_pattern: string | null };
+  /** How the owner chose the server to look; each part is null until chosen. An older server lists only the first four. */
+  look?: ServerLookChoice;
+  creation_date?: string | null;
   allowed_image_types?: string[] | null;
   allowed_video_types?: string[] | null;
   allowed_file_types?: string[] | null;

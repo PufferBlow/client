@@ -18,6 +18,7 @@ import { EmojiSection } from "./EmojiSection";
 import { HealthSection } from "./HealthSection";
 import { PeersSection } from "./PeersSection";
 import { ComingSoon } from "./ListSections";
+import { AppearanceSection } from "./AppearanceSection";
 import { AuditSection } from "./AuditSection";
 import { BlockedIpsSection } from "./BlockedIpsSection";
 import { MembersSection } from "./MembersSection";
@@ -48,6 +49,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <BlocklistSection />;
     case "settings":
       return <SettingsSection />;
+    case "appearance":
+      return <AppearanceSection />;
     case "roles":
       return <RolesSection />;
     case "emoji":
@@ -113,7 +116,7 @@ export function ControlPanelPage() {
     <>
       <aside className="flex w-[244px] shrink-0 flex-col overflow-hidden rounded-lg bg-background-secondary max-md:hidden">
         <div className="flex items-center gap-3 px-3.5 pb-1.5 pt-4">
-          <SpaceIcon id={appearance.id} name={name} src={appearance.avatar} look={{ iconStyle: appearance.look.iconStyle, tone: appearance.look.tone }} size={40} />
+          <SpaceIcon id={appearance.id} name={name} src={appearance.avatar} look={appearance.look.icon} size={40} />
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="pb-panel-header truncate leading-tight">{server?.server_name ?? " "}</span>
             <span className="pb-meta truncate text-xs">
