@@ -126,3 +126,37 @@ button[aria-disabled="true"],
     scrollbar-color: var(--color-border-secondary) transparent;
   }
 }
+
+/* The seek and volume tracks of the video player: a thin line, white up to `--at`, faint up to `--ahead`. */
+.pb-video-track {
+  appearance: none;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.pb-video-track::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #fff var(--at), rgb(255 255 255 / 0.45) var(--at) var(--ahead), rgb(255 255 255 / 0.22) var(--ahead));
+}
+.pb-video-track::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+}
+.pb-video-track::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #fff var(--at), rgb(255 255 255 / 0.45) var(--at) var(--ahead), rgb(255 255 255 / 0.22) var(--ahead));
+}
+.pb-video-track::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}

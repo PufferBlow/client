@@ -1,6 +1,6 @@
-import { LoadingState, Dialog, DialogContent, DialogTitle, Button, Input } from "@pufferblow/spines";
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Download, Forward, Hash, Loader2, Send, X, ZoomIn, ZoomOut } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { LoadingState, Dialog, DialogContent, DialogTitle, Button, fishUrl, Input } from "@pufferblow/spines";
+import { ChevronLeft, ChevronRight, Download, Forward, Hash, Loader2, Play, Send, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChannels } from "../../features/channels/hooks";
 import { hasText } from "../../features/channels/types";
@@ -12,6 +12,8 @@ import { useMyProfile } from "../../features/users/hooks";
 import { displayName, downloadFile, formatBytes } from "../../lib/files";
 import { classifyAuthError } from "../../utils/authErrors";
 import { Avatar } from "../dashboard/Avatar";
+import { PufferLoader } from "./PufferLoader";
+import { VideoPlayer } from "./VideoPlayer";
 
 export interface ViewerItem {
   /** Absolute URL. */
@@ -38,10 +40,14 @@ interface MediaViewerProps {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 5;
 const ZOOM_STEP = 0.5;
-const clampZoom = (value: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
+/** What a click on the picture zooms to. */
+const CLICK_ZOOM = 2.5;
+/** Moving less than this between press and release is a click, not a drag. */
+const CLICK_SLOP = 4;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const toolButton =
-  "grid h-9 w-9 place-items-center rounded-lg border-0 bg-transparent text-white/80 outline-none transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent";
+  "grid size-9 shrink-0 place-items-center rounded-md border-0 bg-transparent text-white/75 outline-none transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent";
 
 function ToolButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
@@ -53,21 +59,129 @@ function ToolButton({ label, onClick, disabled, children }: { label: string; onC
 
 const formatSent = (iso: string) => {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (Number.isNaN(date.getTime())) return "";
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return date.toDateString() === new Date().toDateString() ? `Today at ${time}` : `${date.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}, ${time}`;
 };
 
+interface View {
+  zoom: number;
+  x: number;
+  y: number;
+}
+const FITTED: View = { zoom: MIN_ZOOM, x: 0, y: 0 };
+
+/** An image fitted to the stage. A click zooms in on that spot and back out, the wheel zooms towards the pointer, and a zoomed image can be dragged as far as its edges. */
+function ImageStage({ item, view, onView, stage }: { item: ViewerItem; view: View; onView: (view: View) => void; stage: RefObject<HTMLDivElement | null> }) {
+  const image = useRef<HTMLImageElement>(null);
+  const drag = useRef<{ x: number; y: number; from: View; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const name = displayName(item.filename);
+
+  /** `next`, with the picture kept from being dragged off the stage. */
+  const settle = useCallback(
+    (next: View): View => {
+      const zoom = clamp(next.zoom, MIN_ZOOM, MAX_ZOOM);
+      const [img, box] = [image.current, stage.current];
+      if (zoom === MIN_ZOOM || !img || !box) return zoom === MIN_ZOOM ? FITTED : { ...next, zoom };
+      const roomX = Math.max(0, (img.offsetWidth * zoom - box.clientWidth) / 2);
+      const roomY = Math.max(0, (img.offsetHeight * zoom - box.clientHeight) / 2);
+      return { zoom, x: clamp(next.x, -roomX, roomX), y: clamp(next.y, -roomY, roomY) };
+    },
+    [stage],
+  );
+
+  /** Zoom so that what is under the pointer stays under it. */
+  const zoomAt = useCallback(
+    (zoom: number, clientX: number, clientY: number) => {
+      const box = stage.current?.getBoundingClientRect();
+      if (!box) return;
+      const to = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+      const px = clientX - (box.left + box.width / 2);
+      const py = clientY - (box.top + box.height / 2);
+      const ratio = to / view.zoom;
+      onView(settle({ zoom: to, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio }));
+    },
+    [onView, settle, stage, view],
+  );
+
+  useEffect(() => {
+    const box = stage.current;
+    if (!box) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault(); // a pinch on a trackpad would otherwise zoom the whole page
+      zoomAt(view.zoom * Math.exp(-clamp(e.deltaY, -200, 200) * 0.0025), e.clientX, e.clientY);
+    };
+    box.addEventListener("wheel", onWheel, { passive: false });
+    return () => box.removeEventListener("wheel", onWheel);
+  }, [stage, view.zoom, zoomAt]);
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLImageElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY, from: view, moved: false };
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLImageElement>) => {
+    const start = drag.current;
+    if (!start) return;
+    const [dx, dy] = [e.clientX - start.x, e.clientY - start.y];
+    if (!start.moved && Math.hypot(dx, dy) < CLICK_SLOP) return;
+    start.moved = true;
+    if (view.zoom === MIN_ZOOM) return;
+    setDragging(true);
+    onView(settle({ zoom: view.zoom, x: start.from.x + dx, y: start.from.y + dy }));
+  };
+  const onPointerUp = (e: ReactPointerEvent<HTMLImageElement>) => {
+    const start = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (start && !start.moved) zoomAt(view.zoom === MIN_ZOOM ? CLICK_ZOOM : MIN_ZOOM, e.clientX, e.clientY);
+  };
+
+  if (state === "failed") return (
+      <div className="flex flex-col items-center gap-3">
+        <img src={fishUrl("grumpy", "rose")} alt="" draggable={false} className="size-20" />
+        <p className="m-0 text-sm text-white/70">Couldn&apos;t load {name}.</p>
+      </div>
+    );
+  return (
+    <>
+      {state === "loading" && <PufferLoader className="absolute" />}
+      <img
+        ref={image}
+        src={item.href}
+        alt={item.description || name}
+        title={item.description}
+        draggable={false}
+        onLoad={() => setState("ready")}
+        onError={() => setState("failed")}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          drag.current = null;
+          setDragging(false);
+        }}
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, cursor: view.zoom === MIN_ZOOM ? "zoom-in" : dragging ? "grabbing" : "grab" }}
+        className={`max-h-full max-w-full touch-none select-none object-contain ${dragging ? "" : "transition-transform duration-(--motion-fast)"}`}
+      />
+    </>
+  );
+}
+
 /**
- * Full-screen view of a message's images and videos: step through them, zoom and pan an image,
- * download the file, or forward it to a channel. Escape or the close button leaves it.
+ * Full-screen view of a message's images and videos: step through them, zoom and pan an image, play a video,
+ * download the file, or forward the message. Escape, the close button or a press beside the media leaves it.
  */
 export function MediaViewer({ messageId, items, index, onIndexChange, onClose, author, sentAt }: MediaViewerProps) {
   const item = items[index];
-  const [zoom, setZoom] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const many = items.length > 1;
+  const stage = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>(FITTED);
   const [forwarding, setForwarding] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const isImage = item?.kind === "image";
 
   const go = useCallback(
@@ -77,32 +191,44 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
     [index, items.length, onIndexChange],
   );
 
-  const changeZoom = useCallback((next: number) => {
-    const value = clampZoom(next);
-    setZoom(value);
-    if (value === MIN_ZOOM) setOffset({ x: 0, y: 0 });
+  /** From the buttons and keys: towards the middle, keeping what is in view in view. */
+  const stepZoom = useCallback((step: number) => {
+    setView((v) => {
+      const zoom = clamp(v.zoom + step, MIN_ZOOM, MAX_ZOOM);
+      return zoom === MIN_ZOOM ? FITTED : { zoom, x: (v.x * zoom) / v.zoom, y: (v.y * zoom) / v.zoom };
+    });
   }, []);
 
-  // Each item starts unzoomed and unpanned.
+  // Each item starts fitted.
   const [shownIndex, setShownIndex] = useState(index);
   if (shownIndex !== index) {
     setShownIndex(index);
-    setZoom(1);
-    setOffset({ x: 0, y: 0 });
+    setView(FITTED);
   }
 
   useEffect(() => {
     if (forwarding) return; // the dialog owns the keyboard while it is open
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
-      else if (event.key === "ArrowLeft" && items.length > 1) go(-1);
-      else if (event.key === "ArrowRight" && items.length > 1) go(1);
-      else if (isImage && (event.key === "+" || event.key === "=")) changeZoom(zoom + ZOOM_STEP);
-      else if (isImage && event.key === "-") changeZoom(zoom - ZOOM_STEP);
+      else if (event.target instanceof HTMLInputElement) return; // a slider of the player
+      else if (event.key === "ArrowLeft" && many) go(-1);
+      else if (event.key === "ArrowRight" && many) go(1);
+      else if (isImage && (event.key === "+" || event.key === "=")) stepZoom(ZOOM_STEP);
+      else if (isImage && event.key === "-") stepZoom(-ZOOM_STEP);
+      else if (isImage && event.key === "0") setView(FITTED);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [forwarding, onClose, go, items.length, isImage, changeZoom, zoom]);
+  }, [forwarding, onClose, go, many, isImage, stepZoom]);
+
+  // The pictures either side are fetched ahead, so stepping to them is instant.
+  useEffect(() => {
+    if (!many) return;
+    for (const step of [1, -1]) {
+      const next = items[(index + step + items.length) % items.length];
+      if (next?.kind === "image") new Image().src = next.href;
+    }
+  }, [index, items, many]);
 
   useEffect(() => {
     if (!notice || downloading) return;
@@ -126,53 +252,44 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
       .finally(() => setDownloading(false));
   };
 
-  const startDrag = (event: ReactPointerEvent<HTMLImageElement>) => {
-    if (zoom === MIN_ZOOM) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y };
-  };
-  const moveDrag = (event: ReactPointerEvent<HTMLImageElement>) => {
-    const start = drag.current;
-    if (start) setOffset({ x: start.ox + event.clientX - start.x, y: start.oy + event.clientY - start.y });
-  };
-  const endDrag = () => {
-    drag.current = null;
-  };
-
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       {/* Escape and the arrows are read above, and the window's own title bar stays usable. */}
       <DialogContent
         plain
         aria-describedby={undefined}
-        className="fixed inset-x-0 bottom-0 top-[var(--titlebar-h,0px)] z-50 flex flex-col bg-black/92 text-white"
+        className="fixed inset-x-0 bottom-0 top-[var(--titlebar-h,0px)] z-50 flex flex-col bg-background text-white"
         overlayClassName="top-[var(--titlebar-h,0px)] bg-transparent p-0"
         onEscapeKeyDown={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogTitle className="sr-only">Viewing {name}</DialogTitle>
-      <header className="flex shrink-0 items-center justify-between gap-4 px-5 py-4">
-        <div className="flex min-w-0 items-center gap-3">
+        {/* Above the picture, which may be zoomed past the stage. */}
+        <header className="z-10 flex h-16 shrink-0 items-center gap-3 px-4">
           <Avatar name={author.name} src={author.avatarUrl} size={36} />
-          <div className="min-w-0 leading-tight">
+          <div className="min-w-0 flex-1 leading-snug">
             <p className="m-0 truncate text-sm font-semibold">{author.name}</p>
-            <p className="m-0 truncate text-xs text-white/60">
-              {formatSent(sentAt)}
-              {formatSent(sentAt) && " · "}
-              {name}
-            </p>
+            <p className="m-0 truncate text-xs text-white/60">{[formatSent(sentAt), name].filter(Boolean).join(" · ")}</p>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <div role="toolbar" aria-label="Attachment actions" className="flex items-center gap-0.5 rounded-xl border border-white/15 bg-white/10 p-1">
+          <div role="toolbar" aria-label="Attachment actions" className="flex shrink-0 items-center gap-0.5">
             {isImage && (
               <>
-                <ToolButton label="Zoom in" onClick={() => changeZoom(zoom + ZOOM_STEP)} disabled={zoom >= MAX_ZOOM}>
-                  <ZoomIn size={18} aria-hidden="true" />
-                </ToolButton>
-                <ToolButton label="Zoom out" onClick={() => changeZoom(zoom - ZOOM_STEP)} disabled={zoom <= MIN_ZOOM}>
+                <ToolButton label="Zoom out" onClick={() => stepZoom(-ZOOM_STEP)} disabled={view.zoom <= MIN_ZOOM}>
                   <ZoomOut size={18} aria-hidden="true" />
                 </ToolButton>
+                <Button variant="plain"
+                  type="button"
+                  aria-label={`Zoom ${Math.round(view.zoom * 100)}%, reset`}
+                  title="Fit to window"
+                  onClick={() => setView(FITTED)}
+                  className={`${toolButton} w-12 text-xs tabular-nums max-sm:hidden`}
+                >
+                  {Math.round(view.zoom * 100)}%
+                </Button>
+                <ToolButton label="Zoom in" onClick={() => stepZoom(ZOOM_STEP)} disabled={view.zoom >= MAX_ZOOM}>
+                  <ZoomIn size={18} aria-hidden="true" />
+                </ToolButton>
+                <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-white/15" />
               </>
             )}
             <ToolButton label="Forward" onClick={() => setForwarding(true)}>
@@ -182,90 +299,87 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
               <Download size={18} aria-hidden="true" />
             </ToolButton>
           </div>
-          <Button variant="plain" type="button" aria-label="Close" title="Close" onClick={onClose} className={`${toolButton} border border-white/15 bg-white/10`}>
-            <X size={18} aria-hidden="true" />
-          </Button>
+          <ToolButton label="Close" onClick={onClose}>
+            <X size={20} aria-hidden="true" />
+          </ToolButton>
+        </header>
+
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={stage}
+            className={`flex h-full items-center justify-center overflow-hidden ${many ? "px-16 max-sm:px-2" : "px-4"} ${many ? "" : "pb-6"}`}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) onClose();
+            }}
+          >
+            {isImage ? (
+              <ImageStage key={item.href} item={item} view={view} onView={setView} stage={stage} />
+            ) : (
+              <VideoPlayer
+                key={item.href}
+                src={item.href}
+                label={item.description || name}
+                title={item.description}
+                autoPlay
+                ownsKeyboard={!forwarding}
+                arrowsSeek={!many}
+                maxWidth={many ? "calc(100vw - 128px)" : "calc(100vw - 32px)"}
+                // What is left under the header, and over the row of thumbnails or the margin in its place.
+                maxHeight={`calc(100dvh - var(--titlebar-h, 0px) - ${many ? 144 : 88}px)`}
+              />
+            )}
+          </div>
+          {many && (
+            <>
+              <Button variant="plain" type="button" aria-label="Previous" title="Previous" onClick={() => go(-1)} className={`${toolButton} absolute left-3 top-1/2 size-10 -translate-y-1/2 bg-black/50`}>
+                <ChevronLeft size={22} aria-hidden="true" />
+              </Button>
+              <Button variant="plain" type="button" aria-label="Next" title="Next" onClick={() => go(1)} className={`${toolButton} absolute right-3 top-1/2 size-10 -translate-y-1/2 bg-black/50`}>
+                <ChevronRight size={22} aria-hidden="true" />
+              </Button>
+            </>
+          )}
+          {notice && (
+            <p role="status" className={`absolute bottom-4 left-1/2 m-0 -translate-x-1/2 rounded-md bg-surface-tertiary px-3.5 py-2 text-sm shadow-popover ${notice.tone === "error" ? "text-error-text" : "text-text"}`}>
+              {notice.text}
+            </p>
+          )}
         </div>
-      </header>
 
-      <div
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-16"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) onClose();
-        }}
-        onWheel={(event) => {
-          if (isImage) changeZoom(zoom + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
-        }}
-      >
-        {items.length > 1 && (
-          <Button variant="plain" type="button" aria-label="Previous" title="Previous" onClick={() => go(-1)} className={`${toolButton} absolute left-5 top-1/2 -translate-y-1/2 border border-white/15 bg-white/10`}>
-            <ChevronLeft size={20} aria-hidden="true" />
-          </Button>
+        {many && (
+          <nav aria-label="Attachments" className="z-10 flex h-20 shrink-0 items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+            {items.map((entry, i) => (
+              <Button variant="plain"
+                key={`${i}:${entry.href}`}
+                type="button"
+                aria-label={`Show ${displayName(entry.filename)}`}
+                aria-current={i === index || undefined}
+                onClick={() => onIndexChange(i)}
+                className={`relative size-13 shrink-0 overflow-hidden rounded-md bg-surface-secondary p-0 outline-none transition-opacity first:ml-auto last:mr-auto focus-visible:outline-2 focus-visible:outline-focus ${i === index ? "" : "opacity-50 hover:opacity-100"}`}
+              >
+                {entry.kind === "image" ? (
+                  <img src={entry.href} alt="" className={`h-full w-full object-cover ${i === index ? "rounded-md border-2 border-white" : ""}`} />
+                ) : (
+                  <>
+                    <video src={entry.href} preload="metadata" muted className={`h-full w-full object-cover ${i === index ? "rounded-md border-2 border-white" : ""}`} />
+                    <Play size={16} fill="currentColor" aria-hidden="true" className="absolute inset-0 m-auto drop-shadow" />
+                  </>
+                )}
+              </Button>
+            ))}
+          </nav>
         )}
 
-        {isImage ? (
-          <img
-            key={item.href}
-            src={item.href}
-            alt={item.description || name}
-            title={item.description}
-            draggable={false}
-            onDoubleClick={() => changeZoom(zoom === MIN_ZOOM ? 2 : MIN_ZOOM)}
-            onPointerDown={startDrag}
-            onPointerMove={moveDrag}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
-            style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`, cursor: zoom > MIN_ZOOM ? "grab" : "zoom-in" }}
-            className="max-h-full max-w-full select-none object-contain transition-transform duration-100"
+        {forwarding && (
+          <ForwardDialog
+            messageId={messageId}
+            onClose={() => setForwarding(false)}
+            onForwarded={(recipient) => {
+              setForwarding(false);
+              setNotice({ text: `Forwarded to ${recipient}.`, tone: "info" });
+            }}
           />
-        ) : (
-          <video key={item.href} src={item.href} controls autoPlay aria-label={item.description || name} title={item.description} className="max-h-full max-w-full rounded-lg bg-black" />
         )}
-
-        {items.length > 1 && (
-          <Button variant="plain" type="button" aria-label="Next" title="Next" onClick={() => go(1)} className={`${toolButton} absolute right-5 top-1/2 -translate-y-1/2 border border-white/15 bg-white/10`}>
-            <ChevronRight size={20} aria-hidden="true" />
-          </Button>
-        )}
-      </div>
-
-      {items.length > 1 && (
-        <nav aria-label="Attachments" className="flex shrink-0 items-center justify-center gap-2 px-5 py-4">
-          {items.map((entry, i) => (
-            <Button variant="plain"
-              key={`${i}:${entry.href}`}
-              type="button"
-              aria-label={`Show ${displayName(entry.filename)}`}
-              aria-current={i === index || undefined}
-              onClick={() => onIndexChange(i)}
-              className={`h-12 w-12 overflow-hidden rounded-lg border-2 bg-black p-0 outline-none focus-visible:outline-2 focus-visible:outline-focus ${i === index ? "border-white" : "border-transparent opacity-60 hover:opacity-100"}`}
-            >
-              {entry.kind === "image" ? (
-                <img src={entry.href} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <video src={entry.href} preload="metadata" muted className="h-full w-full object-cover" />
-              )}
-            </Button>
-          ))}
-        </nav>
-      )}
-
-      {notice && (
-        <p role="status" className={`absolute bottom-20 left-1/2 m-0 -translate-x-1/2 rounded-xl border bg-black/85 px-4 py-2 text-sm ${notice.tone === "error" ? "border-error/50 text-error" : "border-white/20 text-white"}`}>
-          {notice.text}
-        </p>
-      )}
-
-      {forwarding && (
-        <ForwardDialog
-          messageId={messageId}
-          onClose={() => setForwarding(false)}
-          onForwarded={(recipient) => {
-            setForwarding(false);
-            setNotice({ text: `Forwarded to ${recipient}.`, tone: "info" });
-          }}
-        />
-      )}
       </DialogContent>
     </Dialog>
   );

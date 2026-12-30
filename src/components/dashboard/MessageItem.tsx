@@ -14,6 +14,7 @@ import { CustomEmoji, Emoji, EmojiText } from "../ui/Emoji";
 import { useCustomEmoji } from "../../features/catalog/customEmojiContext";
 import { LinkEmbed } from "../ui/Embed";
 import { Markdown } from "../ui/Markdown";
+import { clock } from "../../lib/clock";
 import { MediaViewer, type ViewerItem } from "../ui/MediaViewer";
 import { isEmojiOnly } from "../../lib/emoji";
 import { embeddableUrls, parseMarkdown, toPlainText } from "../../lib/markdown";
@@ -219,6 +220,7 @@ const ROW_HEIGHT: Record<number, number> = { 1: 280, 2: 240, 3: 170 };
 function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single: boolean; rowSize: number; onOpen: () => void }) {
   const name = displayName(item.filename);
   const [revealed, setRevealed] = useState(!isSpoilerName(item.filename));
+  const [length, setLength] = useState<number | null>(null);
   const hidden = !revealed;
   // A lone item keeps its own proportions; items sharing a row are cropped to fill it.
   const fill = single ? "block max-h-80 max-w-full" : "block h-full w-full object-cover";
@@ -227,12 +229,23 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
       <img src={item.href} alt={item.description || name} title={item.description} loading="lazy" draggable={false} className={fill} />
     ) : (
       <>
-        <video src={item.href} preload="metadata" muted aria-label={item.description || name} title={item.description} className={`${fill} bg-black`} />
+        <video
+          src={item.href}
+          preload="metadata"
+          muted
+          aria-label={item.description || name}
+          title={item.description}
+          onLoadedMetadata={(e) => setLength(e.currentTarget.duration)}
+          className={`${fill} bg-black`}
+        />
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-black/60 text-white">
-            <Play size={20} fill="currentColor" />
+          <span className="grid size-12 place-items-center rounded-full bg-black/60 text-white">
+            <Play size={20} fill="currentColor" className="translate-x-px" />
           </span>
         </span>
+        {length !== null && Number.isFinite(length) && (
+          <span className="pointer-events-none absolute bottom-2 left-2 rounded-sm bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white">{clock(length)}</span>
+        )}
       </>
     );
 
@@ -245,7 +258,7 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
         type="button"
         aria-label={hidden ? `Spoiler attachment ${name}, select to reveal` : `Open ${name}`}
         onClick={hidden ? () => setRevealed(true) : onOpen}
-        className="relative block h-full w-full cursor-zoom-in border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-focus"
+        className="relative block h-full w-full cursor-pointer border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-focus"
       >
         <span aria-hidden={hidden || undefined} inert={hidden || undefined} className={`block h-full w-full ${hidden ? "pointer-events-none select-none blur-2xl" : ""}`}>
           {media}

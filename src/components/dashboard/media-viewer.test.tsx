@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Message } from "../../features/messages/types";
 import type * as DmsApi from "../../features/dms/api";
@@ -107,9 +107,58 @@ describe("attachment viewer", () => {
     await user.click(screen.getByRole("button", { name: "Open clip.mp4" }));
 
     const viewer = screen.getByRole("dialog", { name: "Viewing clip.mp4" });
-    expect(viewer.querySelector("video")).toHaveAttribute("controls");
+    expect(viewer.querySelector("video")).not.toHaveAttribute("controls"); // the app's own, not the browser's
+    for (const name of ["Play", "Mute", "Full screen"]) expect(within(viewer).getByRole("button", { name })).toBeInTheDocument();
+    expect(within(viewer).getByRole("slider", { name: "Seek" })).toBeInTheDocument();
     expect(within(viewer).queryByRole("button", { name: "Zoom in" })).not.toBeInTheDocument();
     expect(within(viewer).getByRole("button", { name: "Download" })).toBeInTheDocument();
+  });
+
+  it("plays, mutes and changes speed from the player's own controls and keys", async () => {
+    const user = userEvent.setup();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    renderItem([video]);
+    await user.click(screen.getByRole("button", { name: "Open clip.mp4" }));
+    const viewer = screen.getByRole("dialog", { name: "Viewing clip.mp4" });
+    const player = viewer.querySelector("video")!;
+
+    await user.click(within(viewer).getByRole("button", { name: "Play" }));
+    expect(play).toHaveBeenCalledTimes(1);
+    await user.keyboard("k");
+    expect(play).toHaveBeenCalledTimes(2);
+    await user.keyboard("m");
+    expect(player.muted).toBe(true);
+    await user.click(within(viewer).getByRole("button", { name: "Unmute" }));
+    expect(player.muted).toBe(false);
+    await user.click(within(viewer).getByRole("button", { name: /^Speed/ }));
+    expect(player.playbackRate).toBe(1.25);
+    play.mockRestore();
+  });
+
+  it("zooms on a click and back out on the next, but not after a drag", async () => {
+    const user = userEvent.setup();
+    renderItem([image(1)]);
+    await user.click(screen.getByRole("button", { name: "Open pic1.png" }));
+    const picture = within(screen.getByRole("dialog")).getByRole("img", { name: "pic1.png" });
+
+    fireEvent.pointerDown(picture, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(picture, { clientX: 10, clientY: 10 });
+    expect(picture.style.transform).toContain("scale(2.5)");
+    fireEvent.pointerDown(picture, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(picture, { clientX: 60, clientY: 10 });
+    fireEvent.pointerUp(picture, { clientX: 60, clientY: 10 });
+    expect(picture.style.transform).toContain("scale(2.5)");
+    fireEvent.pointerDown(picture, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(picture, { clientX: 10, clientY: 10 });
+    expect(picture.style.transform).toContain("scale(1)");
+  });
+
+  it("says when an image cannot be loaded", async () => {
+    const user = userEvent.setup();
+    renderItem([image(1)]);
+    await user.click(screen.getByRole("button", { name: "Open pic1.png" }));
+    fireEvent.error(within(screen.getByRole("dialog")).getByRole("img", { name: "pic1.png" }));
+    expect(screen.getByText("Couldn't load pic1.png.")).toBeInTheDocument();
   });
 
   it("steps through several attachments with the arrows and the keyboard", async () => {

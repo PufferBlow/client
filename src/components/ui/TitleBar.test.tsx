@@ -42,19 +42,18 @@ describe("TitleBar", () => {
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
-  it("puts search, history and the inbox away once the session has ended", () => {
+  it("puts history and the inbox away once the session has ended", () => {
     desktop("win32");
     setInstanceStatus("signed_out");
     renderWithProviders(<TitleBar />, { route: "/dashboard/friends", path: "*" });
-    expect(screen.queryByRole("button", { name: /Jump to/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
-  it("names the server and offers history and the quick switcher when signed in", async () => {
+  it("names the server and offers history when signed in, with no search bar", async () => {
     desktop("win32");
     renderWithProviders(<TitleBar />, { route: "/dashboard/friends", path: "*" });
     expect(await screen.findByText("Reef")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Jump to/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Jump to/ })).not.toBeInTheDocument();
   });
 });
