@@ -1,4 +1,5 @@
 import { identity, lookOf, type Tone, TONE_HEX } from "@pufferblow/spines";
+import type { MentionDirectory } from "../../lib/mentions";
 import type { UserProfile } from "./types";
 
 /**
@@ -13,4 +14,10 @@ export function nameColour(user: Pick<UserProfile, "user_id" | "username" | "ori
   if (!user.avatar_url) return identity(user.user_id).hex;
   const tone = /\/assets\/avatars\/pb-avatar-[a-z]+-([a-z]+)\./.exec(user.avatar_url)?.[1];
   return tone && Object.hasOwn(TONE_HEX, tone) ? TONE_HEX[tone as Tone] : look.hex;
+}
+
+/** How someone looks beside their messages: their name's font and colour, and the frame of their avatar. */
+export function chatLook(user: Parameters<typeof nameColour>[0]): NonNullable<MentionDirectory["looks"]> extends ReadonlyMap<string, infer Look> ? Look : never {
+  const look = lookOf(user);
+  return { nameFont: look.settings.name_font, nameStyle: look.nameStyle, frame: look.ringSmall, colour: nameColour(user) };
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Panel } from "../../components/control-panel/Panel";
-import { EmptyState, ErrorState, HostPill, LoadingState, Button } from "@pufferblow/spines";
+import { EmptyState, ErrorState, HostPill, LoadingState } from "@pufferblow/spines";
+import { Chip } from "../../components/settings/Pickers";
 import { useInstanceHealth } from "../../features/health/hooks";
 import {
   ago,
@@ -58,11 +59,13 @@ function Kpi({ title, value, unit, spark, tone = "ok", note }: { title: string; 
   );
 }
 
+const troubleDays = (days: InstanceHealth["uptime_days"]) => `${badDays(days)} ${badDays(days) === 1 ? "day" : "days"} with trouble`;
+
 /** One bar per day: white for a good day, amber or red for a bad one, a dim stub when nobody was watching. */
 function UptimeBar({ health }: { health: InstanceHealth }) {
   const days = health.uptime_days;
   return (
-    <div className="flex flex-col gap-2" role="img" aria-label={`Uptime over ${days.length} days: ${formatPercent(health.uptime_percent)}, ${badDays(days)} days with trouble`}>
+    <div className="flex flex-col gap-2" role="img" aria-label={`Uptime over ${days.length} days: ${formatPercent(health.uptime_percent)}, ${troubleDays(days)}`}>
       <div className="flex items-center justify-between gap-2.5">
         <span className={label}>Uptime · {days.length} days</span>
         <span className="text-sm font-semibold">{formatPercent(health.uptime_percent)}</span>
@@ -99,8 +102,7 @@ function LatencyChart({ series }: { series: InstanceHealth["latency"]["series"] 
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <span className={label}>API latency · 24 h</span>
-        <span className="flex gap-3.5 font-mono text-xs text-text-tertiary">
+        <span className="flex gap-3.5 text-xs text-text-tertiary">
           <span className="flex items-center gap-1.5"><span className="h-0.5 w-3.5 bg-text" />p95</span>
           <span className="flex items-center gap-1.5"><span className="w-3.5 border-t-2 border-dashed border-text-muted" />p50</span>
           <span className="flex items-center gap-1.5"><span className="w-3.5 border-t border-dashed border-error" />SLO {SLO_MS} ms</span>
@@ -153,17 +155,18 @@ const STATE: Record<string, { colour: string; label: string }> = {
 function Checks({ checks, health }: { checks: InstanceHealth["checks"]; health: InstanceHealth }) {
   const [json, setJson] = useState(false);
   return (
-    <div className="flex flex-col gap-3.5">
-      <div className="flex items-center justify-between gap-2.5">
-        <span className={label}>Checks</span>
+    <Panel
+      title="Checks"
+      action={
         <div role="group" aria-label="Checks view" className="flex gap-1">
           {([["Checks", false], ["JSON", true]] as const).map(([name, on]) => (
-            <Button variant="plain" key={name} type="button" aria-pressed={json === on} onClick={() => setJson(on)} className={`pb-label-button h-8 rounded-sm border-0 px-3 text-xs ${json === on ? "bg-text text-on-primary" : "bg-surface-tertiary text-text-body hover:bg-active"}`}>
+            <Chip key={name} selected={json === on} onClick={() => setJson(on)}>
               {name}
-            </Button>
+            </Chip>
           ))}
         </div>
-      </div>
+      }
+    >
       {json ? (
         <pre className="m-0 max-h-[340px] overflow-auto rounded-md bg-background p-4 font-mono text-xs leading-relaxed text-text-body">{JSON.stringify({ status: health.status, checks }, null, 2)}</pre>
       ) : (
@@ -184,7 +187,7 @@ function Checks({ checks, health }: { checks: InstanceHealth["checks"]; health: 
           })}
         </ul>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -221,7 +224,7 @@ export function HealthSection() {
       >
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <Kpi title="Uptime · 90 d" value={formatPercent(health.uptime_percent).replace("%", "")} unit="%" tone={health.uptime_percent !== null && health.uptime_percent < 99 ? "warn" : "ok"} note={`${badDays(health.uptime_days)} days with trouble`} />
+            <Kpi title="Uptime · 90 d" value={formatPercent(health.uptime_percent).replace("%", "")} unit="%" tone={health.uptime_percent !== null && health.uptime_percent < 99 ? "warn" : "ok"} note={troubleDays(health.uptime_days)} />
             <Kpi title="API p95" value={String(Math.round(health.latency.p95))} unit="ms" spark={sparkline(p95s)} tone={health.latency.p95 > SLO_MS ? "danger" : "ok"} note={`p50 ${Math.round(health.latency.p50)} ms · SLO ${SLO_MS} ms`} />
             <Kpi title="Requests · 1 h" value={health.latency.samples.toLocaleString()} spark={sparkline(health.latency.series.map((p) => p.count))} note="Health checks not counted" />
             <Kpi title="Up since restart" value={formatUptime(health.uptime_s)} note="Latency starts over with the process" />
@@ -231,12 +234,10 @@ export function HealthSection() {
       </Panel>
 
       <div className="grid gap-3 xl:grid-cols-2">
-        <Panel title="Latency">
+        <Panel title="API latency" description="The last 24 hours.">
           <LatencyChart series={health.latency.series} />
         </Panel>
-        <Panel title="Checks">
-          <Checks checks={health.checks} health={health} />
-        </Panel>
+        <Checks checks={health.checks} health={health} />
         <Panel title="Resources" description="White under 80%, warn from 80%, danger from 90%.">
           {health.resources ? (
             <div className="grid grid-cols-3 gap-2.5">
@@ -266,7 +267,7 @@ export function HealthSection() {
         </Panel>
       </div>
 
-      <Panel title="Incidents" grow>
+      <Panel title="Incidents">
         {incidents.length === 0 ? (
           <EmptyState title="Nothing has gone wrong" description="When the instance's own check finds trouble, it shows up here and clears itself." />
         ) : (

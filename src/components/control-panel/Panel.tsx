@@ -8,29 +8,27 @@ export function Panel({
   action,
   children,
   flush = false,
-  grow = false,
 }: {
-  title: string;
+  /** Left out when it would only repeat the page title. */
+  title?: string;
   description?: string;
   /** Rendered at the right edge of the header (a button or link). */
   action?: ReactNode;
   children: ReactNode;
   /** Drop the body padding, e.g. for a table that should run edge to edge. */
   flush?: boolean;
-  /** Take the height the page has left, so the screen reaches the bottom of the window. */
-  grow?: boolean;
 }) {
   return (
-    <Card asChild padding="none" className={cn("overflow-hidden rounded-lg", grow && "flex flex-1 flex-col")}>
+    <Card asChild padding="none" className={"overflow-hidden rounded-lg"}>
       <section>
         <CardHeader className="px-5 pt-5">
           <div className="min-w-0">
-            <CardTitle className="text-xl">{title}</CardTitle>
-            {description && <CardDescription>{description}</CardDescription>}
+            {title && <CardTitle className="text-xl">{title}</CardTitle>}
+            {description && <CardDescription className={title ? undefined : "mt-0"}>{description}</CardDescription>}
           </div>
           {action}
         </CardHeader>
-        <CardContent className={cn(flush ? "mt-4" : "p-5 pt-4", grow && "flex-1")}>{children}</CardContent>
+        <CardContent className={flush ? "mt-4" : "p-5 pt-4"}>{children}</CardContent>
       </section>
     </Card>
   );
@@ -38,9 +36,9 @@ export function Panel({
 
 export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <Card padding="md" className="rounded-lg border border-border-secondary bg-surface-secondary">
+    <Card padding="md" className="rounded-lg">
       <div className="text-xs font-semibold text-text-muted">{label}</div>
-      <div className="mt-2 font-display text-2xl leading-none">{value}</div>
+      <div className="pb-data-figure mt-2 truncate">{value}</div>
       {hint && <div className="mt-2 text-xs text-text-tertiary">{hint}</div>}
     </Card>
   );

@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Ellipsis } from "lucide-react";
 import { Avatar } from "../../components/dashboard/Avatar";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, EmptyState, ErrorState, Input, LoadingState, Modal, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Checkbox, Label } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, Input, LoadingState, Modal, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Checkbox, Label, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@pufferblow/spines";
 import {
   useModerationAdmin,
   useModerationStates,
@@ -222,7 +223,6 @@ export function MembersSection() {
       <Panel
         title={`${data.length} ${data.length === 1 ? "member" : "members"}`}
         description="Change roles, time someone out, or ban them. Everything is recorded in the audit log."
-        grow
         flush
         action={
           <div className="w-56">
@@ -247,8 +247,8 @@ export function MembersSection() {
               <TableHead scope="col">
                 Roles
               </TableHead>
-              <TableHead scope="col" className="text-right">
-                Actions
+              <TableHead scope="col">
+                <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -262,6 +262,14 @@ export function MembersSection() {
               // The server decides; this only hides what it would refuse (a moderator is removed by the owner alone).
               const staff = (member.roles_ids ?? []).includes("moderator");
               const mayRemove = mayKick && !isOwner && !self && (viewerIsOwner || !staff);
+              const moderate = !isOwner && !self && !removed;
+              const actions: [Action["kind"], string][] = [
+                ...(isOwner ? [] : [["roles", "Change roles…"] as [Action["kind"], string]]),
+                ...(removed && mayKick ? [["reinstate", "Let back in…"] as [Action["kind"], string]] : []),
+                ...(moderate ? [timedOut ? ["clear-timeout", "End timeout…"] : ["timeout", "Time out…"]] as [Action["kind"], string][] : []),
+                ...(moderate && mayRemove ? [["kick", "Remove from server…"] as [Action["kind"], string]] : []),
+                ...(moderate ? [state?.banned ? ["unban", "Unban…"] : ["ban", "Ban…"]] as [Action["kind"], string][] : []),
+              ];
               const act = (kind: Action["kind"]) => setAction({ kind, member });
               return (
                 <TableRow key={member.user_id}>
@@ -292,89 +300,24 @@ export function MembersSection() {
                       )}
                     </span>
                   </TableCell>
-                  <TableCell>
-                    <span className="inline-flex flex-wrap gap-1.5">
-                      {roleNames(member).map((name) => (
-                        <Tag key={name} tone={name.toLowerCase() === "owner" ? "brass" : "neutral"}>
-                          {name}
-                        </Tag>
-                      ))}
-                    </span>
-                  </TableCell>
+                  <TableCell className="text-text-tertiary">{roleNames(member).join(", ")}</TableCell>
                   <TableCell className="text-right">
-                    <span className="inline-flex flex-wrap justify-end gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={`Roles of ${member.username}`}
-                        disabled={isOwner}
-                        onClick={() => act("roles")}
-                      >
-                        Roles
-                      </Button>
-                      {removed && mayKick && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          aria-label={`Let ${member.username} back in`}
-                          onClick={() => act("reinstate")}
-                        >
-                          Let back in
-                        </Button>
-                      )}
-                      {!isOwner && !self && !removed && (
-                        <>
-                          {timedOut ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              aria-label={`End the timeout of ${member.username}`}
-                              onClick={() => act("clear-timeout")}
-                            >
-                              End timeout
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              aria-label={`Time out ${member.username}`}
-                              onClick={() => act("timeout")}
-                            >
-                              Time out
-                            </Button>
-                          )}
-                          {state?.banned ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              aria-label={`Unban ${member.username}`}
-                              onClick={() => act("unban")}
-                            >
-                              Unban
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              aria-label={`Ban ${member.username}`}
-                              onClick={() => act("ban")}
-                            >
-                              Ban
-                            </Button>
-                          )}
-                          {mayRemove && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              aria-label={`Remove ${member.username} from the server`}
-                              onClick={() => act("kick")}
-                            >
-                              Remove
-                            </Button>
-                          )}
-                        </>
-                      )}
-                    </span>
+                    {actions.length > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="plain" type="button" aria-label={`Actions for ${member.username}`} className="ml-auto grid size-8 place-items-center rounded-md border-0 bg-transparent text-text-tertiary hover:bg-surface-tertiary hover:text-text data-[state=open]:bg-surface-tertiary">
+                            <Ellipsis size={18} aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {actions.map(([kind, text]) => (
+                            <DropdownMenuItem key={kind} variant={kind === "ban" || kind === "kick" ? "destructive" : "default"} onSelect={() => act(kind)}>
+                              {text}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </TableCell>
                 </TableRow>
               );

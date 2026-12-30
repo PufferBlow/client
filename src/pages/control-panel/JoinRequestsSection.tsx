@@ -3,7 +3,7 @@ import { Check, X } from "lucide-react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, ErrorState, HostPill, LoadingState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Tabs, TabsList, TabsTrigger, TabsContent } from "@pufferblow/spines";
+import { Button, ErrorState, LoadingState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Tabs, TabsList, TabsTrigger, TabsContent } from "@pufferblow/spines";
 import { useDecideJoinRequest, useJoinRequests, type JoinRequest } from "../../features/admin/access";
 import { classifyAuthError } from "../../utils/authErrors";
 
@@ -27,13 +27,11 @@ export function JoinRequestsSection() {
 
   return (
     <Panel
-      title="Join requests"
       description={
         mode === "request"
           ? "People ask to join; you decide. Someone from another server is let in the next time they check."
           : "Requests only arrive when the server is set to Request to join (Settings, Who can join). Earlier ones are kept here."
       }
-      grow
     >
       <Tabs value={tab} onValueChange={(next) => setTab(next as JoinRequest["status"])} className="flex flex-col gap-4">
         <TabsList aria-label="Request status" className="w-fit rounded-lg bg-background p-1">
@@ -76,7 +74,7 @@ export function JoinRequestsSection() {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold">{request.handle.split("@")[0]}</span>
-                      {request.kind === "federated" && request.home_host ? <HostPill host={request.home_host} /> : <Tag>This server</Tag>}
+                      {request.kind === "federated" && request.home_host ? <span className="text-xs text-text-muted">@{request.home_host}</span> : null}
                     </div>
                   </TableCell>
                   <TableCell className="max-w-[320px] text-text-tertiary">{request.message ?? ""}</TableCell>

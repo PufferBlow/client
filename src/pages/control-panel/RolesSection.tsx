@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Panel, Tag } from "../../components/control-panel/Panel";
+import { Panel } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
 import { Button, ErrorState, Input, LoadingState, RoleBadge, type RoleBadgeData, sameBadge, Checkbox, Label } from "@pufferblow/spines";
@@ -89,11 +89,11 @@ function RoleEditor({ role, privileges, onDone }: { role: Role | null; privilege
         {groups.map(([category, items]) => (
           <fieldset key={category} className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="pb-section-label mb-2 p-0">{label(category)}</legend>
-            <div className="grid gap-1.5 sm:grid-cols-2">
+            <div className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
               {items.map((p) => (
-                <Label key={p.privilege_id} className="flex cursor-pointer items-center gap-2.5 rounded-md bg-surface-secondary px-3 py-2 text-sm text-text-body has-[:disabled]:cursor-default">
+                <Label key={p.privilege_id} className="flex cursor-pointer items-center gap-2.5 py-1 text-sm text-text-body has-[:disabled]:cursor-default">
                   <Checkbox checked={picked.has(p.privilege_id)} disabled={readOnly} onCheckedChange={() => toggle(p.privilege_id)} />
-                  {p.privilege_name}
+                  {label(p.privilege_name)}
                 </Label>
               ))}
             </div>
@@ -151,11 +151,10 @@ export function RolesSection() {
   const editing = selected === NEW ? NEW : (current?.role_id ?? NEW);
 
   return (
-    <div className="grid flex-1 items-stretch gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
       <Panel
         title={`${roles.data.length} ${roles.data.length === 1 ? "role" : "roles"}`}
         description="Built-in roles are fixed; add your own."
-        grow
         action={
           <Button size="sm" onClick={() => setSelected(NEW)}>
             <Plus size={14} aria-hidden="true" />
@@ -171,24 +170,24 @@ export function RolesSection() {
                 aria-pressed={editing === role.role_id}
                 onClick={() => setSelected(role.role_id)}
                 className={`flex w-full items-center gap-3 rounded-lg border-0 px-3 py-2.5 text-left transition-colors ${
-                  editing === role.role_id ? "bg-text text-on-primary" : "bg-surface-secondary text-text-body hover:bg-surface-tertiary"
+                  editing === role.role_id ? "bg-surface-tertiary text-text" : "bg-transparent text-text-body hover:bg-surface-secondary"
                 }`}
               >
                 {role.badge ? <RoleBadge badge={role.badge} size={32} /> : <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center"><span className="size-2 rounded-full bg-text-muted" /></span>}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{role.role_name}</span>
-                  <span className={`block text-xs ${editing === role.role_id ? "text-on-primary/70" : "text-text-muted"}`}>
+                  <span className="block text-xs text-text-muted">
                     {role.user_count} {role.user_count === 1 ? "member" : "members"} · {role.privileges_ids.length} {role.privileges_ids.length === 1 ? "privilege" : "privileges"}
                   </span>
                 </span>
-                {role.is_system && <Tag>Built in</Tag>}
+                {role.is_system && <span className="shrink-0 text-xs text-text-muted">Built in</span>}
               </Button>
             </li>
           ))}
         </ul>
       </Panel>
 
-      <Panel title={editing === NEW ? "New role" : (current?.role_name ?? "Role")} description="Tick what people with this role may do." grow>
+      <Panel title={editing === NEW ? "New role" : (current?.role_name ?? "Role")} description="Tick what people with this role may do.">
         <RoleEditor key={editing} role={editing === NEW ? null : current} privileges={privileges.data} onDone={(id) => setSelected(id)} />
       </Panel>
     </div>

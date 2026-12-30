@@ -13,8 +13,8 @@ import { useServerInfo } from "../../features/server/hooks";
 import { useTypingUsers } from "../../features/typing/store";
 import { useTypingNotifier } from "../../features/typing/useTypingNotifier";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
-import { lookOf, Button } from "@pufferblow/spines";
-import { nameColour } from "../../features/users/nameColour";
+import { Button } from "@pufferblow/spines";
+import { chatLook } from "../../features/users/nameColour";
 import { canMentionEveryone, isServerOwner, shownBadge } from "../../features/users/roles";
 import { EVERYONE, MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
 import { showToast } from "../../lib/toast";
@@ -61,12 +61,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         return role ? [[u.user_id, { name: role.name, badge: role.badge }] as const] : [];
       })),
       avatars: new Map((users ?? []).map((u) => [u.user_id, u.avatar_url ?? null] as const)),
-      looks: new Map(
-        (users ?? []).map((u) => {
-          const look = lookOf(u);
-          return [u.user_id, { nameFont: look.settings.name_font, nameStyle: look.nameStyle, frame: look.ringSmall, colour: nameColour(u) }] as const;
-        }),
-      ),
+      looks: new Map((users ?? []).map((u) => [u.user_id, chatLook(u)] as const)),
     }),
     [users, me?.username, me?.origin_server],
   );

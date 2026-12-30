@@ -45,7 +45,7 @@ const render = () => renderWithProviders(<AccountPickerPage />, { route: "/accou
 describe("the account picker", () => {
   it("shows every saved account with its instance, and a way to add another", () => {
     render();
-    expect(screen.getByRole("heading", { name: "Who's playing?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Choose an account" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "ada on one.example" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "bo on two.example" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Add account/ })).toHaveAttribute("href", "/login?add=1");

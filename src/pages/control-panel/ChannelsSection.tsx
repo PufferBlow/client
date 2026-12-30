@@ -43,7 +43,7 @@ export function ChannelsSection() {
       {data.length === 0 ? (
         <EmptyState title="No channels yet" description="Channels you create will show up here." action={newButton} />
       ) : (
-        <Panel title={`${data.length} ${data.length === 1 ? "channel" : "channels"}`} description="Create, rename or remove channels." action={newButton} flush grow>
+        <Panel title={`${data.length} ${data.length === 1 ? "channel" : "channels"}`} description="Create, rename or remove channels." action={newButton} flush>
           <Table>
             <TableHeader>
               <TableRow>
