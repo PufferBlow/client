@@ -21,6 +21,7 @@ import {
 import { Emoji } from "../ui/Emoji";
 import { Avatar } from "./Avatar";
 import { TypingIndicator } from "./TypingIndicator";
+import { Button, Input, Textarea } from "@pufferblow/spines";
 
 /** One row of the suggestion list: a person to mention or an emoji to insert. */
 type Suggestion = { kind: "mention"; item: Mentionable } | { kind: "emoji"; item: ShortcodeSuggestion };
@@ -328,7 +329,7 @@ export function Composer({
             >
               {choice.kind === "emoji" ? (
                 <>
-                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center text-lg">
+                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center text-base">
                     <Emoji char={choice.item.emoji} size="1.4em" />
                   </span>
                   <span className="min-w-0 truncate font-medium">:{choice.item.name}:</span>
@@ -343,7 +344,7 @@ export function Composer({
                     <Avatar name={choice.item.name} src={choice.item.avatarUrl} seed={choice.item.id} size={24} />
                   )}
                   <span className="min-w-0 truncate font-medium">{choice.item.name}</span>
-                  {choice.item.everyone && <span className="ml-auto shrink-0 text-[12px] text-text-muted">Notify everyone who can read this channel</span>}
+                  {choice.item.everyone && <span className="ml-auto shrink-0 text-xs text-text-muted">Notify everyone who can read this channel</span>}
                 </>
               )}
             </li>
@@ -351,7 +352,7 @@ export function Composer({
         </ul>
       )}
       {error && (
-        <p role="alert" className="mb-1.5 flex items-center gap-1.5 px-1 text-[13px] text-error">
+        <p role="alert" className="mb-1.5 flex items-center gap-1.5 px-1 text-sm text-error">
           <AlertCircle size={14} aria-hidden="true" />
           {error}
         </p>
@@ -361,13 +362,13 @@ export function Composer({
         className="rounded-lg bg-surface-secondary text-text-tertiary transition-shadow duration-(--motion-fast) focus-within:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]"
       >
         {replyingTo && (
-          <div className="flex items-center gap-2 rounded-t-lg border-b border-border-secondary bg-surface-tertiary/50 py-1.5 pl-3.5 pr-2 text-[13px]">
+          <div className="flex items-center gap-2 rounded-t-lg border-b border-border-secondary bg-surface-tertiary/50 py-1.5 pl-3.5 pr-2 text-sm">
             <Reply size={14} aria-hidden="true" className="shrink-0 text-text-muted" />
             <span className="min-w-0 truncate text-text-muted">
               Replying to <span className="font-semibold text-text-secondary">{replyingTo.authorName}</span>
             </span>
             {onCancelReply && (
-              <button
+              <Button variant="plain"
                 type="button"
                 aria-label="Cancel reply"
                 title="Cancel reply (Esc)"
@@ -375,7 +376,7 @@ export function Composer({
                 className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full text-text-muted transition-colors hover:bg-surface-tertiary hover:text-text"
               >
                 <X size={14} />
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -393,7 +394,7 @@ export function Composer({
               ))}
             </ul>
             {tooLarge && maxAttachmentMB !== undefined && (
-              <p role="alert" className="m-0 flex items-center gap-1.5 px-3.5 pb-1 text-[12.5px] text-error">
+              <p role="alert" className="m-0 flex items-center gap-1.5 px-3.5 pb-1 text-xs text-error">
                 <AlertCircle size={13} aria-hidden="true" />
                 {formatBytes(totalBytes)} in total; this server allows {maxAttachmentMB} MB per message.
               </p>
@@ -402,16 +403,16 @@ export function Composer({
           </>
         )}
         <div className="flex items-end gap-3 py-1.75 pl-3 pr-2">
-          <input ref={fileInput} type="file" multiple hidden onChange={handleFiles} />
-          <button
+          <Input variant="plain" ref={fileInput} type="file" multiple hidden onChange={handleFiles} />
+          <Button variant="plain"
             type="button"
             aria-label="Attach files"
             onClick={() => fileInput.current?.click()}
             className="mb-0.75 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-tertiary hover:text-text"
           >
             <Paperclip size={15} />
-          </button>
-          <textarea
+          </Button>
+          <Textarea variant="plain"
             ref={textInput}
             rows={1}
             value={text}
@@ -439,7 +440,7 @@ export function Composer({
             aria-autocomplete="list"
             aria-controls={suggesting ? "composer-mentions" : undefined}
             aria-activedescendant={suggesting ? `composer-mention-${activeMention}` : undefined}
-            className="max-h-[50vh] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-[14.5px] leading-5 text-text outline-none placeholder:text-text-tertiary"
+            className="max-h-[50vh] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-sm leading-5 text-text outline-none placeholder:text-text-tertiary"
           />
           {showCounter && remaining !== null && (
             <span
@@ -450,7 +451,7 @@ export function Composer({
               {remaining}
             </span>
           )}
-          <button
+          <Button variant="plain"
             type="button"
             aria-label="Add emoji"
             aria-haspopup="dialog"
@@ -470,15 +471,15 @@ export function Composer({
             className={`grid h-9 w-9 shrink-0 place-items-center rounded-md transition-colors hover:bg-surface-tertiary hover:text-text ${picker ? "bg-surface-tertiary text-primary" : ""}`}
           >
             <Smile size={18} />
-          </button>
-          <button
+          </Button>
+          <Button variant="plain"
             type="submit"
             aria-label="Send message"
             disabled={!canSend}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-on-primary transition-[opacity,transform] active:scale-95 disabled:opacity-40"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-on-primary transition-[background-color,color,transform] active:scale-95 disabled:bg-transparent disabled:text-text-muted"
           >
             <Send size={16} />
-          </button>
+          </Button>
         </div>
       </form>
       {/* Lives in the space under the field, so it never moves the layout. */}
@@ -502,8 +503,8 @@ export function Composer({
               <span className="grid size-14 place-items-center rounded-full bg-text/15 text-text">
                 <Upload size={26} />
               </span>
-              <p className="m-0 text-[17px] font-bold text-text">Drop to attach</p>
-              <p className="m-0 text-[13px] text-text-muted">The files will be added to your message to {target}.</p>
+              <p className="m-0 text-base font-bold text-text">Drop to attach</p>
+              <p className="m-0 text-sm text-text-muted">The files will be added to your message to {target}.</p>
             </div>
           </div>,
           document.body,
@@ -544,15 +545,15 @@ function AttachmentPreview({
           <FileIcon size={30} className="text-text-muted" aria-hidden="true" />
         )}
         {spoiler && (
-          <span className="absolute rounded-full bg-black/75 px-2.5 py-0.5 text-[10.5px] font-bold tracking-[0.12em] text-white">SPOILER</span>
+          <span className="absolute rounded-full bg-black/75 px-2.5 py-0.5 text-xs font-bold text-white">SPOILER</span>
         )}
       </div>
-      <p className="m-0 mt-1.5 truncate text-[12.5px] text-text-secondary" title={name}>
+      <p className="m-0 mt-1.5 truncate text-xs text-text-secondary" title={name}>
         {name}
       </p>
-      <p className="m-0 text-[11px] text-text-muted">{formatBytes(file.size)}</p>
+      <p className="m-0 text-xs text-text-muted">{formatBytes(file.size)}</p>
       <div className="absolute -right-2 -top-2 flex overflow-hidden rounded-lg border border-border-secondary bg-surface-secondary shadow-popover">
-        <button
+        <Button variant="plain"
           ref={editButton}
           type="button"
           aria-label={`Edit ${name}`}
@@ -562,8 +563,8 @@ function AttachmentPreview({
           className={`${action} ${description ? "text-primary" : ""}`}
         >
           <Pencil size={14} />
-        </button>
-        <button
+        </Button>
+        <Button variant="plain"
           type="button"
           aria-label={spoiler ? `Unmark ${name} as spoiler` : `Mark ${name} as spoiler`}
           aria-pressed={spoiler}
@@ -572,10 +573,10 @@ function AttachmentPreview({
           className={`${action} ${spoiler ? "text-primary" : ""}`}
         >
           {spoiler ? <EyeOff size={14} /> : <Eye size={14} />}
-        </button>
-        <button type="button" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove} className={`${action} hover:text-error`}>
+        </Button>
+        <Button variant="plain" type="button" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove} className={`${action} hover:text-error`}>
           <Trash2 size={14} />
-        </button>
+        </Button>
       </div>
       {editing && <AttachmentEditor anchor={editButton} originalName={displayName(file.name)} describable={kind === "image" || kind === "video"} value={{ name, description }} onSave={onEdit} onClose={() => setEditing(false)} />}
     </li>

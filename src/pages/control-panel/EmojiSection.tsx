@@ -3,7 +3,7 @@ import { Smile, Sticker } from "lucide-react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { Chip } from "../../components/settings/Pickers";
 import { FeedbackLine, type Feedback } from "../../components/settings/SettingsParts";
-import { Button, EmptyState, ErrorState, Input, LoadingState, ProgressBar } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, Input, LoadingState, ProgressBar, Label } from "@pufferblow/spines";
 import { kindOf, type CatalogItem, type CatalogKind } from "../../features/catalog/api";
 import { catalogSrc, useAllCatalog, useCatalogAdmin } from "../../features/catalog/hooks";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -82,27 +82,27 @@ function AddForm({ kind }: { kind: CatalogKind }) {
   return (
     <form
       aria-label={`Add ${emoji ? "an emoji" : "a sticker"}`}
-      className="flex flex-wrap items-end gap-3 rounded-lg bg-surface-secondary p-4"
+      className="flex flex-wrap items-end gap-3 border-b border-border-secondary pb-5"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <button
+      <Button variant="plain"
         type="button"
         aria-label={`Choose a picture for the ${noun}`}
         onClick={() => input.current?.click()}
-        className={`grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-surface-tertiary text-[11px] text-text-muted hover:border-solid ${emoji ? "size-14" : "size-20"}`}
+        className={`grid shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-surface-tertiary text-xs text-text-muted hover:border-solid ${emoji ? "size-14" : "size-20"}`}
       >
         {preview ? <img src={preview} alt="" onLoad={() => URL.revokeObjectURL(preview)} className="size-full object-contain p-1" /> : "Picture"}
-      </button>
-      <input ref={input} type="file" hidden accept={ACCEPT} aria-label={`${emoji ? "Emoji" : "Sticker"} file`} onChange={(e) => choose(e.target.files?.[0])} />
+      </Button>
+      <Input variant="plain" ref={input} type="file" hidden accept={ACCEPT} aria-label={`${emoji ? "Emoji" : "Sticker"} file`} onChange={(e) => choose(e.target.files?.[0])} />
 
-      <label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
+      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-sm text-text-tertiary">
         Name
         <Input aria-label="Name" value={name} maxLength={64} placeholder={emoji ? "Party parrot" : "Big hello"} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className="flex min-w-40 flex-1 flex-col gap-[7px] text-[13px] text-text-tertiary">
+      </Label>
+      <Label className="flex min-w-40 flex-1 flex-col gap-[7px] text-sm text-text-tertiary">
         {emoji ? "Shortcode" : "Shortcode (optional)"}
         <Input
           aria-label="Shortcode"
@@ -114,7 +114,7 @@ function AddForm({ kind }: { kind: CatalogKind }) {
           error={alias !== "" && !ALIAS.test(alias) ? "2 to 32 lowercase letters, digits or underscores." : undefined}
           onChange={(e) => setAlias(e.target.value.toLowerCase())}
         />
-      </label>
+      </Label>
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={!ready} loading={progress !== null}>
@@ -123,7 +123,7 @@ function AddForm({ kind }: { kind: CatalogKind }) {
       </div>
       {progress && <ProgressBar className="basis-full" loaded={progress.loaded} total={progress.total} label={`Uploading the ${noun}`} />}
       <FeedbackLine feedback={feedback} />
-      <p className="pb-meta m-0 basis-full text-[12.5px]">PNG, JPG, WebP or GIF up to {MAX_BYTES / 1024} KB. An animated GIF or WebP plays as it is.</p>
+      <p className="pb-meta m-0 basis-full text-xs">PNG, JPG, WebP or GIF up to {MAX_BYTES / 1024} KB. An animated GIF or WebP plays as it is.</p>
     </form>
   );
 }
@@ -206,7 +206,6 @@ export function EmojiSection() {
     <Panel
       title={current.label}
       description={current.blurb}
-      grow
       action={
         <div role="group" aria-label="Kind" className="flex gap-1.5">
           {KINDS.map((k) => (

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy, Fingerprint, Globe, Home, MessageCircle, MoreHorizontal, Pencil } from "lucide-react";
 import { ContextMenu, type MenuEntry } from "../ui/ContextMenu";
-import { defaultAvatarUrl, type Look, lookOf, type ProfileSettings, RoleTag } from "@pufferblow/spines";
+import { defaultAvatarUrl, type Look, lookOf, type ProfileSettings, RoleTag, Button } from "@pufferblow/spines";
 import { rolesOf } from "../../features/users/roles";
 import { copyToClipboard } from "../../lib/clipboard";
 import { PRESENCE } from "../../features/members/presence";
@@ -75,7 +75,7 @@ function bannerBackground(profile: CardProfile, look: Look): string {
 const sectionBox = "flex flex-col gap-1.5 rounded-lg bg-black/35 p-3";
 /** Role tags on a card before the rest fold into a +N. */
 const MAX_TAGS = 5;
-const sectionLabel = "text-[10px] font-bold uppercase leading-none tracking-[0.14em] text-text-tertiary font-heading";
+const sectionLabel = "text-xs font-semibold leading-none text-text-tertiary ";
 
 /**
  * A person's card: banner, cut-out avatar with its frame, name in the font they chose, handle with
@@ -126,7 +126,7 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
             )}
           </div>
           {large && profile.custom_status && (
-            <div className="relative mr-auto mt-14 min-w-0 max-w-[190px] self-start rounded-lg bg-[#161616] px-3 py-2 text-[13px] leading-snug text-text-body shadow-[0_6px_18px_rgba(0,0,0,0.35)] [overflow-wrap:anywhere]">
+            <div className="relative mr-auto mt-14 min-w-0 max-w-[190px] self-start rounded-lg bg-[#161616] px-3 py-2 text-sm leading-snug text-text-body shadow-[0_6px_18px_rgba(0,0,0,0.35)] [overflow-wrap:anywhere]">
               <span aria-hidden="true" className="absolute -left-[7px] bottom-1 size-2.5 rounded-full bg-[#161616]" />
               <span aria-hidden="true" className="absolute -left-3.5 -bottom-[3px] size-[5px] rounded-full bg-[#161616]" />
               {profile.custom_status}
@@ -142,9 +142,9 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
             >
               {profile.username}
             </h2>
-            {profile.pronouns && <span className="text-[12.5px] text-text-tertiary">{profile.pronouns}</span>}
+            {profile.pronouns && <span className="text-xs text-text-tertiary">{profile.pronouns}</span>}
           </div>
-          <span className="text-[13px] text-text-tertiary">
+          <span className="text-sm text-text-tertiary">
             {profile.username}@{profile.origin_server}
           </span>
         </div>
@@ -157,7 +157,7 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
               </li>
             ))}
             {roles.length > MAX_TAGS && (
-              <li className="inline-flex h-6 items-center rounded-[7px] bg-text/10 px-2 font-heading text-[10.5px] font-bold tracking-[0.12em] text-text-body" title={roles.slice(MAX_TAGS).map((r) => r.name).join(", ")}>
+              <li className="inline-flex h-6 items-center rounded-[7px] bg-text/10 px-2 text-xs font-semibold text-text-body" title={roles.slice(MAX_TAGS).map((r) => r.name).join(", ")}>
                 +{roles.length - MAX_TAGS}
               </li>
             )}
@@ -165,7 +165,7 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
         )}
 
         {!large && profile.custom_status && (
-          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-pill bg-text/10 px-2.5 py-1 text-[12.5px] font-semibold text-text-body">
+          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-pill bg-text/10 px-2.5 py-1 text-xs font-semibold text-text-body">
             <img src={image} alt="" width={14} height={14} className="size-3.5 shrink-0 rounded-full" />
             <span className="min-w-0 break-words">{profile.custom_status}</span>
           </span>
@@ -175,16 +175,16 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
 
         <div className={sectionBox}>
           <span className={sectionLabel}>About me</span>
-          <span className="whitespace-pre-wrap break-words text-[13.5px] leading-normal text-text-body">{profile.about?.trim() || "Nothing here yet."}</span>
+          <span className="whitespace-pre-wrap break-words text-sm leading-normal text-text-body">{profile.about?.trim() || "Nothing here yet."}</span>
           {memberSince && !Number.isNaN(memberSince.getTime()) && (
-            <span className="pb-meta mt-1 text-[11.5px]">Member since {memberSince.toLocaleDateString([], { month: "long", year: "numeric" })}</span>
+            <span className="pb-meta mt-1 text-xs">Member since {memberSince.toLocaleDateString([], { month: "long", year: "numeric" })}</span>
           )}
         </div>
 
         {sections.accounts && (
           <div className={sectionBox}>
             <span className={sectionLabel}>Also on</span>
-            <div className="flex items-center gap-2 text-[13px]">
+            <div className="flex items-center gap-2 text-sm">
               <Home size={13} aria-hidden="true" className="text-text-tertiary" />
               <span className="text-text">{profile.origin_server}</span>
               <span className="ml-auto flex items-center gap-1 text-xs text-text-muted">
@@ -198,26 +198,26 @@ export function ProfileCard({ profile, draft, avatarSrc, size = "large", onMessa
         {(onMessage || onEdit) && (
           <div className="flex gap-2">
             {onMessage && (
-              <button
+              <Button variant="plain"
                 type="button"
                 onClick={onMessage}
-                className="pb-label-button flex h-[34px] flex-1 items-center justify-center gap-2 rounded-[9px] border-0 text-[12px] text-on-primary transition-transform active:scale-[0.97]"
+                className="pb-label-button flex h-[34px] flex-1 items-center justify-center gap-2 rounded-[9px] border-0 text-xs text-on-primary transition-transform active:scale-[0.97]"
                 style={{ background: look.buttonColour }}
               >
                 <MessageCircle size={14} aria-hidden="true" />
                 Message
-              </button>
+              </Button>
             )}
             {onEdit && (
-              <button
+              <Button variant="plain"
                 type="button"
                 onClick={onEdit}
-                className="pb-label-button flex h-[34px] flex-1 items-center justify-center gap-2 rounded-[9px] border-0 text-[12px] text-on-primary transition-transform active:scale-[0.97]"
+                className="pb-label-button flex h-[34px] flex-1 items-center justify-center gap-2 rounded-[9px] border-0 text-xs text-on-primary transition-transform active:scale-[0.97]"
                 style={{ background: look.buttonColour }}
               >
                 <Pencil size={14} aria-hidden="true" />
                 Edit profile
-              </button>
+              </Button>
             )}
             <MoreActions profile={profile} />
           </div>
@@ -237,7 +237,7 @@ function MoreActions({ profile }: { profile: CardProfile }) {
   ];
   return (
     <>
-      <button
+      <Button variant="plain"
         type="button"
         aria-label="More"
         aria-haspopup="menu"
@@ -248,7 +248,7 @@ function MoreActions({ profile }: { profile: CardProfile }) {
         className="grid size-[34px] shrink-0 place-items-center rounded-[9px] border-0 bg-surface-tertiary text-text-body transition-colors hover:text-text"
       >
         <MoreHorizontal size={16} aria-hidden="true" />
-      </button>
+      </Button>
       {at && <ContextMenu x={at.x} y={at.y} entries={entries} label={`Actions for ${profile.username}`} onClose={() => setAt(null)} />}
     </>
   );

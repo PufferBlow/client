@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowRight, KeyRound, Lock, Plus, X } from "lucide-react";
-import { BrandLockup, Button, defaultAvatarUrl } from "@pufferblow/spines";
+import { ArrowRight, Lock, Plus, X } from "lucide-react";
+import { BrandLockup, Button, defaultAvatarUrl, Input } from "@pufferblow/spines";
 import { previewAssetUrl } from "../../features/instance/preview";
 import { listPeople, removeAccount, switchAccount, type Account } from "../../services/accounts";
 import { login } from "../../services/auth";
@@ -67,18 +67,17 @@ export function AccountPickerPage() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col items-center overflow-y-auto bg-[radial-gradient(80%_70%_at_50%_0%,#222222_0%,#121212_60%,#0a0a0a_100%)] px-10 py-7 text-text">
+    <div className="flex h-full w-full flex-col items-center overflow-y-auto bg-background px-10 py-7 text-text">
       <header className="flex w-full items-center justify-between">
         <BrandLockup size={32} />
         {accounts.length > 0 && (
-          <button type="button" aria-pressed={managing} onClick={() => setManaging((m) => !m)} className="text-[13px] text-text-tertiary hover:text-text">
+          <Button variant="plain" type="button" aria-pressed={managing} onClick={() => setManaging((m) => !m)} className="text-sm text-text-tertiary hover:text-text">
             {managing ? "Done" : "Manage accounts"}
-          </button>
+          </Button>
         )}
       </header>
 
-      <p className="pb-section-label mt-14 text-text">Choose an account</p>
-      <h1 className="pb-display mb-10 mt-3 text-5xl">Who&apos;s playing?</h1>
+      <h1 className="pb-display mb-10 mt-14">Choose an account</h1>
 
       <ul className="m-0 flex list-none flex-wrap justify-center gap-5 p-0">
         {accounts.map((account) => {
@@ -86,7 +85,7 @@ export function AccountPickerPage() {
           const needsPassword = !account.snapshot;
           return (
             <li key={account.id} className="relative">
-              <button
+              <Button variant="plain"
                 type="button"
                 onClick={() => void pick(account)}
                 aria-pressed={active}
@@ -104,19 +103,19 @@ export function AccountPickerPage() {
                   )}
                 </span>
                 <span className="text-center leading-snug">
-                  <span className="block truncate font-heading text-[19px] font-semibold">{account.username}</span>
+                  <span className="block truncate text-xl font-semibold">{account.username}</span>
                   <span className="pb-meta block truncate text-xs text-text-tertiary">{account.instance.raw}</span>
                 </span>
-              </button>
+              </Button>
               {managing && (
-                <button
+                <Button variant="plain"
                   type="button"
                   aria-label={`Remove ${account.username} from this device`}
                   onClick={() => void remove(account)}
                   className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-surface-tertiary text-text-body hover:bg-active"
                 >
                   <X size={14} aria-hidden="true" />
-                </button>
+                </Button>
               )}
             </li>
           );
@@ -130,7 +129,7 @@ export function AccountPickerPage() {
               <Plus size={30} aria-hidden="true" />
             </span>
             <span className="text-center leading-snug">
-              <span className="block font-heading text-[19px] font-semibold text-text">Add account</span>
+              <span className="block text-xl font-semibold text-text">Add account</span>
               <span className="text-xs">Any instance</span>
             </span>
           </Link>
@@ -142,7 +141,7 @@ export function AccountPickerPage() {
           <div className="flex items-center gap-2.5">
             <div className="flex h-11 flex-1 items-center gap-2.5 rounded-md bg-surface-secondary px-3.5 text-text-tertiary shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]">
               <Lock size={16} aria-hidden="true" />
-              <input
+              <Input variant="plain"
                 type="password"
                 autoFocus
                 value={password}
@@ -157,9 +156,6 @@ export function AccountPickerPage() {
               Enter
               {!busy && <ArrowRight size={15} aria-hidden="true" />}
             </Button>
-            <Button type="button" variant="secondary" disabled title="Passkeys are not available on this instance yet" aria-label="Use a passkey">
-              <KeyRound size={18} aria-hidden="true" />
-            </Button>
           </div>
           {error && (
             <p role="alert" className="pb-error m-0 px-1">
@@ -169,7 +165,7 @@ export function AccountPickerPage() {
         </form>
       )}
 
-      <p className="pb-meta mt-auto pt-8 text-[12.5px]">Saved accounts stay on this device. Each one signs in on its own instance.</p>
+      <p className="pb-meta mt-auto pt-8 text-xs">Saved accounts stay on this device. Each one signs in on its own instance.</p>
     </div>
   );
 }

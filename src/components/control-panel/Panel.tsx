@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, cn } from "@pufferblow/spines";
 
 /** A titled card, the basic building block of every control panel screen. */
 export function Panel({
@@ -7,39 +8,39 @@ export function Panel({
   action,
   children,
   flush = false,
-  grow = false,
 }: {
-  title: string;
+  /** Left out when it would only repeat the page title. */
+  title?: string;
   description?: string;
   /** Rendered at the right edge of the header (a button or link). */
   action?: ReactNode;
   children: ReactNode;
   /** Drop the body padding, e.g. for a table that should run edge to edge. */
   flush?: boolean;
-  /** Take the height the page has left, so the screen reaches the bottom of the window. */
-  grow?: boolean;
 }) {
   return (
-    <section className={`overflow-hidden rounded-lg bg-background-secondary ${grow ? "flex flex-1 flex-col" : ""}`}>
-      <header className="flex items-start justify-between gap-4 px-5 pb-0 pt-5">
-        <div className="min-w-0">
-          <h2 className="pb-title m-0 text-xl">{title}</h2>
-          {description && <p className="m-0 mt-1 text-[13px] text-text-tertiary">{description}</p>}
-        </div>
-        {action}
-      </header>
-      <div className={`${flush ? "mt-4" : "p-5 pt-4"} ${grow ? "flex-1" : ""}`}>{children}</div>
-    </section>
+    <Card asChild padding="none" className={"overflow-hidden rounded-lg"}>
+      <section>
+        <CardHeader className="px-5 pt-5">
+          <div className="min-w-0">
+            {title && <CardTitle className="text-xl">{title}</CardTitle>}
+            {description && <CardDescription className={title ? undefined : "mt-0"}>{description}</CardDescription>}
+          </div>
+          {action}
+        </CardHeader>
+        <CardContent className={flush ? "mt-4" : "p-5 pt-4"}>{children}</CardContent>
+      </section>
+    </Card>
   );
 }
 
 export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="rounded-lg border border-border-secondary bg-surface-secondary p-4">
-      <div className="font-heading text-[11.5px] font-semibold uppercase tracking-[0.12em] text-text-muted">{label}</div>
-      <div className="mt-2 font-display text-[32px] leading-none">{value}</div>
+    <Card padding="md" className="rounded-lg">
+      <div className="text-xs font-semibold text-text-muted">{label}</div>
+      <div className="pb-data-figure mt-2 truncate">{value}</div>
       {hint && <div className="mt-2 text-xs text-text-tertiary">{hint}</div>}
-    </div>
+    </Card>
   );
 }
 
@@ -51,9 +52,5 @@ export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?
     green: "bg-success/15 text-success",
     red: "bg-error/15 text-error",
   } as const;
-  return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 font-heading text-[10.5px] font-semibold uppercase tracking-[0.1em] ${tones[tone]}`}>
-      {children}
-    </span>
-  );
+  return <Badge className={cn("h-auto gap-0 py-0.5 text-xs font-semibold", tones[tone])}>{children}</Badge>;
 }

@@ -1,8 +1,8 @@
-import { HostPill, lookOf, RoleBadge, SkeletonRow } from "@pufferblow/spines";
+import { lookOf, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { groupByRole } from "../../features/members/groups";
-import { PRESENCE } from "../../features/members/presence";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
+import { nameColour } from "../../features/users/nameColour";
 import type { UserProfile } from "../../features/users/types";
 import { useProfileCard } from "../profile/profileCardContext";
 import { shownBadge } from "../../features/users/roles";
@@ -13,12 +13,17 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
   const profileCard = useProfileCard();
   const look = lookOf(member);
   const offline = member.status === "offline";
+  const colour = offline ? undefined : nameColour(member);
   const customFont = look.settings.name_font !== "barlow";
   const badge = shownBadge(member);
+  // Local people show no host; remote ones always do. It goes under the name, which needs the whole row to be readable.
+  const remoteHost = home && member.origin_server && member.origin_server !== home ? member.origin_server : undefined;
+  // The dot on the avatar already says who is online, so only what it cannot say is written out.
+  const detail = [member.custom_status, remoteHost && `@${remoteHost}`].filter(Boolean).join(" · ");
 
   return (
     <li>
-      <button
+      <Button variant="plain"
         type="button"
         aria-label={`View ${member.username}'s profile`}
         onClick={(e) => {
@@ -32,17 +37,19 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
           <div className="flex items-center gap-1.5">
             <span
               className={`truncate text-sm font-semibold ${offline ? "text-text-muted" : "text-text-body"}`}
-              style={customFont ? { font: look.nameStyle.fontSmall, letterSpacing: look.nameStyle.letterSpacing, textTransform: look.nameStyle.textTransform } : undefined}
+              style={customFont ? { color: colour, font: look.nameStyle.fontSmall, letterSpacing: look.nameStyle.letterSpacing, textTransform: look.nameStyle.textTransform } : { color: colour }}
             >
               {member.username}
             </span>
             {badge && <RoleBadge badge={badge.badge} size={20} label={badge.name} />}
-            {/* Local people show no host; remote ones always do. */}
-            {home && member.origin_server && member.origin_server !== home && <HostPill host={member.origin_server} />}
           </div>
-          <div className="pb-meta truncate text-[11.5px]">{member.custom_status || PRESENCE[member.status].label}</div>
+          {detail && (
+            <div className="pb-meta truncate" title={detail}>
+              {detail}
+            </div>
+          )}
         </div>
-      </button>
+      </Button>
     </li>
   );
 }
@@ -71,7 +78,7 @@ export function MemberList() {
   const groups = useMemo(() => groupByRole(users ?? []), [users]);
 
   return (
-    <aside aria-label="Members" className="w-60 shrink-0 overflow-y-auto rounded-lg bg-surface px-2.5 py-3 max-lg:fixed max-lg:inset-y-2 max-lg:right-2 max-lg:z-20 max-lg:shadow-modal">
+    <aside aria-label="Members" className="w-60 shrink-0 overflow-y-auto rounded-lg bg-background-secondary px-2.5 py-3 max-lg:fixed max-lg:inset-y-2 max-lg:right-2 max-lg:z-20 max-lg:shadow-modal">
       {isPending ? (
         <div role="status" className="flex flex-col pt-2" aria-busy="true">
           <span className="sr-only">Loading members…</span>
@@ -79,7 +86,7 @@ export function MemberList() {
             <SkeletonRow key={i} index={i} avatar={32} />
           ))}
         </div>
-      ) : error ? (
+      ) : error && !users ? (
         <p className="pb-error px-2 pt-2">Couldn&apos;t load members.</p>
       ) : (
         <>

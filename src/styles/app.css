@@ -1,6 +1,7 @@
 @import "@fontsource/marcellus/400.css";
 @import "@fontsource/barlow/400.css";
 @import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
 @import "@fontsource/barlow/700.css";
 @import "@fontsource/barlow-condensed/600.css";
 @import "@fontsource/jetbrains-mono/latin-400.css";
@@ -25,7 +26,6 @@ body {
 }
 
 * {
-  scrollbar-color: var(--color-border-secondary) transparent;
   box-sizing: border-box;
 }
 
@@ -59,6 +59,15 @@ audio {
   user-drag: none;
 }
 
+/* Hover answers at once, as it does in a desktop app; only leaving fades. */
+button:hover,
+a:hover,
+[role="button"]:hover,
+[role="menuitem"]:hover,
+[role="option"]:hover {
+  transition-duration: 0s;
+}
+
 button,
 [role="button"],
 summary,
@@ -73,9 +82,13 @@ button[aria-disabled="true"],
   cursor: not-allowed;
 }
 
+/*
+ * Thin scrollbars with no track, seen only while the pointer is over what scrolls. Only Chromium reads the
+ * ::-webkit- rules, and only while `scrollbar-color` is unset, so the standard properties are for the others.
+ */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 /* No stepper arrows at the ends of a scrollbar: the thumb and the wheel are enough. */
@@ -85,15 +98,31 @@ button[aria-disabled="true"],
   height: 0;
 }
 
-::-webkit-scrollbar-track {
-  background: var(--color-background-secondary);
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+}
+
+*:hover::-webkit-scrollbar-thumb {
   background: var(--color-border-secondary);
-  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-border);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  *:hover {
+    scrollbar-color: var(--color-border-secondary) transparent;
+  }
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Globe, KeyRound, Lock, UserCheck, Users } from "lucide-react";
-import { Button, Input, Modal, SpaceIcon } from "@pufferblow/spines";
+import { Button, Input, Modal, SpaceIcon, Label } from "@pufferblow/spines";
 import { previewAssetUrl, useDebounced, useInstancePreview } from "../../features/instance/preview";
 import type { JoinMode, ServerInfo } from "../../features/server/types";
 import { homeOf, listAccounts, switchAccount } from "../../services/accounts";
@@ -40,15 +40,15 @@ function ServerCard({ instance, info }: { instance: InstanceConfig; info: Server
         size={48}
       />
       <div className="min-w-0 flex-1 leading-snug">
-        <div className="truncate text-[15px] font-semibold">{info.server_name}</div>
-        <div className="truncate text-[12.5px] text-text-muted">{instance.raw}</div>
+        <div className="truncate text-base font-semibold">{info.server_name}</div>
+        <div className="truncate text-xs text-text-muted">{instance.raw}</div>
         {info.server_description && (
-          <p className="m-0 mt-1 line-clamp-2 text-[13px] text-text-tertiary">
+          <p className="m-0 mt-1 line-clamp-2 text-sm text-text-tertiary">
             {info.server_description}
           </p>
         )}
         {(members || online) && (
-          <p className="m-0 mt-1 flex items-center gap-1.5 text-[12px] text-text-muted">
+          <p className="m-0 mt-1 flex items-center gap-1.5 text-xs text-text-muted">
             <Users size={12} aria-hidden="true" />
             {members && `${members} ${info.members_count === 1 ? "member" : "members"}`}
             {members && online && " · "}
@@ -143,7 +143,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
         description={`${sent} asks a moderator to approve new people.`}
         footer={<Button onClick={onClose}>Done</Button>}
       >
-        <p className="m-0 text-[13.5px] text-text-tertiary">
+        <p className="m-0 text-sm text-text-tertiary">
           It is in your server list, marked as waiting. When a moderator approves it you can open it
           from there.
         </p>
@@ -160,8 +160,8 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
       description="Join with your account. Nothing new is created on the server."
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-text-secondary">Server address</span>
+        <Label className="flex flex-col gap-1.5">
+          <span className="text-sm text-text-secondary">Server address</span>
           <Input
             value={address}
             onChange={(e) => {
@@ -177,14 +177,14 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
             autoCapitalize="none"
             spellCheck={false}
           />
-        </label>
+        </Label>
 
-        {instance && settling && <p className="m-0 text-[13px] text-text-muted">Looking…</p>}
+        {instance && settling && <p className="m-0 text-sm text-text-muted">Looking…</p>}
         {instance && !settling && preview.isPending && (
-          <p className="m-0 text-[13px] text-text-muted">Looking for that server…</p>
+          <p className="m-0 text-sm text-text-muted">Looking for that server…</p>
         )}
         {instance && !settling && preview.isError && (
-          <p role="alert" className="m-0 text-[13px] text-error-text">
+          <p role="alert" className="m-0 text-sm text-error-text">
             Couldn&apos;t find a Pufferblow server at {instance.raw}. Check the address.
           </p>
         )}
@@ -193,14 +193,14 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
           <>
             <ServerCard instance={instance} info={info} />
             {ownServer ? (
-              <p className="m-0 text-[13px] text-text-tertiary">That is your own server.</p>
+              <p className="m-0 text-sm text-text-tertiary">That is your own server.</p>
             ) : alreadyJoined ? (
-              <p className="m-0 text-[13px] text-text-tertiary">
+              <p className="m-0 text-sm text-text-tertiary">
                 You have already joined it (or asked to). It is in your server list.
               </p>
             ) : (
               <>
-                <p className="m-0 flex items-start gap-2 text-[13px] text-text-tertiary">
+                <p className="m-0 flex items-start gap-2 text-sm text-text-tertiary">
                   <AccessIcon size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>
                     <b className="font-semibold text-text-body">{ACCESS[mode].label}.</b>{" "}
@@ -208,8 +208,8 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
                   </span>
                 </p>
                 {mode !== "open" && (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
+                  <Label className="flex flex-col gap-1.5">
+                    <span className="flex items-center gap-1.5 text-sm text-text-secondary">
                       <KeyRound size={13} aria-hidden="true" />
                       {needsCode ? "Invitation code" : "Invitation code (optional)"}
                     </span>
@@ -221,11 +221,11 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
                       autoCapitalize="characters"
                       spellCheck={false}
                     />
-                  </label>
+                  </Label>
                 )}
                 {mode === "request" && (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-[13px] text-text-secondary">
+                  <Label className="flex flex-col gap-1.5">
+                    <span className="text-sm text-text-secondary">
                       Note for the moderators (optional)
                     </span>
                     <Input
@@ -235,7 +235,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
                       aria-label="Note for the moderators"
                       placeholder="Who you are, who sent you"
                     />
-                  </label>
+                  </Label>
                 )}
               </>
             )}
@@ -243,7 +243,7 @@ export function AddServerDialog({ onClose }: { onClose: () => void }) {
         )}
 
         {error && (
-          <div role="alert" className="flex flex-col gap-2 text-[13px] text-error-text">
+          <div role="alert" className="flex flex-col gap-2 text-sm text-error-text">
             <p className="m-0">{error.message}</p>
             {error.expired && (
               <Button

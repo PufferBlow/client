@@ -1,5 +1,6 @@
 import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { AlertCircle, Eye, EyeOff, Lock } from "lucide-react";
+import { Switch as SwitchControl, Button, Input, Label } from "@pufferblow/spines";
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "className"> {
   label: string;
@@ -22,14 +23,14 @@ export const AuthField = forwardRef<HTMLInputElement, FieldProps>(
 
     return (
       <div className="flex flex-col gap-[7px]">
-        <div className="flex items-baseline justify-between text-[13px] text-text-tertiary">
-          <label htmlFor={inputId}>{label}</label>
+        <div className="flex items-baseline justify-between text-sm text-text-tertiary">
+          <Label htmlFor={inputId}>{label}</Label>
           {labelAside}
         </div>
         {/* A raised field; focus is a 2px white ring offset by 2, an error a 1px inset line in the danger colour. */}
         <div
           className={[
-            "flex h-11 items-center gap-2.5 rounded-md pl-3.5 pr-2 text-[15px] text-text-tertiary transition-shadow duration-(--motion-fast)",
+            "flex h-11 items-center gap-2.5 rounded-md pl-3.5 pr-2 text-base text-text-tertiary transition-shadow duration-(--motion-fast)",
             onCard ? "bg-surface-tertiary" : "bg-surface-secondary",
             error
               ? "shadow-[inset_0_0_0_1px_var(--color-error)] focus-within:shadow-[inset_0_0_0_1px_var(--color-error),0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]"
@@ -39,7 +40,7 @@ export const AuthField = forwardRef<HTMLInputElement, FieldProps>(
           ].join(" ")}
         >
           {icon}
-          <input
+          <Input variant="plain"
             ref={ref}
             id={inputId}
             aria-invalid={error ? true : undefined}
@@ -77,7 +78,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>((p
       type={visible ? "text" : "password"}
       icon={<Lock size={16} aria-hidden="true" />}
       trailing={
-        <button
+        <Button variant="plain"
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
@@ -85,7 +86,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>((p
           className="grid h-8 w-8 place-items-center rounded-sm text-text-tertiary transition-colors hover:bg-hover hover:text-text"
         >
           {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
+        </Button>
       }
     />
   );
@@ -110,23 +111,10 @@ interface SwitchProps {
 
 export function Switch({ checked, onChange, children }: SwitchProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="flex items-center gap-2.5 text-left text-sm text-text-tertiary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
-    >
-      <span className={["relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-surface-tertiary"].join(" ")}>
-        <span
-          className={[
-            "absolute top-0.5 h-4 w-4 rounded-full transition-[left,transform] duration-(--motion-base) ease-(--motion-ease-out)",
-            checked ? "left-[18px] bg-on-primary" : "left-0.5 bg-text-muted",
-          ].join(" ")}
-        />
-      </span>
+    <Label className="flex cursor-pointer items-center gap-2.5 text-sm text-text-tertiary">
+      <SwitchControl checked={checked} onCheckedChange={onChange} />
       {children}
-    </button>
+    </Label>
   );
 }
 

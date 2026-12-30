@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Flame } from "lucide-react";
+import { Shuffle } from "lucide-react";
 import { ProfileCard } from "../../components/profile/ProfileCard";
 import { PictureUploader } from "../../components/settings/PictureUploader";
 import { Chip, Group, Swatches } from "../../components/settings/Pickers";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { BANNER_CHOICES, bannerCss, Button, CARD_THEMES, DEFAULT_SETTINGS, EXPRESSIONS, fishUrl, FRAMES, LIMITS, lookOf, MOTIONS, NAME_FONTS, type ProfileSettings, randomSettings, type SectionName, settingsOf, settingsPatch } from "@pufferblow/spines";
+import { BANNER_CHOICES, bannerCss, Button, CARD_THEMES, DEFAULT_SETTINGS, EXPRESSIONS, fishUrl, FRAMES, LIMITS, lookOf, MOTIONS, NAME_FONTS, type ProfileSettings, randomSettings, type SectionName, settingsOf, settingsPatch, Input, Textarea } from "@pufferblow/spines";
 import { PRESENCE } from "../../features/members/presence";
 import { uploadPicture, type PictureKind } from "../../features/pictures/upload";
 import { updateAbout, updateAppearance, updateProfileText, updateStatus } from "../../features/users/api";
@@ -30,7 +30,7 @@ const SECTIONS: ReadonlyArray<{ id: SectionName; label: string }> = [
 ];
 
 const inputClass =
-  "h-10 min-w-0 rounded-md border-0 bg-surface-tertiary px-3 text-[14.5px] text-text outline-none placeholder:text-text-muted focus:shadow-[0_0_0_2px_var(--color-surface-secondary),0_0_0_4px_var(--color-text)]";
+  "h-10 min-w-0 rounded-md border-0 bg-surface-tertiary px-3 text-sm text-text outline-none placeholder:text-text-muted focus:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]";
 
 /**
  * Your card, your colours: every setting is a choice from a short list, with the card beside it
@@ -107,15 +107,15 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
 
   return (
     <section aria-label="Customize your profile" className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="flex flex-col gap-6 rounded-lg bg-surface-secondary p-5">
+      <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h2 className="pb-title m-0 text-[22px]">Edit profile</h2>
-            <p className="pb-meta m-0 mt-1 text-[13px]">The one place you get to paint. Everyone sees it, on any instance.</p>
+            <h2 className="pb-title m-0 text-xl">Edit profile</h2>
+            <p className="pb-meta m-0 mt-1 text-sm">Everyone sees this, on any instance.</p>
           </div>
           <div className="flex gap-1.5">
-            <Button size="sm" onClick={() => setDraft((d) => randomSettings(d))}>
-              <Flame size={13} aria-hidden="true" />
+            <Button size="sm" variant="secondary" onClick={() => setDraft((d) => randomSettings(d))}>
+              <Shuffle size={13} aria-hidden="true" />
               Surprise me
             </Button>
             <Button size="sm" variant="secondary" onClick={reset}>
@@ -124,23 +124,23 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
           </div>
         </div>
 
-        <div className="grid items-start gap-x-8 gap-y-6 2xl:grid-cols-2">
+        <div className="grid items-start gap-x-8 gap-y-6">
         <Group label="Identity">
           <div className="grid grid-cols-[minmax(0,1fr)_140px] gap-2">
-            <input aria-label="Custom status" className={inputClass} value={customStatus} maxLength={LIMITS.custom_status} placeholder="Custom status" onChange={(e) => setCustomStatus(e.target.value)} />
-            <input aria-label="Pronouns" className={inputClass} value={pronouns} maxLength={LIMITS.pronouns} placeholder="Pronouns" onChange={(e) => setPronouns(e.target.value)} />
+            <Input variant="plain" aria-label="Custom status" className={inputClass} value={customStatus} maxLength={LIMITS.custom_status} placeholder="Custom status" onChange={(e) => setCustomStatus(e.target.value)} />
+            <Input variant="plain" aria-label="Pronouns" className={inputClass} value={pronouns} maxLength={LIMITS.pronouns} placeholder="Pronouns" onChange={(e) => setPronouns(e.target.value)} />
           </div>
           <div className="relative">
-            <textarea
+            <Textarea variant="plain"
               aria-label="About me"
               value={about}
               maxLength={ABOUT_MAX}
               rows={4}
               placeholder="About me"
               onChange={(e) => setAbout(e.target.value)}
-              className="block w-full resize-none rounded-md border-0 bg-surface-tertiary px-3 pb-6 pt-2.5 text-[14.5px] leading-[1.45] text-text outline-none placeholder:text-text-muted focus:shadow-[0_0_0_2px_var(--color-surface-secondary),0_0_0_4px_var(--color-text)]"
+              className="block w-full resize-none rounded-md border-0 bg-surface-tertiary px-3 pb-6 pt-2.5 text-sm leading-[1.45] text-text outline-none placeholder:text-text-muted focus:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]"
             />
-            <span aria-hidden="true" className="absolute bottom-2 right-2.5 font-mono text-[11px] text-text-muted">
+            <span aria-hidden="true" className="absolute bottom-2 right-2.5 font-mono text-xs text-text-muted">
               {about.length}/{ABOUT_MAX}
             </span>
           </div>
@@ -157,20 +157,20 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
         />
 
         {profile.avatar_kind !== "image" && (
-          <Group label="Avatar">
+          <Group label="Default avatar">
             <div className="flex flex-wrap gap-2">
               {EXPRESSIONS.map((expression) => (
-                <button
+                <Button variant="plain"
                   key={expression}
                   type="button"
                   aria-label={`Face: ${expression}`}
                   aria-pressed={look.expression === expression}
                   title={expression}
                   onClick={() => set("expression", expression)}
-                  className="cursor-pointer rounded-full border-0 bg-transparent p-0 aria-pressed:shadow-[0_0_0_3px_var(--color-surface-secondary),0_0_0_5px_var(--color-text)]"
+                  className="cursor-pointer rounded-full border-0 bg-transparent p-0 aria-pressed:shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-text)]"
                 >
                   <img src={fishUrl(expression, look.tone)} alt="" width={40} height={40} className="block size-10" />
-                </button>
+                </Button>
               ))}
             </div>
           </Group>
@@ -229,22 +229,22 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
         />
 
         {profile.banner_kind !== "image" && (
-          <Group label="Banner">
+          <Group label="Default banner">
             <div className="grid grid-cols-3 gap-2">
               {BANNER_CHOICES.map((b) => {
                 const selected = look.bannerPattern === b.id;
                 return (
-                  <button
+                  <Button variant="plain"
                     key={b.id}
                     type="button"
                     aria-label={`Banner: ${b.label}`}
                     aria-pressed={selected}
                     onClick={() => set("banner_pattern", b.id)}
-                    className="relative flex h-14 cursor-pointer items-end overflow-hidden rounded-md border-0 p-1.5 text-left aria-pressed:shadow-[0_0_0_2px_var(--color-surface-secondary),0_0_0_4px_var(--color-text)]"
+                    className="relative flex h-14 cursor-pointer items-end overflow-hidden rounded-md border-0 p-1.5 text-left aria-pressed:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-text)]"
                     style={{ background: b.id === "duo" ? `linear-gradient(120deg, ${look.hex} 0%, ${look.hex2} 100%)` : bannerCss(look.hex, b.id, b.id === "crowd" ? undefined : "16% 130%") }}
                   >
-                    <span className="rounded-[5px] bg-black/60 px-1.5 py-[3px] font-heading text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-text">{b.label}</span>
-                  </button>
+                    <span className="rounded-[5px] bg-black/60 px-1.5 py-[3px] text-xs font-semibold leading-none text-text">{b.label}</span>
+                  </Button>
                 );
               })}
             </div>
@@ -296,7 +296,7 @@ export function CustomizeProfile({ profile }: { profile: UserProfile }) {
         <div className="grid place-items-center rounded-lg bg-background p-5">
           <ProfileCard profile={preview} draft={draft} avatarSrc={avatarSrc} />
         </div>
-        <p className="pb-meta m-0 px-1 text-[12.5px]">
+        <p className="pb-meta m-0 px-1 text-xs">
           The colour is mixed into a dark card, so the text stays readable whatever you pick. Face, frame and name style follow you into lists and chat; the theme, banner and sections stay on the card.
         </p>
       </div>

@@ -25,10 +25,10 @@ export function CallLogRow({ message, log, myUserId }: { message: Message; log: 
         <Icon size={18} />
       </span>
       <div className="min-w-0 flex-1 leading-snug">
-        <p className={`m-0 text-[14.5px] ${missed ? "font-semibold text-error-text" : "text-text-secondary"}`}>{line.title}</p>
-        {line.detail && <p className="m-0 text-[12.5px] text-text-muted">{line.detail}</p>}
+        <p className={`m-0 text-sm ${missed ? "font-semibold text-error-text" : "text-text-secondary"}`}>{line.title}</p>
+        {line.detail && <p className="m-0 text-xs text-text-muted">{line.detail}</p>}
       </div>
-      <time dateTime={message.sentAt} className="shrink-0 text-[11.5px] text-text-muted">
+      <time dateTime={message.sentAt} className="shrink-0 text-xs text-text-muted">
         {formatWhen(message.sentAt)}
       </time>
     </div>

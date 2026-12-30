@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Panel } from "../../components/control-panel/Panel";
-import { tableClasses } from "../../components/control-panel/tableClasses";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
-import { Button, ErrorState, Input, LoadingState } from "@pufferblow/spines";
+import { Button, ErrorState, Input, LoadingState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@pufferblow/spines";
 import { useBlockedIpAdmin, useBlockedIps } from "../../features/admin/hooks";
 import { classifyAuthError } from "../../utils/authErrors";
 
@@ -27,7 +26,7 @@ export function BlockedIpsSection() {
   };
 
   return (
-    <Panel title="Blocked IP addresses" description="Requests from these addresses are turned away before they reach the server. Add one when someone keeps causing trouble from the same place." grow>
+    <Panel description="Requests from these addresses are turned away before they reach the server. Add one when someone keeps causing trouble from the same place.">
       <div className="flex flex-col gap-4">
         <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_auto]">
           <Input aria-label="IP address" placeholder="203.0.113.7" value={ip} maxLength={45} onChange={(e) => setIp(e.target.value)} />
@@ -42,34 +41,34 @@ export function BlockedIpsSection() {
         ) : error || !data ? (
           <ErrorState title="Couldn't load blocked addresses" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />
         ) : data.length === 0 ? (
-          <p className="pb-meta m-0 text-[13px]">No addresses are blocked.</p>
+          <p className="pb-meta m-0 text-sm">No addresses are blocked.</p>
         ) : (
-          <table className={tableClasses.table}>
-            <thead>
-              <tr>
-                <th scope="col" className={tableClasses.head}>Address</th>
-                <th scope="col" className={tableClasses.head}>Reason</th>
-                <th scope="col" className={tableClasses.head}>Since</th>
-                <th scope="col" className={`${tableClasses.head} text-right`}>Turned away</th>
-                <th scope="col" className={tableClasses.head}><span className="sr-only">Unblock</span></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Address</TableHead>
+                <TableHead scope="col">Reason</TableHead>
+                <TableHead scope="col">Since</TableHead>
+                <TableHead scope="col" className="text-right">Turned away</TableHead>
+                <TableHead scope="col"><span className="sr-only">Unblock</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {data.map((entry) => (
-                <tr key={entry.ip} className={tableClasses.row}>
-                  <td className={`${tableClasses.cell} font-mono text-[13px]`}>{entry.ip}</td>
-                  <td className={`${tableClasses.cell} text-text-tertiary`}>{entry.reason ?? ""}</td>
-                  <td className={`${tableClasses.cell} text-text-tertiary`}>{new Date(entry.blocked_at).toLocaleDateString()}</td>
-                  <td className={`${tableClasses.cell} text-right tabular-nums`}>{entry.attempts ?? 0}</td>
-                  <td className={`${tableClasses.cell} text-right`}>
+                <TableRow key={entry.ip}>
+                  <TableCell className="font-mono text-sm">{entry.ip}</TableCell>
+                  <TableCell className="text-text-tertiary">{entry.reason ?? ""}</TableCell>
+                  <TableCell className="text-text-tertiary">{new Date(entry.blocked_at).toLocaleDateString()}</TableCell>
+                  <TableCell className="text-right tabular-nums">{entry.attempts ?? 0}</TableCell>
+                  <TableCell className="text-right">
                     <Button size="sm" variant="secondary" aria-label={`Unblock ${entry.ip}`} onClick={() => admin.unblock.mutate(entry.ip)}>
                       Unblock
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
       </div>
     </Panel>

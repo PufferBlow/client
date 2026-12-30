@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MessageCommands } from "../../features/realtime/messageCommands";
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { bearerOfCall, jsonResponse, requestLog, routeFetch, signIn } from "../../test/helpers";
-import { renderWithProviders } from "../../test/render";
+import { createTestQueryClient, renderWithProviders } from "../../test/render";
 import { FriendsView } from "./FriendsView";
 import { ServerView } from "./ServerView";
 
@@ -132,6 +134,46 @@ describe("ServerView", () => {
     expect(requestLog(fetchMock)).toContain("GET /api/v1/channels/c1/load_messages");
   });
 
+  it("shows the first channel at once, not after the address has caught up", async () => {
+    backend();
+    // The move to the channel's own address never finishes: its loader hangs. The view must not wait for it.
+    const loader = ({ params }: { params: { channelId?: string } }) => (params.channelId ? new Promise<never>(() => undefined) : null);
+    const router = createMemoryRouter([{ path: "/dashboard/channels/:channelId?", loader, element: <ServerView /> }], { initialEntries: ["/dashboard/channels"] });
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("first")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Channels" })).toBeInTheDocument();
+  });
+
+  it("puts a date above each day and a New line above the first unread message", async () => {
+    const fetchMock = backend({
+      "GET /api/v1/channels/read-history": { unread_counts: { c1: 1 } },
+      "GET /api/v1/channels/c1/load_messages": {
+        messages: [msg("m1", "first", { sent_at: "2030-01-01T10:00:00Z" }), msg("m2", "second", { sent_at: "2030-01-03T10:00:00Z" }), msg("m3", "mine", { sent_at: "2030-01-03T10:01:00Z", sender_user_id: "me", sender_username: "ada" })],
+        next_cursor: null,
+      },
+    });
+    renderServer();
+
+    await screen.findByText("first");
+    await waitFor(() => expect(screen.getAllByRole("separator").map((el) => el.getAttribute("aria-label"))).toEqual([expect.stringMatching(/^January 1, 2030$/), "January 3, 2030, New messages"]));
+    // It stays after the channel has been marked read, which clears the count it came from.
+    await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v1/channels/c1/mark_all_read"));
+    expect(screen.getByRole("separator", { name: /New messages/ })).toBeInTheDocument();
+  });
+
+  it("places the New line by the server's count, not one kept from last time", async () => {
+    backend({ "GET /api/v1/channels/read-history": { unread_counts: { c1: 2 } } });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(["channels", "unread"], { c1: 0 });
+    void queryClient.invalidateQueries({ refetchType: "none" });
+    renderWithProviders(<ServerView />, { route: "/dashboard/channels/c1", path: "/dashboard/channels/:channelId?", queryClient });
+    expect(await screen.findByRole("separator", { name: /New messages/ })).toBeInTheDocument();
+  });
+
   it("falls back to the first channel for a stale link", async () => {
     backend();
     renderServer("/dashboard/channels/does-not-exist");
@@ -226,6 +268,18 @@ describe("ServerView", () => {
     expect(screen.queryByRole("button", { name: /load older messages/i })).not.toBeInTheDocument();
   });
 
+  it("shows a remote member's host under the name, not beside it", async () => {
+    localStorage.setItem("pb_members_open", "1");
+    backend({ "GET /api/v1/users/list": { users: [user("me", "ada", "online"), { ...user("u2", "grace", "online"), origin_server: "far.example:7575" }] } });
+    renderServer();
+
+    const members = await screen.findByRole("complementary", { name: "Members" });
+    const name = await within(members).findByText("grace");
+    expect(name.parentElement).toHaveTextContent(/^grace$/);
+    expect(within(members).getByText("@far.example:7575")).toBeInTheDocument();
+    expect(within(members).queryByText(/localhost/)).not.toBeInTheDocument();
+  });
+
   it("groups members by role, those online first and each half by name", async () => {
     localStorage.setItem("pb_members_open", "1"); // the panel is closed by default on a window this narrow
     backend();
@@ -292,15 +346,15 @@ describe("FriendsView", () => {
     friendsBackend();
     const { user: u } = renderFriends();
 
-    await within(main()).findByText("2 friends");
+    await within(main()).findByText("Online — 2");
     expect(within(main()).getByText("grace")).toBeInTheDocument();
     expect(within(main()).getByText("ken")).toBeInTheDocument();
     expect(within(main()).queryByText("linus")).not.toBeInTheDocument();
 
     await u.click(screen.getByRole("tab", { name: /^All/ }));
     expect(await within(main()).findByText("linus")).toBeInTheDocument();
-    expect(within(main()).getByText("@linus@kiln.social")).toBeInTheDocument();
-    expect(within(main()).getByText("3 friends")).toBeInTheDocument();
+    expect(within(main()).getByText("@kiln.social")).toBeInTheDocument();
+    expect(within(main()).getByText("All friends — 3")).toBeInTheDocument();
   });
 
   it("badges the Pending tab with the incoming request count", async () => {
@@ -412,7 +466,7 @@ describe("FriendsView", () => {
     const { user: u } = renderFriends();
 
     await u.click(await screen.findByRole("tab", { name: "Blocked" }));
-    expect(await screen.findByText("@troll@bad.example")).toBeInTheDocument();
+    expect(await screen.findByText("@bad.example")).toBeInTheDocument();
 
     await u.click(screen.getByRole("button", { name: "Unblock" }));
     await waitFor(() => expect(requestLog(fetchMock)).toContain("DELETE /api/v1/friends/blocks/u9"));

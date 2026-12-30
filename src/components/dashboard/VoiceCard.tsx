@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useChannels } from "../../features/channels/hooks";
 import { useServerInfo } from "../../features/server/hooks";
 import { useVoice } from "../../features/voice/voiceContext";
+import { Button } from "@pufferblow/spines";
 
 const action = "grid h-8 w-8 shrink-0 place-items-center rounded-md text-text-tertiary transition-colors hover:bg-active hover:text-text focus-visible:outline-2 focus-visible:outline-focus";
 
@@ -22,15 +23,15 @@ export function VoiceCard() {
 
   if (voice.status === "failed") {
     return (
-      <div role="alert" className="flex items-center gap-2.5 rounded-t-lg border-b border-border-secondary bg-error/10 px-3 py-2.5 text-[12.5px]">
+      <div role="alert" className="flex items-center gap-2.5 rounded-t-lg border-b border-border-secondary bg-error/10 px-3 py-2.5 text-xs">
         <AlertCircle size={16} className="shrink-0 text-error" aria-hidden="true" />
         <span className="min-w-0 flex-1 leading-tight text-text-secondary">{voice.error ?? "The call ended."}</span>
-        <button type="button" className={action} aria-label={`Rejoin ${name}`} title="Rejoin" onClick={() => void voice.join(voice.channelId!)}>
+        <Button variant="plain" type="button" className={action} aria-label={`Rejoin ${name}`} title="Rejoin" onClick={() => void voice.join(voice.channelId!)}>
           <RotateCcw size={15} />
-        </button>
-        <button type="button" className={action} aria-label="Dismiss" title="Dismiss" onClick={() => void voice.leave()}>
+        </Button>
+        <Button variant="plain" type="button" className={action} aria-label="Dismiss" title="Dismiss" onClick={() => void voice.leave()}>
           <PhoneOff size={15} />
-        </button>
+        </Button>
       </div>
     );
   }
@@ -44,19 +45,19 @@ export function VoiceCard() {
         <SignalHigh size={18} className="shrink-0 text-success" aria-hidden="true" />
       )}
       <div className="min-w-0 flex-1 leading-tight">
-        <div className={`text-[13px] font-bold ${connecting ? "text-text-tertiary" : "text-success"}`}>{connecting ? "Connecting…" : "Voice connected"}</div>
-        <button
+        <div className={`text-sm font-bold ${connecting ? "text-text-tertiary" : "text-success"}`}>{connecting ? "Connecting…" : "Voice connected"}</div>
+        <Button variant="plain"
           type="button"
           title={`Go to ${name}`}
           onClick={() => navigate("/dashboard/channels")}
-          className="block max-w-full truncate border-0 bg-transparent p-0 text-left text-[12px] text-text-tertiary hover:text-text hover:underline"
+          className="block max-w-full truncate border-0 bg-transparent p-0 text-left text-xs text-text-tertiary hover:text-text hover:underline"
         >
           {name} / {where}
-        </button>
+        </Button>
       </div>
-      <button type="button" className={action} aria-label="Leave voice channel" title="Disconnect" onClick={() => void voice.leave()}>
+      <Button variant="plain" type="button" className={action} aria-label="Leave voice channel" title="Disconnect" onClick={() => void voice.leave()}>
         <PhoneOff size={16} />
-      </button>
+      </Button>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useLocation } from "react-router";
 import { Menu } from "lucide-react";
 import { DrawerContext, useSidebarDrawer } from "./sidebarDrawerContext";
+import { Button } from "@pufferblow/spines";
 
 /**
  * Below 768px the channel and home sidebars have no room beside the page, so they open over it instead. One toggle in
@@ -38,7 +39,7 @@ export function SidebarBackdrop() {
 export function SidebarToggle({ label = "Channels" }: { label?: string }) {
   const { open, toggle } = useSidebarDrawer();
   return (
-    <button
+    <Button variant="plain"
       type="button"
       aria-label={open ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
       aria-expanded={open}
@@ -46,6 +47,6 @@ export function SidebarToggle({ label = "Channels" }: { label?: string }) {
       className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-text-tertiary transition-colors duration-(--motion-fast) hover:bg-surface-secondary hover:text-text focus-visible:outline-2 focus-visible:outline-focus md:hidden"
     >
       <Menu size={18} aria-hidden="true" />
-    </button>
+    </Button>
   );
 }

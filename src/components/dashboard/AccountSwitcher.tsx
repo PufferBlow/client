@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, X } from "lucide-react";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@pufferblow/spines";
 import { listPeople, removeAccount, saveActiveAccount, switchAccount, type Account } from "../../services/accounts";
 import { getActiveAccountId } from "../../services/auth";
 import { Avatar } from "./Avatar";
@@ -24,31 +25,17 @@ function avatarFor(account: Account): string | null {
 export function AccountSwitcher({ children, className }: { children: ReactNode; className?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const activeId = getActiveAccountId();
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
-  const toggle = () => {
-    if (!open) {
+  const toggle = (next: boolean) => {
+    if (next) {
       setAccounts(listPeople());
       setFailed(null);
     }
-    setOpen(!open);
+    setOpen(next);
   };
 
   const choose = async (account: Account) => {
@@ -76,26 +63,27 @@ export function AccountSwitcher({ children, className }: { children: ReactNode; 
   };
 
   return (
-    <div ref={root} className="flex items-center">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Switch account"
-        onClick={toggle}
-        title="Switch account"
-        className={className ?? "flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-focus"}
-      >
-        {children}
-      </button>
-      {open && (
-        <div role="menu" aria-label="Accounts" className="absolute bottom-full left-0 z-40 mb-2 flex w-[300px] flex-col gap-1 rounded-lg bg-surface-tertiary p-2.5 shadow-popover">
+    <div className="flex items-center">
+      <Popover open={open} onOpenChange={toggle}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="plain"
+            aria-haspopup="menu"
+            aria-label="Switch account"
+            title="Switch account"
+            className={className ?? "flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-focus"}
+          >
+            {children}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent role="menu" aria-label="Accounts" side="top" className="flex w-[300px] flex-col gap-1 p-2.5">
           <p className="pb-section-label m-0 px-2 pb-1 pt-1">Accounts</p>
           {accounts.map((account) => {
             const active = account.id === activeId;
             return (
               <div key={account.id} className="group/account flex items-center rounded-sm hover:bg-surface-secondary">
-                <button
+                <Button variant="plain"
                   type="button"
                   role="menuitemradio"
                   aria-checked={active}
@@ -108,22 +96,22 @@ export function AccountSwitcher({ children, className }: { children: ReactNode; 
                     <span className="pb-meta truncate text-xs">{account.instance.raw}</span>
                   </span>
                   {active && <Check size={16} aria-hidden="true" />}
-                </button>
+                </Button>
                 {!active && (
-                  <button
+                  <Button variant="plain"
                     type="button"
                     aria-label={`Remove ${account.username} from this device`}
                     onClick={() => void remove(account)}
                     className="mr-1.5 hidden size-6 place-items-center rounded-md text-text-muted hover:bg-active hover:text-text group-focus-within/account:grid group-hover/account:grid"
                   >
                     <X size={14} aria-hidden="true" />
-                  </button>
+                  </Button>
                 )}
               </div>
             );
           })}
           {failed && <p className="pb-error m-0 px-2 py-1">{failed}</p>}
-          <button
+          <Button variant="plain"
             type="button"
             role="menuitem"
             onClick={add}
@@ -133,9 +121,9 @@ export function AccountSwitcher({ children, className }: { children: ReactNode; 
               <Plus size={16} aria-hidden="true" />
             </span>
             <span className="text-sm">Add account on another instance</span>
-          </button>
-        </div>
-      )}
+          </Button>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

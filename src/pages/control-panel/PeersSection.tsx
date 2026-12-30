@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
-import { Button, defaultBannerCss, EmptyState, ErrorState, Input, LoadingState, SpaceIcon } from "@pufferblow/spines";
+import { Button, defaultBannerCss, EmptyState, ErrorState, Input, LoadingState, SpaceIcon, Switch } from "@pufferblow/spines";
 import {
   FEDERATION_MODES,
   PEER_STATUSES,
@@ -39,7 +39,7 @@ const COLUMNS = "grid-cols-[minmax(0,1fr)_70px_110px_104px_14px]";
 
 function StatusPill({ status }: { status: PeerStatus }) {
   return (
-    <span className="inline-flex h-6 w-fit items-center gap-1.5 rounded-pill px-2.5 font-heading text-[10.5px] font-bold uppercase tracking-[0.1em]" style={{ color: STATUS_COLOUR[status], background: STATUS_TINT[status] }}>
+    <span className="inline-flex h-6 w-fit items-center gap-1.5 rounded-pill px-2.5 text-xs font-semibold" style={{ color: STATUS_COLOUR[status], background: STATUS_TINT[status] }}>
       <span className="size-1.5 rounded-full" style={{ background: STATUS_COLOUR[status] }} />
       {STATUS_LABEL[status]}
     </span>
@@ -89,11 +89,11 @@ export function PeersSection() {
   if (error || !data) return <ErrorState title="Couldn't load peers" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />;
 
   return (
-    <div className="grid flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_280px]">
+    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_280px]">
       <section aria-label="Peers" className="flex min-w-0 flex-col gap-4 rounded-lg bg-background-secondary p-4">
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {PEER_STATUSES.map((status) => (
-            <button
+            <Button variant="plain"
               key={status}
               type="button"
               aria-pressed={filter === status}
@@ -106,7 +106,7 @@ export function PeersSection() {
                 {STATUS_LABEL[status]}
               </span>
               <span className="pb-data-figure">{data.counts[status]}</span>
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -114,19 +114,19 @@ export function PeersSection() {
           <span className="pb-section-label text-text-tertiary">Mode</span>
           <div role="group" aria-label="Federation mode" className="flex gap-1 rounded-md bg-surface p-1">
             {FEDERATION_MODES.map((mode) => (
-              <button
+              <Button variant="plain"
                 key={mode}
                 type="button"
                 aria-pressed={mode === data.mode}
                 disabled={admin.setMode.isPending}
                 onClick={() => mode !== data.mode && void run(admin.setMode.mutateAsync(mode))}
-                className={`h-7 rounded-[7px] border-0 px-3 text-[13px] font-semibold ${mode === data.mode ? "bg-surface-tertiary text-text" : "bg-transparent text-text-faint hover:text-text"}`}
+                className={`h-7 rounded-[7px] border-0 px-3 text-sm font-semibold ${mode === data.mode ? "bg-surface-tertiary text-text" : "bg-transparent text-text-faint hover:text-text"}`}
               >
                 {MODES[mode].label}
-              </button>
+              </Button>
             ))}
           </div>
-          <span className="min-w-0 flex-1 text-[12.5px] leading-snug text-text-tertiary">{MODES[data.mode].help}</span>
+          <span className="min-w-0 flex-1 text-xs leading-snug text-text-tertiary">{MODES[data.mode].help}</span>
         </div>
 
         <form onSubmit={addPeer} className="flex items-start gap-2" aria-label="Add a peer">
@@ -160,7 +160,7 @@ export function PeersSection() {
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1.5">
               {rows.map((p) => (
                 <li key={p.host}>
-                  <button
+                  <Button variant="plain"
                     type="button"
                     aria-pressed={selected?.host === p.host}
                     onClick={() => setPicked(p.host)}
@@ -168,16 +168,16 @@ export function PeersSection() {
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <SpaceIcon id={p.host} name={p.host} size={34} />
-                      <span className="truncate text-[14.5px] font-semibold text-text">{p.host}</span>
+                      <span className="truncate text-sm font-semibold text-text">{p.host}</span>
                     </span>
-                    <span className="text-right text-[13.5px] tabular-nums text-text-body">{p.follows}</span>
-                    <span className="text-[13px] text-text-body">{ago(p.last_activity)}</span>
-                    <span className="inline-flex items-center gap-[7px] text-[13px] font-semibold text-text-body">
+                    <span className="text-right text-sm tabular-nums text-text-body">{p.follows}</span>
+                    <span className="text-sm text-text-body">{ago(p.last_activity)}</span>
+                    <span className="inline-flex items-center gap-[7px] text-sm font-semibold text-text-body">
                       <span className="size-2 rounded-full" style={{ background: STATUS_COLOUR[p.status] }} />
                       {STATUS_LABEL[p.status]}
                     </span>
                     <ChevronRight size={14} aria-hidden="true" />
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -232,8 +232,8 @@ function PeerDetails({
           <SpaceIcon id={peer.host} name={peer.host} size={56} />
         </span>
         <div className="flex flex-col gap-1">
-          <span className="pb-title text-[22px]">{peer.host}</span>
-          <span className="pb-meta text-[12.5px]">{known ? `${known}${peer.users !== null ? ` · ${peer.users} users` : ""}` : "Software not known. Use Check now."}</span>
+          <span className="pb-title text-xl">{peer.host}</span>
+          <span className="pb-meta text-xs">{known ? `${known}${peer.users !== null ? ` · ${peer.users} users` : ""}` : "Software not known. Use Check now."}</span>
         </div>
         <StatusPill status={peer.status} />
         <div className="h-px bg-border-secondary" />
@@ -246,7 +246,7 @@ function PeerDetails({
           ].map(([name, value]) => (
             <div key={name} className="flex min-w-0 flex-col gap-1">
               <dt className="pb-meta text-xs">{name}</dt>
-              <dd className="m-0 text-[15px] font-semibold tabular-nums">{value}</dd>
+              <dd className="m-0 text-base font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
@@ -255,20 +255,10 @@ function PeerDetails({
         {POLICIES.map(({ key, name, help }) => (
           <div key={key} className="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-3" title={switchesLocked ? `Nothing is shared with a ${peer.status} instance.` : undefined}>
             <div className="flex flex-col gap-0.5">
-              <span className="text-[13.5px] font-semibold">{name}</span>
+              <span className="text-sm font-semibold">{name}</span>
               <span className="pb-meta text-xs leading-snug">{help}</span>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={peer.policy[key]}
-              aria-label={name}
-              disabled={switchesLocked || busy}
-              onClick={() => onPolicy(key, !peer.policy[key])}
-              className={`relative h-5 w-9 rounded-md border-0 p-0 transition-colors duration-(--motion-fast) disabled:opacity-50 ${peer.policy[key] ? "bg-text" : "bg-surface-tertiary"}`}
-            >
-              <span className={`absolute top-0.5 size-4 rounded-full transition-[left] duration-(--motion-fast) ${peer.policy[key] ? "left-[18px] bg-background" : "left-0.5 bg-text-muted"}`} />
-            </button>
+            <Switch aria-label={name} checked={peer.policy[key]} disabled={switchesLocked || busy} onCheckedChange={(checked) => onPolicy(key, checked)} />
           </div>
         ))}
         <div className="mt-auto flex flex-col gap-2">

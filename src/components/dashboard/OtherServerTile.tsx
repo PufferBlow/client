@@ -34,7 +34,7 @@ export function OtherServerTile({
   return (
     <div className="group/tile relative flex w-full justify-center">
       {indicator}
-      <button
+      <Button variant="plain"
         type="button"
         onClick={() => void open()}
         onContextMenu={(e) => {
@@ -60,7 +60,7 @@ export function OtherServerTile({
             <Clock size={11} />
           </span>
         )}
-      </button>
+      </Button>
       {waiting && <WaitingDialog account={account} name={name} onClose={() => setWaiting(false)} />}
     </div>
   );
@@ -109,7 +109,7 @@ function WaitingDialog({ account, name, onClose }: { account: Account; name: str
         </>
       }
     >
-      <p className="m-0 text-[13.5px] text-text-tertiary">
+      <p className="m-0 text-sm text-text-tertiary">
         Asked as {account.membership?.handle}. {message ?? "You can close this; it stays in your server list."}
       </p>
     </Modal>

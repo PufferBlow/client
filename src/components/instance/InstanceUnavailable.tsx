@@ -1,70 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Globe, KeyRound, Loader2, LogIn, RotateCw, WifiOff } from "lucide-react";
 import { Button, PufferblowBrand } from "@pufferblow/spines";
 import { clearAuthToken } from "../../services/auth";
 import { getStoredInstance } from "../../services/instance";
-import { instanceAnswers } from "../../features/instance/probe";
+import { useReconnect } from "../../features/instance/useReconnect";
 import { setInstanceStatus, type InstanceStatus } from "../../features/instance/status";
 import { buildAuthRedirectPath } from "../../utils/authRedirect";
-
-/** Seconds to wait before each reconnect attempt; the last one repeats. */
-const BACKOFF_SECONDS = [2, 4, 8, 15, 30];
-
-const delayFor = (attempt: number) =>
-  (BACKOFF_SECONDS[Math.min(attempt, BACKOFF_SECONDS.length - 1)] ?? 30) * 1000;
-
-/** Probes the instance on a backoff schedule (and when the browser comes back online) until it answers. */
-function useReconnect(onBack: () => void) {
-  const [phase, setPhase] = useState<{ kind: "waiting"; until: number } | { kind: "checking" }>(
-    () => ({
-      kind: "waiting",
-      until: Date.now() + delayFor(0),
-    }),
-  );
-  const [now, setNow] = useState(() => Date.now());
-  const attempts = useRef(0);
-  const inFlight = useRef(false);
-  const onBackRef = useRef(onBack);
-  useEffect(() => {
-    onBackRef.current = onBack;
-  });
-
-  const check = useCallback(async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setPhase({ kind: "checking" });
-    const back = await instanceAnswers();
-    inFlight.current = false;
-    if (back) {
-      onBackRef.current();
-      return;
-    }
-    attempts.current += 1;
-    setPhase({ kind: "waiting", until: Date.now() + delayFor(attempts.current) });
-  }, []);
-
-  useEffect(() => {
-    if (phase.kind !== "waiting") return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    const due = setTimeout(() => void check(), Math.max(0, phase.until - Date.now()));
-    return () => {
-      clearInterval(tick);
-      clearTimeout(due);
-    };
-  }, [phase, check]);
-
-  useEffect(() => {
-    const online = () => void check();
-    window.addEventListener("online", online);
-    return () => window.removeEventListener("online", online);
-  }, [check]);
-
-  const secondsLeft =
-    phase.kind === "waiting" ? Math.max(1, Math.ceil((phase.until - now) / 1000)) : 0;
-  return { checking: phase.kind === "checking", secondsLeft, retryNow: () => void check() };
-}
 
 function useOnline() {
   const [online, setOnline] = useState(() =>
@@ -142,7 +85,7 @@ function Emblem({
 
 function InstanceChip({ host }: { host: string }) {
   return (
-    <span className="mt-5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-secondary bg-surface px-3 py-1 text-[12.5px] text-text-tertiary">
+    <span className="mt-5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-secondary bg-surface px-3 py-1 text-xs text-text-tertiary">
       <Globe size={13} aria-hidden="true" className="shrink-0" />
       <span className="truncate">{host}</span>
     </span>
@@ -171,13 +114,13 @@ function Unreachable({ host }: { host: string }) {
       <Emblem badge={<WifiOff size={16} />} tone="error" busy={checking} />
       <h1
         id="instance-status-title"
-        className="m-0 mt-7 font-display text-[28px] font-normal leading-tight text-text"
+        className="m-0 mt-7 font-display text-2xl font-normal leading-tight text-text"
       >
         {online ? "Can't reach your instance" : "You're offline"}
       </h1>
       <p
         id="instance-status-body"
-        className="m-0 mt-2.5 text-[14.5px] leading-relaxed text-text-secondary"
+        className="m-0 mt-2.5 text-sm leading-relaxed text-text-secondary"
       >
         {online
           ? "It isn't responding. It may be restarting or down, or something between you and it is. Pufferblow reconnects on its own as soon as it's back."
@@ -186,7 +129,7 @@ function Unreachable({ host }: { host: string }) {
       <InstanceChip host={host} />
       <p
         aria-live="polite"
-        className="m-0 mt-5 flex h-5 items-center gap-2 text-[13px] text-text-muted"
+        className="m-0 mt-5 flex h-5 items-center gap-2 text-sm text-text-muted"
       >
         {checking ? (
           <>
@@ -225,13 +168,13 @@ function SignedOut({ host }: { host: string }) {
       <Emblem badge={<KeyRound size={16} />} tone="primary" />
       <h1
         id="instance-status-title"
-        className="m-0 mt-7 font-display text-[28px] font-normal leading-tight text-text"
+        className="m-0 mt-7 font-display text-2xl font-normal leading-tight text-text"
       >
         Your session has ended
       </h1>
       <p
         id="instance-status-body"
-        className="m-0 mt-2.5 text-[14.5px] leading-relaxed text-text-secondary"
+        className="m-0 mt-2.5 text-sm leading-relaxed text-text-secondary"
       >
         Your sign-in expired or was revoked. Sign in again to pick up right where you left off.
       </p>

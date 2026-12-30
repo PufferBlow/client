@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Panel } from "../../components/control-panel/Panel";
-import { Button } from "@pufferblow/spines";
+import { Button, Input } from "@pufferblow/spines";
 import { useCategories, useCategoryAdmin, type Category } from "../../features/channels/categories";
 import type { Channel } from "../../features/channels/types";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -42,7 +42,7 @@ export function CategoriesPanel({ channels }: { channels: readonly Channel[] }) 
       description="Group channels in the sidebar. Put a channel in one when you edit it."
       action={
         <form onSubmit={add} className="flex items-center gap-2" aria-label="New category">
-          <input
+          <Input variant="plain"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={64}
@@ -63,7 +63,7 @@ export function CategoriesPanel({ channels }: { channels: readonly Channel[] }) 
         </p>
       ) : null}
       {categories.length === 0 ? (
-        <p className="pb-meta m-0 text-[13px]">No categories yet. Channels show in plain Channels and Voice groups until you add some.</p>
+        <p className="pb-meta m-0 text-sm">No categories yet. Channels show in plain Channels and Voice groups until you add some.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {categories.map((category, index) => {
@@ -81,7 +81,7 @@ export function CategoriesPanel({ channels }: { channels: readonly Channel[] }) 
                       rename.mutate({ id: category.category_id, name: next }, { onSuccess: () => setEditing(null) });
                     }}
                   >
-                    <input
+                    <Input variant="plain"
                       autoFocus
                       value={editing.name}
                       onChange={(e) => setEditing({ id: category.category_id, name: e.target.value })}
@@ -89,12 +89,12 @@ export function CategoriesPanel({ channels }: { channels: readonly Channel[] }) 
                       aria-label={`New name for ${category.name}`}
                       className="h-8 min-w-0 flex-1 rounded-md border-0 bg-surface px-2.5 text-sm text-text outline-none focus:shadow-[0_0_0_2px_var(--color-surface-secondary),0_0_0_4px_var(--color-text)]"
                     />
-                    <button type="submit" className={iconButton} aria-label="Save name" disabled={rename.isPending}>
+                    <Button variant="plain" type="submit" className={iconButton} aria-label="Save name" disabled={rename.isPending}>
                       <Check size={15} aria-hidden="true" />
-                    </button>
-                    <button type="button" className={iconButton} aria-label="Cancel rename" onClick={() => setEditing(null)}>
+                    </Button>
+                    <Button variant="plain" type="button" className={iconButton} aria-label="Cancel rename" onClick={() => setEditing(null)}>
                       <X size={15} aria-hidden="true" />
-                    </button>
+                    </Button>
                   </form>
                 ) : (
                   <>
@@ -102,15 +102,15 @@ export function CategoriesPanel({ channels }: { channels: readonly Channel[] }) 
                     <span className="pb-meta text-xs">
                       {count} {count === 1 ? "channel" : "channels"}
                     </span>
-                    <button type="button" className={iconButton} aria-label={`Move ${category.name} up`} disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)}>
+                    <Button variant="plain" type="button" className={iconButton} aria-label={`Move ${category.name} up`} disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)}>
                       <ArrowUp size={15} aria-hidden="true" />
-                    </button>
-                    <button type="button" className={iconButton} aria-label={`Move ${category.name} down`} disabled={index === categories.length - 1 || reorder.isPending} onClick={() => move(index, 1)}>
+                    </Button>
+                    <Button variant="plain" type="button" className={iconButton} aria-label={`Move ${category.name} down`} disabled={index === categories.length - 1 || reorder.isPending} onClick={() => move(index, 1)}>
                       <ArrowDown size={15} aria-hidden="true" />
-                    </button>
-                    <button type="button" className={iconButton} aria-label={`Rename ${category.name}`} onClick={() => setEditing({ id: category.category_id, name: category.name })}>
+                    </Button>
+                    <Button variant="plain" type="button" className={iconButton} aria-label={`Rename ${category.name}`} onClick={() => setEditing({ id: category.category_id, name: category.name })}>
                       <Pencil size={15} aria-hidden="true" />
-                    </button>
+                    </Button>
                     {confirming === category.category_id ? (
                       <span className="flex items-center gap-1">
                         <Button
@@ -122,14 +122,14 @@ export function CategoriesPanel({ channels }: { channels: readonly Channel[] }) 
                         >
                           Delete
                         </Button>
-                        <button type="button" className={iconButton} aria-label="Keep it" onClick={() => setConfirming(null)}>
+                        <Button variant="plain" type="button" className={iconButton} aria-label="Keep it" onClick={() => setConfirming(null)}>
                           <X size={15} aria-hidden="true" />
-                        </button>
+                        </Button>
                       </span>
                     ) : (
-                      <button type="button" className={`${iconButton} hover:text-error-text`} aria-label={`Delete ${category.name}`} title={count > 0 ? "Its channels stay, uncategorised" : undefined} onClick={() => setConfirming(category.category_id)}>
+                      <Button variant="plain" type="button" className={`${iconButton} hover:text-error-text`} aria-label={`Delete ${category.name}`} title={count > 0 ? "Its channels stay, uncategorised" : undefined} onClick={() => setConfirming(category.category_id)}>
                         <Trash2 size={15} aria-hidden="true" />
-                      </button>
+                      </Button>
                     )}
                   </>
                 )}

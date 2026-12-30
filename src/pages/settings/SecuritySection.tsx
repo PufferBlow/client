@@ -73,7 +73,7 @@ function SignOutCard() {
   return (
     <SettingsCard title="Sign out" description="End your session on this device.">
       <div>
-        <Button variant="danger" loading={loading} onClick={handleSignOut}>
+        <Button variant="secondary" loading={loading} onClick={handleSignOut}>
           <LogOut size={15} aria-hidden="true" />
           Sign out
         </Button>
@@ -188,7 +188,7 @@ function CallKeysCard() {
       ) : isError ? (
         <p className="pb-error m-0">Couldn&apos;t load your keys.</p>
       ) : keys.length === 0 ? (
-        <p className="pb-meta m-0 text-[13px]">No device has made a call yet.</p>
+        <p className="pb-meta m-0 text-sm">No device has made a call yet.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {keys.map((key) => (

@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Hash, Lock, Pencil, Plus, Trash2, Volume2 } from "lucide-react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
-import { tableClasses } from "../../components/control-panel/tableClasses";
-import { Button, EmptyState, ErrorState, LoadingState } from "@pufferblow/spines";
+import { Button, EmptyState, ErrorState, LoadingState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@pufferblow/spines";
 import { useCategories } from "../../features/channels/categories";
 import { useChannels } from "../../features/channels/hooks";
 import type { Channel } from "../../features/channels/types";
@@ -44,48 +43,48 @@ export function ChannelsSection() {
       {data.length === 0 ? (
         <EmptyState title="No channels yet" description="Channels you create will show up here." action={newButton} />
       ) : (
-        <Panel title={`${data.length} ${data.length === 1 ? "channel" : "channels"}`} description="Create, rename or remove channels." action={newButton} flush grow>
-          <table className={tableClasses.table}>
-            <thead>
-              <tr>
-                <th scope="col" className={tableClasses.head}>Name</th>
-                <th scope="col" className={tableClasses.head}>Type</th>
-                <th scope="col" className={tableClasses.head}>Category</th>
-                <th scope="col" className={tableClasses.head}>Access</th>
-                <th scope="col" className={tableClasses.head}>Created</th>
-                <th scope="col" className={tableClasses.head}><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
+        <Panel title={`${data.length} ${data.length === 1 ? "channel" : "channels"}`} description="Create, rename or remove channels." action={newButton} flush>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Name</TableHead>
+                <TableHead scope="col">Type</TableHead>
+                <TableHead scope="col">Category</TableHead>
+                <TableHead scope="col">Access</TableHead>
+                <TableHead scope="col">Created</TableHead>
+                <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {data.map((channel) => {
                 const Icon = channel.channel_type === "voice" ? Volume2 : channel.is_private ? Lock : Hash;
                 return (
-                  <tr key={channel.channel_id} className={tableClasses.row}>
-                    <td className={tableClasses.cell}>
+                  <TableRow key={channel.channel_id}>
+                    <TableCell>
                       <span className="inline-flex items-center gap-2 font-semibold">
                         <Icon size={15} className="text-text-tertiary" aria-hidden="true" />
                         {channel.channel_name}
                       </span>
-                    </td>
-                    <td className={tableClasses.cell}>{TYPE_LABEL[channel.channel_type]}</td>
-                    <td className={`${tableClasses.cell} text-text-tertiary`}>{categoryName(channel.category_id) ?? "–"}</td>
-                    <td className={tableClasses.cell}>{channel.is_private ? <Tag tone="brass">Private</Tag> : <Tag>Everyone</Tag>}</td>
-                    <td className={`${tableClasses.cell} text-text-tertiary`}>{formatDate(channel.created_at)}</td>
-                    <td className={`${tableClasses.cell} text-right`}>
+                    </TableCell>
+                    <TableCell>{TYPE_LABEL[channel.channel_type]}</TableCell>
+                    <TableCell className="text-text-tertiary">{categoryName(channel.category_id) ?? "–"}</TableCell>
+                    <TableCell>{channel.is_private ? <Tag tone="brass">Private</Tag> : <Tag>Everyone</Tag>}</TableCell>
+                    <TableCell className="text-text-tertiary">{formatDate(channel.created_at)}</TableCell>
+                    <TableCell className="text-right">
                       <span className="inline-flex gap-1">
-                        <button type="button" className={iconButton} aria-label={`Edit ${channel.channel_name}`} onClick={() => setDialog({ kind: "edit", channel })}>
+                        <Button variant="plain" type="button" className={iconButton} aria-label={`Edit ${channel.channel_name}`} onClick={() => setDialog({ kind: "edit", channel })}>
                           <Pencil size={15} aria-hidden="true" />
-                        </button>
-                        <button type="button" className={iconButton} aria-label={`Delete ${channel.channel_name}`} onClick={() => setDialog({ kind: "delete", channel })}>
+                        </Button>
+                        <Button variant="plain" type="button" className={iconButton} aria-label={`Delete ${channel.channel_name}`} onClick={() => setDialog({ kind: "delete", channel })}>
                           <Trash2 size={15} aria-hidden="true" />
-                        </button>
+                        </Button>
                       </span>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </Panel>
       )}
 

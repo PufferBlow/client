@@ -34,7 +34,7 @@ const serverInfo = {
     online_members: 4,
     is_private: false,
     max_message_length: 2000,
-    max_total_attachment_size: 25 * 1024 * 1024,
+    max_total_attachment_size: 25,
   },
 };
 
@@ -185,7 +185,7 @@ describe("ControlPanelPage", () => {
       backend();
       renderPanel();
 
-      await screen.findByText("Accounts on this server");
+      await screen.findByText("Server details");
       expect(screen.getByText("12")).toBeInTheDocument(); // members
       expect(screen.getByText("4")).toBeInTheDocument(); // online
       await waitFor(() => expect(screen.getByText("3")).toBeInTheDocument()); // channels
@@ -209,12 +209,6 @@ describe("ControlPanelPage", () => {
       expect(screen.getByText("None")).toBeInTheDocument();
       // Falls back to counting the user list when the server doesn't say.
       await waitFor(() => expect(screen.getAllByText("2").length).toBeGreaterThan(0));
-    });
-
-    it("links onward to the other sections", async () => {
-      backend();
-      renderPanel();
-      expect(await screen.findByRole("link", { name: /review channels/i })).toHaveAttribute("href", "/control-panel/channels");
     });
 
     it("shows an error with retry when the server can't be loaded", async () => {
@@ -373,7 +367,7 @@ describe("ControlPanelPage", () => {
       const table = await screen.findByRole("table");
       await within(table).findByText("grace");
       expect(within(table).getByText("Owner")).toBeInTheDocument();
-      expect(within(table).getByText("Member", { selector: "span" })).toBeInTheDocument();
+      expect(within(table).getByText("Member", { selector: "tbody td" })).toBeInTheDocument();
       const names = within(table).getAllByText(/^(ada|grace)$/).map((el) => el.textContent);
       expect(names).toEqual(["ada", "grace"]);
       expect(screen.getByText("2 members")).toBeInTheDocument();

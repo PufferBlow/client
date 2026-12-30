@@ -93,8 +93,8 @@ export function SignupPage() {
     return (
       <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-4">
         <Clock size={28} className="text-primary" aria-hidden="true" />
-        <h1 className="font-display text-[34px] font-normal leading-[1.1]">Request sent</h1>
-        <p role="status" className="m-0 text-[14.5px] leading-relaxed text-text-tertiary">
+        <h1 className="font-display text-2xl font-normal leading-[1.1]">Request sent</h1>
+        <p role="status" className="m-0 text-sm leading-relaxed text-text-tertiary">
           {waiting} Come back and sign in once you have been approved.
         </p>
         <Link to={buildSiblingAuthLink("/login", redirect, adding)} className="font-semibold text-primary hover:underline">
@@ -107,10 +107,7 @@ export function SignupPage() {
   return (
     <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col gap-[18px]">
       <div>
-        <div className="font-heading text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-          Get started
-        </div>
-        <h1 className="mt-2 font-display text-[34px] font-normal leading-[1.1] tracking-normal sm:text-[38px]">
+        <h1 className="m-0 font-display text-2xl font-normal leading-[1.1] tracking-normal ">
           Create your account
         </h1>
       </div>
@@ -178,7 +175,7 @@ export function SignupPage() {
         </Button>
       </form>
 
-      <p className="mt-auto pt-6 text-center text-[13px] text-text-tertiary">
+      <p className="mt-auto pt-6 text-center text-sm text-text-tertiary">
         Already have an account?{" "}
         <Link to={buildSiblingAuthLink("/login", redirect, adding)} className="font-semibold text-primary hover:underline">
           Sign in

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
+import { Chip } from "../../components/settings/Pickers";
 import { useSave } from "../../components/settings/useSave";
 import { Button, EmptyState, ErrorState, LoadingState } from "@pufferblow/spines";
 import type { Report } from "../../features/admin/api";
@@ -35,19 +36,19 @@ function ReportRow({ report }: { report: Report }) {
     });
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg bg-surface-secondary p-4">
+    <li className="flex flex-col gap-3 rounded-lg border border-border-secondary p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Tag tone={pending ? "brass" : "green"}>{pending ? "Pending" : "Resolved"}</Tag>
         <Tag>{report.type === "user_report" ? "Person" : "Message"}</Tag>
         <span className="text-sm font-semibold">{report.category}</span>
         <span className="ml-auto text-xs text-text-muted">{new Date(report.reported_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
       </div>
-      <p className="m-0 text-[13.5px] text-text-body">
+      <p className="m-0 text-sm text-text-body">
         <span className="text-text-tertiary">{report.reporter?.username ?? "Someone"} reported </span>
         <strong>{subject.name}</strong>
         {report.type === "message_report" && report.message_ids && report.message_ids.length > 1 ? ` (${report.message_ids.length} messages)` : ""}
       </p>
-      {report.description && <p className="m-0 whitespace-pre-wrap break-words rounded-md bg-background-secondary px-3 py-2 text-[13.5px] text-text-body">{report.description}</p>}
+      {report.description && <p className="m-0 whitespace-pre-wrap break-words rounded-md bg-surface-secondary px-3 py-2 text-sm text-text-body">{report.description}</p>}
       {pending && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" loading={loading} onClick={() => void resolve("dismissed")}>
@@ -100,15 +101,13 @@ export function ReportsSection() {
   return (
     <>
       <Panel
-        title="Reports"
         description="Dismiss a report, or act on the person it is about. Each answer is recorded in the audit log. Blocked IP addresses have their own page."
-        grow
         action={
           <div role="group" aria-label="Show" className="flex gap-1.5">
             {FILTERS.map((f) => (
-              <Button key={f.id} size="sm" variant={filter === f.id ? "primary" : "secondary"} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+              <Chip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id)}>
                 {f.label}
-              </Button>
+              </Chip>
             ))}
           </div>
         }

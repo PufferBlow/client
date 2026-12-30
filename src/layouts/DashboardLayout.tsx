@@ -1,5 +1,11 @@
 import { CustomEmojiProvider } from "../features/catalog/CustomEmojiProvider";
 import { Outlet, useLocation } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { InstanceOfflineBanner } from "../components/instance/InstanceOfflineBanner";
+import { channelKeys } from "../features/channels/hooks";
+import { QuickSwitcher } from "../features/desktop/QuickSwitcher";
+import { useShortcuts } from "../features/desktop/useShortcuts";
+import { useDesktopPresence } from "../features/desktop/useDesktopPresence";
 import { CallOverlay } from "../components/dashboard/CallOverlay";
 import { ServerRail } from "../components/dashboard/ServerRail";
 import { UserDock } from "../components/dashboard/UserDock";
@@ -20,6 +26,13 @@ const isFullPage = (pathname: string) => /^\/(settings|control-panel)(\/|$)/.tes
 
 const isHubHome = (pathname: string) => /^\/dashboard\/?$/.test(pathname);
 
+/** The global keys, the quick switcher and what the desktop is told (badge, notifications, links). Inside the providers, and apart so their data doesn't redraw the shell. */
+function Shortcuts() {
+  useShortcuts();
+  useDesktopPresence();
+  return <QuickSwitcher />;
+}
+
 /**
  * App shell: server rail on the left, routed view filling the rest, realtime socket behind it.
  * When the instance can't be used at all, a full-window screen covers it (the shell stays
@@ -33,8 +46,11 @@ export function DashboardLayout() {
   // The hub home is a landing page: no sidebar for the card to float over.
   const showUserPanel = showRail && !isHubHome(pathname);
   const status = useInstanceStatus();
-  // Only an instance that has stayed silent, or one that refuses the session, covers the app. A slow one gets a note.
-  const blocked = status === "unreachable" || status === "signed_out";
+  // A refused session covers the app. So does a silent instance, unless there is a view to keep showing; a slow one
+  // only gets a note.
+  const queryClient = useQueryClient();
+  const offline = status === "unreachable" && queryClient.getQueryData(channelKeys.list) !== undefined;
+  const blocked = (status === "unreachable" && !offline) || status === "signed_out";
 
   return (
     <RealtimeProvider>
@@ -66,6 +82,8 @@ export function DashboardLayout() {
                     <VoiceSwitchDialog />
                   </div>
                   {status === "slow" && <InstanceSlowBanner />}
+                  {offline && <InstanceOfflineBanner />}
+                  <Shortcuts />
                   {blocked && <InstanceUnavailable status={status} />}
                   <CallOverlay />
                 </div>

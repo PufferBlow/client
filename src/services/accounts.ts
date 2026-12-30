@@ -10,6 +10,7 @@ import {
   snapshotSession,
   type SessionSnapshot,
 } from "./auth";
+import { removeCache } from "../features/instance/persistCache";
 import { getStoredInstance, setStoredInstance } from "./instance";
 import type { InstanceConfig } from "./types";
 
@@ -108,6 +109,7 @@ export function saveMembership(account: Account): void {
 
 /** Forget a joined server. Its desktop session goes with it. */
 export async function dropMembership(id: string): Promise<void> {
+  removeCache(id);
   save(listAccounts().filter((a) => a.id !== id));
   await vault()?.forget(id).catch(() => undefined);
 }
@@ -173,6 +175,7 @@ export async function removeAccount(id: string): Promise<void> {
   // The servers joined with an account go when it does: there is nobody left to vouch for them.
   const gone = new Set(listAccounts().filter((a) => a.id === id || a.membership?.homeId === id).map((a) => a.id));
   save(listAccounts().filter((a) => !gone.has(a.id)));
+  gone.forEach(removeCache);
   await Promise.all([...gone].map((goneId) => vault()?.forget(goneId).catch(() => undefined)));
 }
 
@@ -186,6 +189,7 @@ export async function signOutActiveAccount(): Promise<"switched" | "signed-out">
   // Signing out of a joined server leaves the account it was joined with alone; signing out of an account takes its servers.
   const leaving = active?.membership ? [id] : listAccounts().filter((a) => a.id === id || a.membership?.homeId === id).map((a) => a.id);
   await logout();
+  leaving.forEach((left) => left && removeCache(left));
   if (id) save(listAccounts().filter((a) => !leaving.includes(a.id)));
   setActiveAccountId(null);
   const next = active?.membership ? listAccounts().find((a) => a.id === active.membership!.homeId && a.snapshot) : listPeople().find((a) => a.snapshot);

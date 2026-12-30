@@ -423,13 +423,20 @@ describe("roles", () => {
   });
 });
 
+/** Opens the menu at the end of someone's row and gives back its items by name. */
+async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+  return within(await screen.findByRole("menu"));
+}
+const itemsOf = (menu: Awaited<ReturnType<typeof openMenu>>) => menu.getAllByRole("menuitem").map((item) => item.textContent);
+
 describe("members", () => {
   it("assigns roles", async () => {
     const user = userEvent.setup();
     const fetchMock = backend({ "PUT /api/v1/system/users/u2/roles": { status_code: 200 } });
     renderPanel("members");
 
-    await user.click(await screen.findByRole("button", { name: "Roles of grace" }));
+    await user.click((await openMenu(user, "grace")).getByRole("menuitem", { name: "Change roles…" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByLabelText("Helper"));
     await user.click(within(dialog).getByRole("button", { name: "Save roles" }));
@@ -441,11 +448,12 @@ describe("members", () => {
   });
 
   it("offers no moderation for the owner or for yourself", async () => {
+    const user = userEvent.setup();
     backend();
     renderPanel("members");
     await screen.findByText("grace");
-    expect(screen.queryByRole("button", { name: "Ban ada" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ban grace" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for ada" })).not.toBeInTheDocument();
+    expect(itemsOf(await openMenu(user, "grace"))).toEqual(["Change roles…", "Time out…", "Remove from server…", "Ban…"]);
   });
 
   it("times someone out with a reason", async () => {
@@ -455,7 +463,7 @@ describe("members", () => {
     });
     renderPanel("members");
 
-    await user.click(await screen.findByRole("button", { name: "Time out grace" }));
+    await user.click((await openMenu(user, "grace")).getByRole("menuitem", { name: "Time out…" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("radio", { name: "1 day" }));
     await user.type(within(dialog).getByLabelText("Reason"), "spam");
@@ -484,7 +492,7 @@ describe("members", () => {
     renderPanel("members");
 
     expect(await screen.findByText("Banned")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Unban linus" }));
+    await user.click((await openMenu(user, "linus")).getByRole("menuitem", { name: "Unban…" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Unban" }),
     );
@@ -500,10 +508,9 @@ describe("members", () => {
     });
     renderPanel("members");
 
-    expect(
-      screen.queryByRole("button", { name: "Remove ada from the server" }),
-    ).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Remove grace from the server" }));
+    const menu = await openMenu(user, "grace");
+    expect(screen.queryByRole("button", { name: "Actions for ada", hidden: true })).not.toBeInTheDocument();
+    await user.click(menu.getByRole("menuitem", { name: "Remove from server…" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Reason"), "spam");
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
@@ -524,8 +531,9 @@ describe("members", () => {
     renderPanel("members");
 
     expect(await screen.findByText("Removed")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ban linus" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Let linus back in" }));
+    const menu = await openMenu(user, "linus");
+    expect(itemsOf(menu)).toEqual(["Change roles…", "Let back in…"]);
+    await user.click(menu.getByRole("menuitem", { name: "Let back in…" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Let back in" }),
     );
@@ -716,7 +724,7 @@ describe("audit log", () => {
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     await user.click(screen.getByRole("button", { name: "From" }));
-    await user.click(screen.getByRole("gridcell", { name: "January 3, 2030" }));
+    await user.click(screen.getByRole("button", { name: /January 3, 2030/ }));
     expect(screen.getByText("1 entry")).toBeInTheDocument();
     expect(screen.getByText("User grace banned")).toBeInTheDocument();
   });
@@ -727,7 +735,7 @@ describe("audit log", () => {
     renderPanel("audit");
     await screen.findByText("2 entries");
     await user.click(screen.getByRole("button", { name: "To" }));
-    await user.click(screen.getByRole("gridcell", { name: "January 1, 2030" }));
+    await user.click(screen.getByRole("button", { name: /January 1, 2030/ }));
     expect(await screen.findByText("Nothing matches")).toBeInTheDocument();
   });
 });

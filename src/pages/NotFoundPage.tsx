@@ -16,18 +16,14 @@ function ErrorView({ code, title, message, detail }: ErrorViewProps) {
 
   return (
     <main className="relative flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden bg-background px-6 text-center">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_0%,rgba(154,91,42,0.35)_0%,transparent_70%)]"
-      />
       <div className="relative flex max-w-md flex-col items-center">
         <PufferblowBrand size={72} />
 
-        <p className="m-0 mt-6 bg-linear-to-b from-text to-text-muted bg-clip-text font-display text-[88px] leading-none text-transparent">
+        <p className="m-0 mt-6 font-display text-[88px] leading-none text-text">
           {code}
         </p>
-        <h1 className="m-0 mt-3 font-display text-3xl font-normal tracking-normal">{title}</h1>
-        <p className="mb-0 mt-2 text-[15px] text-text-tertiary">{message}</p>
+        <h1 className="m-0 mt-3 font-display text-2xl font-normal tracking-normal">{title}</h1>
+        <p className="mb-0 mt-2 text-base text-text-tertiary">{message}</p>
         {detail && (
           <code className="mt-4 max-w-full truncate rounded-lg bg-surface-secondary px-3 py-1.5 font-mono text-xs text-text-muted">{detail}</code>
         )}

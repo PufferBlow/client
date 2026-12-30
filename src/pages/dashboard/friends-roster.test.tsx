@@ -54,11 +54,11 @@ describe("friends: instances and who is active", () => {
     expect(within(active).queryByText("linus")).not.toBeInTheDocument();
   });
 
-  it("says it is quiet when nobody is in a room", async () => {
+  it("leaves the panel out when nobody is in a room", async () => {
     backend({ "GET /api/v2/voice/channels/v1/participants": { participants: [] } });
     render();
-    const active = await screen.findByRole("complementary", { name: "Active now" });
-    expect(await within(active).findByText("It's quiet")).toBeInTheDocument();
+    await within(main()).findByText("grace");
+    expect(screen.queryByRole("complementary", { name: "Active now" })).not.toBeInTheDocument();
   });
 
   it("filters by instance, counting this instance's people as local", async () => {

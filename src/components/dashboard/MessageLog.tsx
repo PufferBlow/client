@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useImperativeHandle, useMemo, useState, type ReactNode } from "react";
+import { forwardRef, Fragment, useCallback, useImperativeHandle, useMemo, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { callLogOf } from "../../features/calls/log";
 import type { Message } from "../../features/messages/types";
@@ -9,11 +9,12 @@ import { copyToClipboard } from "../../lib/clipboard";
 import { recordReaction } from "../../lib/reactionUsage";
 import { ContextMenu } from "../ui/ContextMenu";
 import { EmojiPickerPopover } from "../ui/EmojiPickerPopover";
-import { ErrorState, LoadingState } from "@pufferblow/spines";
+import { ErrorState, LoadingState, Button } from "@pufferblow/spines";
 import { classifyAuthError } from "../../utils/authErrors";
 import { JumpToPresent } from "./JumpToPresent";
 import { DeleteMessageDialog } from "./MessageDialogs";
 import { CallLogRow } from "./CallLogRow";
+import { LogDivider } from "./LogDivider";
 import { MessageItem, type MenuPoint } from "./MessageItem";
 import { CHANNEL_PERMISSIONS, messageMenuEntries, type MessagePermissions } from "./messageMenu";
 
@@ -38,6 +39,8 @@ interface MessageLogProps {
   intro: ReactNode;
   /** Shown instead of the log when there are no messages at all. */
   empty: ReactNode;
+  /** The first message that had not been read when the conversation was opened: a "New" line goes above it. */
+  firstUnreadId?: string;
   onEdit: (id: string, text: string) => Promise<unknown>;
   onReact: (id: string, emoji: string, present: boolean) => Promise<unknown> | void;
   /** The delete mutation: the log asks for confirmation, then runs it. */
@@ -72,6 +75,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
     me,
     intro,
     empty,
+    firstUnreadId,
     onEdit,
     onReact,
     deletion,
@@ -164,7 +168,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
         <div ref={scrollerRef} onScroll={scroll.onScroll} data-message-list className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2.5">
           {isPending ? (
             <LoadingState message="Loading messages…" shape="messages" />
-          ) : error ? (
+          ) : error && messages.length === 0 ? (
             <ErrorState title="Couldn't load messages" message={classifyAuthError(error, "Try again.").message} onRetry={onRetryLoad} />
           ) : messages.length === 0 ? (
             empty
@@ -173,39 +177,49 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
               {/* Older history loads as this comes within reach; the button is the fallback. */}
               <div ref={scroll.topSentinelRef} aria-hidden="true" className="h-px" />
               {hasOlder ? (
-                <button
+                <Button variant="plain"
                   type="button"
                   onClick={scroll.requestOlder}
                   disabled={loadingOlder}
-                  className="mx-auto mb-3 mt-1 flex items-center gap-2 rounded-full bg-surface-secondary px-4 py-1.5 text-[13px] text-text-tertiary hover:text-text disabled:opacity-60"
+                  className="mx-auto mb-3 mt-1 flex items-center gap-2 rounded-full bg-surface-secondary px-4 py-1.5 text-sm text-text-tertiary hover:text-text disabled:opacity-60"
                 >
                   {loadingOlder && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
                   {loadingOlder ? "Loading older messages…" : "Load older messages"}
-                </button>
+                </Button>
               ) : (
                 intro
               )}
-              {rows.map(({ message, startsGroup }) => {
+              {rows.map(({ message, startsGroup, startsDay }) => {
+                const isFirstUnread = message.id === firstUnreadId;
+                const divider = (startsDay || isFirstUnread) && <LogDivider date={startsDay ? message.sentAt : undefined} unread={isFirstUnread} />;
                 // A call's line is drawn as what happened, not as something a person said.
                 const call = callLogOf(message.attachments);
-                if (call) return <CallLogRow key={message.id} message={message} log={call} myUserId={me?.user_id} />;
+                if (call)
+                  return (
+                    <Fragment key={message.id}>
+                      {divider}
+                      <CallLogRow message={message} log={call} myUserId={me?.user_id} />
+                    </Fragment>
+                  );
                 return (
-                  <MessageItem
-                    key={message.id}
-                    message={message}
-                    isGroupStart={startsGroup}
-                    myUserId={me?.user_id}
-                    onEdit={onEdit}
-                    onToggleReaction={handleReaction}
-                    onOpenMenu={handleOpenMenu}
-                    onOpenPicker={handleOpenPicker}
-                    editing={editingId === message.id}
-                    onEditingChange={handleEditingChange}
-                    onRetry={onRetrySend}
-                    onDiscard={onDiscard}
-                    onReply={onReply}
-                    onJumpTo={jumpTo}
-                  />
+                  <Fragment key={message.id}>
+                    {divider}
+                    <MessageItem
+                      message={message}
+                      isGroupStart={startsGroup || isFirstUnread}
+                      myUserId={me?.user_id}
+                      onEdit={onEdit}
+                      onToggleReaction={handleReaction}
+                      onOpenMenu={handleOpenMenu}
+                      onOpenPicker={handleOpenPicker}
+                      editing={editingId === message.id}
+                      onEditingChange={handleEditingChange}
+                      onRetry={onRetrySend}
+                      onDiscard={onDiscard}
+                      onReply={onReply}
+                      onJumpTo={jumpTo}
+                    />
+                  </Fragment>
                 );
               })}
             </div>

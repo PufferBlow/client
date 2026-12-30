@@ -33,7 +33,7 @@ describe("the desktop app's settings", () => {
   it("turns hiding to the tray off and on", async () => {
     const { api } = bridge({ status: "idle" });
     render(<DesktopSection />);
-    const toggle = await screen.findByRole("switch");
+    const toggle = await screen.findByRole("switch", { name: /hides Pufferblow to the tray/ });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     await userEvent.click(toggle);
     expect(api.desktop.set).toHaveBeenCalledWith({ closeToTray: false });

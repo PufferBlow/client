@@ -1,6 +1,5 @@
-import { LoadingState } from "@pufferblow/spines";
+import { LoadingState, Dialog, DialogContent, DialogTitle, Button, Input } from "@pufferblow/spines";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Download, Forward, Hash, Loader2, Send, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChannels } from "../../features/channels/hooks";
@@ -46,9 +45,9 @@ const toolButton =
 
 function ToolButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className={toolButton}>
+    <Button variant="plain" type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className={toolButton}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -140,8 +139,18 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
     drag.current = null;
   };
 
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Viewing ${name}`} className="fixed inset-0 z-50 flex flex-col bg-black/92 text-white">
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      {/* Escape and the arrows are read above, and the window's own title bar stays usable. */}
+      <DialogContent
+        plain
+        aria-describedby={undefined}
+        className="fixed inset-x-0 bottom-0 top-[var(--titlebar-h,0px)] z-50 flex flex-col bg-black/92 text-white"
+        overlayClassName="top-[var(--titlebar-h,0px)] bg-transparent p-0"
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <DialogTitle className="sr-only">Viewing {name}</DialogTitle>
       <header className="flex shrink-0 items-center justify-between gap-4 px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={author.name} src={author.avatarUrl} size={36} />
@@ -173,9 +182,9 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
               <Download size={18} aria-hidden="true" />
             </ToolButton>
           </div>
-          <button type="button" aria-label="Close" title="Close" onClick={onClose} className={`${toolButton} border border-white/15 bg-white/10`}>
+          <Button variant="plain" type="button" aria-label="Close" title="Close" onClick={onClose} className={`${toolButton} border border-white/15 bg-white/10`}>
             <X size={18} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -189,9 +198,9 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
         }}
       >
         {items.length > 1 && (
-          <button type="button" aria-label="Previous" title="Previous" onClick={() => go(-1)} className={`${toolButton} absolute left-5 top-1/2 -translate-y-1/2 border border-white/15 bg-white/10`}>
+          <Button variant="plain" type="button" aria-label="Previous" title="Previous" onClick={() => go(-1)} className={`${toolButton} absolute left-5 top-1/2 -translate-y-1/2 border border-white/15 bg-white/10`}>
             <ChevronLeft size={20} aria-hidden="true" />
-          </button>
+          </Button>
         )}
 
         {isImage ? (
@@ -214,16 +223,16 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
         )}
 
         {items.length > 1 && (
-          <button type="button" aria-label="Next" title="Next" onClick={() => go(1)} className={`${toolButton} absolute right-5 top-1/2 -translate-y-1/2 border border-white/15 bg-white/10`}>
+          <Button variant="plain" type="button" aria-label="Next" title="Next" onClick={() => go(1)} className={`${toolButton} absolute right-5 top-1/2 -translate-y-1/2 border border-white/15 bg-white/10`}>
             <ChevronRight size={20} aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
 
       {items.length > 1 && (
         <nav aria-label="Attachments" className="flex shrink-0 items-center justify-center gap-2 px-5 py-4">
           {items.map((entry, i) => (
-            <button
+            <Button variant="plain"
               key={`${i}:${entry.href}`}
               type="button"
               aria-label={`Show ${displayName(entry.filename)}`}
@@ -236,7 +245,7 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
               ) : (
                 <video src={entry.href} preload="metadata" muted className="h-full w-full object-cover" />
               )}
-            </button>
+            </Button>
           ))}
         </nav>
       )}
@@ -257,8 +266,8 @@ export function MediaViewer({ messageId, items, index, onIndexChange, onClose, a
           }}
         />
       )}
-    </div>,
-    document.body,
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -277,14 +286,6 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
   const { data: channelList } = useChannels();
   const channels = (channelList ?? []).filter(hasText);
   const addressValid = REMOTE_HANDLE.test(address.trim());
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   /** `busyKey` marks which row shows the spinner; `recipient` is what the confirmation names. */
   const forward = async (target: ForwardTarget, busyKey: string, recipient: string) => {
@@ -307,33 +308,28 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
   };
 
   return (
-    <div
-      className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !sendingTo) onClose();
-      }}
-    >
-      <div role="dialog" aria-modal="true" aria-label="Forward to" className="w-full max-w-sm rounded-2xl border border-border-secondary bg-surface p-5 text-text shadow-modal">
+    <Dialog open onOpenChange={(open) => !open && !sendingTo && onClose()}>
+      <DialogContent aria-describedby={undefined} className="w-full max-w-sm rounded-2xl border border-border-secondary bg-surface p-5 text-text shadow-modal" overlayClassName="z-[60]">
         <div className="mb-1 flex items-center justify-between">
-          <h2 className="m-0 text-lg font-semibold">Forward to</h2>
-          <button type="button" aria-label="Cancel" title="Cancel" onClick={onClose} disabled={sendingTo !== null} className="grid h-8 w-8 place-items-center rounded-lg border-0 bg-transparent text-text-secondary hover:bg-hover hover:text-text disabled:opacity-40">
+          <DialogTitle className="m-0 font-sans text-base font-semibold">Forward to</DialogTitle>
+          <Button variant="plain" type="button" aria-label="Cancel" title="Cancel" onClick={onClose} disabled={sendingTo !== null} className="grid h-8 w-8 place-items-center rounded-lg border-0 bg-transparent text-text-secondary hover:bg-hover hover:text-text disabled:opacity-40">
             <X size={16} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
-        <p className="m-0 mb-3 text-[12.5px] text-text-muted">Posted as a new message, with its text and attachments.</p>
+        <p className="m-0 mb-3 text-xs text-text-muted">Posted as a new message, with its text and attachments.</p>
         {failure && (
-          <p role="alert" className="m-0 mb-2 text-[13px] text-error">
+          <p role="alert" className="m-0 mb-2 text-sm text-error">
             {failure}
           </p>
         )}
 
         {channels.length > 0 && (
           <>
-            <h3 className="m-0 px-2.5 pb-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-text-muted">Channels</h3>
+            <h3 className="m-0 px-2.5 pb-1 text-xs font-bold text-text-muted">Channels</h3>
             <ul className="m-0 mb-2 flex max-h-40 list-none flex-col gap-0.5 overflow-y-auto p-0">
               {channels.map((channel) => (
                 <li key={channel.channel_id}>
-                  <button
+                  <Button variant="plain"
                     type="button"
                     disabled={sendingTo !== null}
                     onClick={() => void forward({ channelId: channel.channel_id }, `channel:${channel.channel_id}`, `#${channel.channel_name}`)}
@@ -342,14 +338,14 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
                     <Hash size={16} aria-hidden="true" className="shrink-0 text-text-muted" />
                     <span className="min-w-0 flex-1 truncate">{channel.channel_name}</span>
                     {sendingTo === `channel:${channel.channel_id}` && <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin" />}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
           </>
         )}
 
-        <h3 className="m-0 px-2.5 pb-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-text-muted">Direct messages</h3>
+        <h3 className="m-0 px-2.5 pb-1 text-xs font-bold text-text-muted">Direct messages</h3>
         {isPending ? (
           <LoadingState message="Loading conversations…" />
         ) : error ? (
@@ -365,7 +361,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
               const remote = peer.includes("@");
               return (
                 <li key={conversation.id}>
-                  <button
+                  <Button variant="plain"
                     type="button"
                     disabled={sendingTo !== null}
                     onClick={() => void forward({ peer }, peer, conversation.peerUsername)}
@@ -374,10 +370,10 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
                     <Avatar name={conversation.peerUsername} src={conversation.peerAvatarUrl} seed={conversation.peerUserId} size={28} />
                     <span className="min-w-0 flex-1 truncate">
                       {conversation.peerUsername}
-                      {remote && <span className="ml-1.5 text-[12px] text-text-muted">@{conversation.peerHost}</span>}
+                      {remote && <span className="ml-1.5 text-xs text-text-muted">@{conversation.peerHost}</span>}
                     </span>
                     {sendingTo === peer && <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin" />}
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -392,7 +388,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
             if (addressValid && sendingTo === null) void forward({ peer }, peer, peer);
           }}
         >
-          <input
+          <Input variant="plain"
             type="text"
             value={address}
             onChange={(event) => setAddress(event.target.value)}
@@ -404,7 +400,7 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
             spellCheck={false}
             className="min-w-0 flex-1 rounded-lg border border-border-secondary bg-surface-secondary px-3 py-2 text-sm text-text outline-none placeholder:text-text-muted focus-visible:border-focus"
           />
-          <button
+          <Button variant="plain"
             type="submit"
             aria-label="Forward to this address"
             title="Forward to this address"
@@ -412,9 +408,9 @@ function ForwardDialog({ messageId, onClose, onForwarded }: { messageId: string;
             className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border-0 bg-primary text-on-primary outline-none hover:brightness-110 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40"
           >
             {sendingTo !== null && sendingTo === address.trim() ? <Loader2 size={16} aria-hidden="true" className="animate-spin" /> : <Send size={16} aria-hidden="true" />}
-          </button>
+          </Button>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -18,6 +18,7 @@ export interface ServerInfo {
   /** Who may join: anyone, with an invitation code, or by asking and being approved. Older servers do not say (anyone). */
   join_mode?: JoinMode;
   max_message_length: number | null;
+  /** For all attachments of one message together, in MB. */
   max_total_attachment_size: number | null;
   welcome_message?: string | null;
   /** How the owner chose the server to look; each part is null until chosen (then it comes from the server id). */

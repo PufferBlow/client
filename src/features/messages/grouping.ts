@@ -14,6 +14,8 @@ export interface GroupedMessage {
   message: Message;
   /** True when this row shows the avatar/name header; false when it continues the row above. */
   startsGroup: boolean;
+  /** True for the first row of a calendar day (and for the first row of all): a date goes above it. */
+  startsDay: boolean;
 }
 
 const dayFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -54,6 +56,13 @@ export function continuesGroup(
   return dayKey(before, timeZone) === dayKey(after, timeZone);
 }
 
+function startsDay(previous: Message | undefined, current: Message, timeZone: string | undefined): boolean {
+  const at = Date.parse(current.sentAt);
+  if (Number.isNaN(at)) return false;
+  const before = previous ? Date.parse(previous.sentAt) : NaN;
+  return Number.isNaN(before) || dayKey(before, timeZone) !== dayKey(at, timeZone);
+}
+
 /**
  * Derives group boundaries for a channel's messages. The input is sorted chronologically first
  * (stable, so equal timestamps keep their order) and compared by data, never by DOM position,
@@ -70,5 +79,6 @@ export function groupMessages(messages: readonly Message[], options: GroupingOpt
   return ordered.map(({ message }, i) => ({
     message,
     startsGroup: !continuesGroup(ordered[i - 1]?.message, message, options),
+    startsDay: startsDay(ordered[i - 1]?.message, message, options.timeZone),
   }));
 }

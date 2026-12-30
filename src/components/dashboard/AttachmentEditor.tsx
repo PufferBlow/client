@@ -1,6 +1,5 @@
 import { useId, useState, type FormEvent, type RefObject } from "react";
-import { Button, Input } from "@pufferblow/spines";
-import { FloatingPanel } from "../ui/FloatingPanel";
+import { Button, Input, Label, Popover, PopoverAnchor, PopoverContent, Textarea } from "@pufferblow/spines";
 import { MAX_DESCRIPTION } from "../../lib/files";
 
 const MAX_NAME = 150;
@@ -37,29 +36,40 @@ export function AttachmentEditor({ anchor, originalName, describable, value, onS
   };
 
   return (
-    <FloatingPanel anchor={anchor} onClose={onClose} label={describable ? "Edit attachment" : "Rename attachment"} className="w-[300px] max-w-[calc(100vw-16px)]">
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverAnchor virtualRef={anchor as RefObject<HTMLElement>} />
+      <PopoverContent
+        aria-label={describable ? "Edit attachment" : "Rename attachment"}
+        className="w-[300px] max-w-[calc(100vw-16px)]"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          anchor.current?.focus();
+        }}
+        onInteractOutside={(e) => anchor.current?.contains(e.target as Node) && e.preventDefault()}
+      >
       <form onSubmit={submit} className="flex flex-col gap-3 p-3.5">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={nameId} className="pb-label text-[11px] text-text-tertiary">
+          <Label htmlFor={nameId} className="pb-label text-xs text-text-tertiary">
             File name
-          </label>
-          <Input id={nameId} autoFocus value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} className="h-9 text-[13.5px]" />
+          </Label>
+          <Input id={nameId} autoFocus value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} className="h-9 text-sm" />
         </div>
         {describable && (
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={descriptionId} className="pb-label text-[11px] text-text-tertiary">
+          <Label htmlFor={descriptionId} className="pb-label text-xs text-text-tertiary">
             Description
-          </label>
-          <textarea
+          </Label>
+          <Textarea
+            variant="plain"
             id={descriptionId}
             value={description}
             maxLength={MAX_DESCRIPTION}
             rows={3}
             placeholder="Say what the file shows, for people who can't see it"
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full resize-none rounded-md border-0 bg-surface-secondary px-3 py-2 text-[13.5px] text-text placeholder:text-text-muted focus:outline-none focus:shadow-[0_0_0_2px_var(--color-surface-tertiary),0_0_0_4px_var(--color-text)]"
+            className="w-full resize-none rounded-md border-0 bg-surface-secondary px-3 py-2 text-sm text-text placeholder:text-text-muted focus:outline-none focus:shadow-[0_0_0_2px_var(--color-surface-tertiary),0_0_0_4px_var(--color-text)]"
           />
-          <span className="pb-meta self-end text-[11px]">
+          <span className="pb-meta self-end text-xs">
             {description.length}/{MAX_DESCRIPTION}
           </span>
         </div>
@@ -73,6 +83,7 @@ export function AttachmentEditor({ anchor, originalName, describable, value, onS
           </Button>
         </div>
       </form>
-    </FloatingPanel>
+      </PopoverContent>
+    </Popover>
   );
 }

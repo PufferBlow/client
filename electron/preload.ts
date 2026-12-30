@@ -27,6 +27,18 @@ const api = {
       ipcRenderer.on("desktop:settings", listener);
       return () => ipcRenderer.removeListener("desktop:settings", listener);
     },
+    /** Bring the window back, from the tray or behind other windows. */
+    show: () => ipcRenderer.send("desktop:show"),
+    /** The unread count for the dock or taskbar; `picture` is the badge Windows draws over the button. */
+    badge: (count: number, picture: string | null) => ipcRenderer.send("desktop:badge", count, picture),
+    /** The route a `pufferblow://` link asked for before the page was up, if any. */
+    takeLink: (): Promise<string | null> => ipcRenderer.invoke("desktop:take-link"),
+    /** Routes asked for while running: a link, or the menu's Settings item. */
+    onNavigate: (callback: (route: string) => void): (() => void) => {
+      const listener = (_event: unknown, route: string) => callback(route);
+      ipcRenderer.on("desktop:navigate", listener);
+      return () => ipcRenderer.removeListener("desktop:navigate", listener);
+    },
   },
   /** Updates download in the background; `install` restarts into a downloaded one. */
   updates: {

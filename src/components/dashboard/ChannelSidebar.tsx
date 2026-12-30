@@ -1,4 +1,4 @@
-import { Skeleton } from "@pufferblow/spines";
+import { Skeleton, Button } from "@pufferblow/spines";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useServerAppearance } from "../../features/server/look";
 import { NavLink, useMatch } from "react-router";
@@ -9,8 +9,7 @@ import { useChannels, useUnreadCounts } from "../../features/channels/hooks";
 import { hasText, type Channel } from "../../features/channels/types";
 import { useChannelPings, useMutedChannels } from "../../features/notifications/hooks";
 import { useServerInfo } from "../../features/server/hooks";
-import { useToast } from "../../hooks/useToast";
-import { ToastRegion } from "../ui/Toast";
+import { showToast } from "../../lib/toast";
 import { CountBadge } from "./Avatar";
 import { useChannelMenu, useServerMenu, type MenuPoint } from "./useSidebarMenus";
 import { VoiceChannelRow } from "./VoiceChannelRow";
@@ -23,7 +22,7 @@ const isMenuKey = (e: KeyboardEvent) => e.key === "ContextMenu" || (e.key === "F
 /** A group's name; selecting it folds the group up or opens it again. */
 function GroupLabel({ children, collapsed, onToggle }: { children: string; collapsed: boolean; onToggle: () => void }) {
   return (
-    <button
+    <Button variant="plain"
       type="button"
       aria-expanded={!collapsed}
       aria-label={`${children} category`}
@@ -33,14 +32,14 @@ function GroupLabel({ children, collapsed, onToggle }: { children: string; colla
     >
       {collapsed ? <ChevronRight size={11} aria-hidden="true" /> : <ChevronDown size={11} aria-hidden="true" />}
       {children}
-    </button>
+    </Button>
   );
 }
 
 /** The "more" button that stands in for right-click on touch screens and for keyboard users. */
 function MoreButton({ label, onOpen }: { label: string; onOpen: (point: MenuPoint) => void }) {
   return (
-    <button
+    <Button variant="plain"
       type="button"
       aria-label={label}
       aria-haspopup="menu"
@@ -51,7 +50,7 @@ function MoreButton({ label, onOpen }: { label: string; onOpen: (point: MenuPoin
       className="absolute right-1 top-1/2 hidden h-6 w-6 -translate-y-1/2 place-items-center rounded-md text-text-tertiary hover:bg-active hover:text-text focus-visible:grid group-focus-within:grid group-hover:grid pointer-coarse:grid"
     >
       <MoreHorizontal size={15} aria-hidden="true" />
-    </button>
+    </Button>
   );
 }
 
@@ -81,7 +80,7 @@ function TextChannelLink({ channel, unread, pings, muted, onMenu }: { channel: C
         }}
         className={({ isActive }) =>
           [
-            "flex h-[34px] items-center gap-2 rounded-sm pl-2.5 pr-8 text-[14.5px] transition-colors duration-(--motion-fast) hover:bg-surface-secondary",
+            "flex h-8 items-center gap-2 rounded-sm pl-2.5 pr-8 text-sm transition-colors duration-(--motion-fast) hover:bg-surface-secondary",
             isActive
               ? "bg-surface-tertiary font-semibold text-text"
               : showUnread
@@ -114,7 +113,7 @@ function SidebarHeader({ onMenu }: { onMenu: (point: MenuPoint) => void }) {
         background: `linear-gradient(transparent 30%, rgba(10, 10, 10,.85)), ${banner ? `url("${banner}") center / cover` : look.banner("85% 30%")}`,
       }}
     >
-      <button
+      <Button variant="plain"
         type="button"
         aria-label="Server menu"
         aria-haspopup="menu"
@@ -125,14 +124,14 @@ function SidebarHeader({ onMenu }: { onMenu: (point: MenuPoint) => void }) {
         className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-lg bg-black/30 text-[#dadada] hover:bg-black/50"
       >
         <ChevronDown size={15} aria-hidden="true" />
-      </button>
+      </Button>
       <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between">
         <div className="min-w-0">
           <h2 className="pb-panel-header truncate text-xl">
             {server?.server_name ?? " "}
           </h2>
           {server && (
-            <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#dadada]">
+            <div className="mt-1 inline-flex items-center gap-1 text-xs text-[#dadada]">
               <Globe size={11} aria-hidden="true" />
               {server.server_id}
             </div>
@@ -149,9 +148,8 @@ export function ChannelSidebar() {
   const { data: unread = {} } = useUnreadCounts();
   const pings = useChannelPings();
   const muted = useMutedChannels();
-  const { toast, show } = useToast();
-  const channelMenu = useChannelMenu(show);
-  const serverMenu = useServerMenu(show);
+  const channelMenu = useChannelMenu(showToast);
+  const serverMenu = useServerMenu(showToast);
 
   const { data: categories = [] } = useCategories();
   const { collapsed, toggle } = useCollapsedCategories();
@@ -187,7 +185,7 @@ export function ChannelSidebar() {
     );
 
   return (
-    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-surface ${drawerClasses(drawer.open)}`}>
+    <aside className={`flex w-[288px] shrink-0 flex-col overflow-hidden mb-[calc(var(--dock-h,56px)+8px)] rounded-lg bg-background-secondary ${drawerClasses(drawer.open)}`}>
       <SidebarHeader onMenu={serverMenu.open} />
 
       <nav aria-label="Channels" className="min-h-0 flex-1 overflow-y-auto px-2 pt-1">
@@ -198,7 +196,7 @@ export function ChannelSidebar() {
               <Skeleton key={i} className={`h-6 ${width}`} />
             ))}
           </div>
-        ) : error ? (
+        ) : error && !channels ? (
           <p className="pb-error px-3 pt-4">Couldn&apos;t load channels.</p>
         ) : (
           <>
@@ -236,7 +234,7 @@ export function ChannelSidebar() {
               </section>
             )}
             {nothing && (
-              <p className="px-3 pt-4 text-[13px] text-text-muted">No channels yet.</p>
+              <p className="px-3 pt-4 text-sm text-text-muted">No channels yet.</p>
             )}
           </>
         )}
@@ -245,7 +243,6 @@ export function ChannelSidebar() {
 
       {channelMenu.node}
       {serverMenu.node}
-      <ToastRegion toast={toast} />
     </aside>
   );
 }

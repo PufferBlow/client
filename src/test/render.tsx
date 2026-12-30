@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { AssetUrlContext } from "@pufferblow/spines";
+import { AssetUrlContext, Toaster } from "@pufferblow/spines";
 import { resolveAssetUrl } from "../services/authed";
 import { MessageCommandsContext } from "../features/realtime/commandsContext";
 import type { MessageCommands } from "../features/realtime/messageCommands";
@@ -42,6 +42,7 @@ export function renderWithProviders(ui: ReactElement, { route = "/", path, query
               <Route path="*" element={<LocationProbe />} />
             </Routes>
           </MemoryRouter>
+          <Toaster />
         </MessageCommandsContext.Provider>
       </AssetUrlContext.Provider>
     </QueryClientProvider>,

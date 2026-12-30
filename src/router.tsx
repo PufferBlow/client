@@ -38,28 +38,23 @@ export const router = createBrowserRouter([
         element: <AuthLayout />,
         children: [{ index: true, element: <SignupPage /> }],
       },
+      // One shell for every signed-in screen: moving between them keeps the connection, a call, and what is loaded.
       {
-        path: "dashboard",
-        loader: requireAuth,
         element: <DashboardLayout />,
         children: [
-          { index: true, element: <Navigate to="/dashboard/friends" replace /> },
-          { path: "channels/:channelId?", element: <ServerView /> },
-          { path: "friends", element: <FriendsView /> },
-          { path: "dms/:conversationId", element: <DirectMessageView /> },
+          {
+            path: "dashboard",
+            loader: requireAuth,
+            children: [
+              { index: true, element: <Navigate to="/dashboard/friends" replace /> },
+              { path: "channels/:channelId?", element: <ServerView /> },
+              { path: "friends", element: <FriendsView /> },
+              { path: "dms/:conversationId", element: <DirectMessageView /> },
+            ],
+          },
+          { path: "settings/:section?", loader: requireAuth, element: <SettingsPage /> },
+          { path: "control-panel/:section?", loader: requireAuth, element: <ControlPanelPage /> },
         ],
-      },
-      {
-        path: "settings",
-        loader: requireAuth,
-        element: <DashboardLayout />,
-        children: [{ path: ":section?", element: <SettingsPage /> }],
-      },
-      {
-        path: "control-panel",
-        loader: requireAuth,
-        element: <DashboardLayout />,
-        children: [{ path: ":section?", element: <ControlPanelPage /> }],
       },
       { path: "*", element: <NotFoundPage /> },
     ],

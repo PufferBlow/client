@@ -2,22 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, Hash, Lock, Users } from "lucide-react";
 import { useNavigate } from "react-router";
 import { usePinMessage, usePins } from "../../features/channels/pins";
-import { useChannels, useMarkChannelRead } from "../../features/channels/hooks";
+import { useChannels, useMarkChannelRead, useUnreadCounts } from "../../features/channels/hooks";
 import { useChannelPings, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
 import { hasText, type Channel } from "../../features/channels/types";
 import type { Message } from "../../features/messages/types";
+import { useFirstUnread } from "../../features/messages/firstUnread";
 import { toReplyPreview } from "../../features/messages/replies";
 import { useDeleteMessage, useEditMessage, useMessages, useReportMessage, useSendMessage, useToggleReaction } from "../../features/messages/hooks";
 import { useServerInfo } from "../../features/server/hooks";
 import { useTypingUsers } from "../../features/typing/store";
 import { useTypingNotifier } from "../../features/typing/useTypingNotifier";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
-import { lookOf } from "@pufferblow/spines";
+import { Button } from "@pufferblow/spines";
+import { chatLook } from "../../features/users/nameColour";
 import { canMentionEveryone, isServerOwner, shownBadge } from "../../features/users/roles";
 import { EVERYONE, MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
-import { useToast } from "../../hooks/useToast";
+import { showToast } from "../../lib/toast";
 import { HealthBanner } from "../instance/HealthBanner";
-import { ToastRegion } from "../ui/Toast";
 import { classifyAuthError } from "../../utils/authErrors";
 import { ChannelSearch } from "./ChannelSearch";
 import { PinnedMessages } from "./PinnedMessages";
@@ -35,7 +36,7 @@ interface ChatPanelProps {
 
 export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: ChatPanelProps) {
   const channelId = channel.channel_id;
-  const { messages, isPending, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useMessages(channelId);
+  const { messages, isPending, error, refetch, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useMessages(channelId);
   const { data: me } = useMyProfile();
   const { data: users } = useUsers();
   const { data: allChannels } = useChannels();
@@ -60,12 +61,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         return role ? [[u.user_id, { name: role.name, badge: role.badge }] as const] : [];
       })),
       avatars: new Map((users ?? []).map((u) => [u.user_id, u.avatar_url ?? null] as const)),
-      looks: new Map(
-        (users ?? []).map((u) => {
-          const look = lookOf(u);
-          return [u.user_id, { nameFont: look.settings.name_font, nameStyle: look.nameStyle, frame: look.ringSmall }] as const;
-        }),
-      ),
+      looks: new Map((users ?? []).map((u) => [u.user_id, chatLook(u)] as const)),
     }),
     [users, me?.username, me?.origin_server],
   );
@@ -84,7 +80,6 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
   const react = useToggleReaction(channelId);
   const report = useReportMessage();
   const markRead = useMarkChannelRead();
-  const { toast, show: showToast } = useToast();
   const log = useRef<MessageLogHandle>(null);
 
   const [reportId, setReportId] = useState<string | null>(null);
@@ -121,12 +116,18 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     setReply(null);
   };
 
+  // Where the reader left off. That needs the server's count and messages, not the copies kept from last time, and
+  // has to be known before the channel is marked read, which clears the count.
+  const unread = useUnreadCounts();
+  const settled = !isFetching && !unread.isFetching;
+  const { known: placeKnown, id: firstUnreadId } = useFirstUnread(messages, settled ? (unread.data?.[channelId] ?? 0) : undefined, me?.user_id);
+
   // Keep the channel read while it is open: once on entry, and again as new messages arrive.
   const newestId = messages.at(-1)?.id;
   useEffect(() => {
-    if (newestId !== undefined) markRead.mutate(channelId);
+    if (newestId !== undefined && placeKnown) markRead.mutate(channelId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `markRead` is a new object each render
-  }, [channelId, newestId]);
+  }, [channelId, newestId, placeKnown]);
 
   // A reply or ping that lands while you are reading this channel is seen the moment it arrives.
   const pingsHere = useChannelPings()[channelId] ?? 0;
@@ -150,7 +151,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         onSuccess: () => showToast(pinIt ? "Message pinned." : "Message unpinned."),
         onError: (err) => showToast(classifyAuthError(err, pinIt ? "Couldn't pin the message." : "Couldn't unpin the message.").message, "error"),
       }),
-    [pin, unpin, showToast],
+    [pin, unpin],
   );
 
   return (
@@ -158,10 +159,10 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border-secondary px-[18px]">
         <SidebarToggle />
         <Icon size={18} className="text-text-tertiary" aria-hidden="true" />
-        <h1 className="m-0 font-heading text-[19px] font-semibold">{channel.channel_name}</h1>
-        {channel.topic && <p className="m-0 min-w-0 flex-1 truncate text-[13px] text-text-tertiary">{channel.topic}</p>}
+        <h1 className="m-0 text-xl font-semibold">{channel.channel_name}</h1>
+        {channel.topic && <p className="m-0 min-w-0 flex-1 truncate text-sm text-text-tertiary">{channel.topic}</p>}
         <div className="ml-auto flex items-center gap-1">
-          <button
+          <Button variant="plain"
             type="button"
             aria-label={muted ? "Unmute channel" : "Mute channel"}
             aria-pressed={muted}
@@ -170,7 +171,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
             className={`grid h-8 w-8 place-items-center rounded-md transition-colors duration-(--motion-fast) hover:bg-surface-secondary hover:text-text focus-visible:outline-2 focus-visible:outline-focus ${muted ? "text-text" : "text-text-tertiary"}`}
           >
             {muted ? <BellOff size={17} aria-hidden="true" /> : <Bell size={17} aria-hidden="true" />}
-          </button>
+          </Button>
           <PinnedMessages channelId={channelId} canUnpin={canPin} onUnpin={(id) => togglePin(id, false)} onJump={(message) => log.current?.jumpTo(message.id)} />
           <ChannelSearch
             channelId={channelId}
@@ -180,7 +181,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
             onPick={(message: Message) => (message.channelId === channelId ? log.current?.jumpTo(message.id) : navigate(`/dashboard/channels/${encodeURIComponent(message.channelId)}`))}
           />
           {onToggleMembers && (
-            <button
+            <Button variant="plain"
               type="button"
               aria-label={membersOpen ? "Hide member list" : "Show member list"}
               aria-pressed={membersOpen}
@@ -191,7 +192,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
               }`}
             >
               <Users size={17} aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -213,11 +214,12 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
             <div className="mb-3 grid size-14 place-items-center rounded-full bg-surface-secondary">
               <Icon size={26} className="text-text-tertiary" aria-hidden="true" />
             </div>
-            <h2 className="m-0 font-display text-[30px] font-normal text-text">Welcome to #{channel.channel_name}</h2>
-            <p className="m-0 mt-1 text-[14px] text-text-muted">This is the start of the #{channel.channel_name} channel.</p>
+            <h2 className="m-0 font-display text-2xl font-normal text-text">Welcome to #{channel.channel_name}</h2>
+            <p className="m-0 mt-1 text-sm text-text-muted">This is the start of the #{channel.channel_name} channel.</p>
           </div>
         }
         empty={<p className="m-auto text-sm text-text-muted">No messages in #{channel.channel_name} yet. Say hello.</p>}
+        firstUnreadId={firstUnreadId}
         onEdit={handleEdit}
         onReact={handleReact}
         deletion={remove}
@@ -267,7 +269,6 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         />
       )}
 
-      <ToastRegion toast={toast} />
     </section>
   );
 }

@@ -32,6 +32,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: client/package-lock.json
+      # The package is linked, not copied, so its own dependencies are installed where it lives.
+      - run: npm ci
+        working-directory: spines
       - run: npm ci
         working-directory: client
       - run: npm test

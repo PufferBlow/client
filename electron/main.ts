@@ -1,12 +1,16 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, protocol, safeStorage, shell, Tray } from "electron";
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, protocol, safeStorage, screen, shell, Tray } from "electron";
 import { autoUpdater } from "electron-updater";
 import { readFileSync, rmSync, statSync, writeFileSync } from "fs";
 import { join } from "path";
 import { pathToFileURL } from "url";
+import { appMenuTemplate } from "./appMenu";
 import { APP_SCHEME, APP_URL, resolveAppFile } from "./appProtocol";
+import { contextMenuTemplate } from "./contextMenu";
+import { LINK_SCHEME, linkInArguments, routeForLink } from "./deepLink";
 import { DesktopSettingsStore } from "./desktopSettings";
 import { SessionVault } from "./sessionVault";
 import { UpdateManager, type UpdateState, type Updater } from "./updates";
+import { MIN_HEIGHT, MIN_WIDTH, parseWindowState } from "./windowState";
 
 declare const __dirname: string;
 
@@ -23,10 +27,39 @@ let quitting = false;
 // A second launch (the desktop shortcut, a link) shows the window that is already running instead of starting another.
 const firstInstance = app.requestSingleInstanceLock();
 if (!firstInstance) app.quit();
-app.on("second-instance", () => showWindow());
+app.on("second-instance", (_event, argv) => {
+  showWindow();
+  openLink(linkInArguments(argv));
+});
+// macOS hands links over as an event, which can arrive before the app is ready.
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  if (mainWindow) showWindow();
+  openLink(url);
+});
 app.on("before-quit", () => {
   quitting = true;
 });
+
+/** A route asked for by a link before the page was there to take it. */
+let pendingRoute: string | null = null;
+
+function openLink(link: string | undefined) {
+  const route = link ? routeForLink(link) : null;
+  if (!route) return;
+  if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send("desktop:navigate", route);
+  else pendingRoute = route;
+}
+
+/** Makes the installed app the one `pufferblow://` links open. A run from source leaves the system alone. */
+function registerLinks() {
+  if (app.isPackaged) app.setAsDefaultProtocolClient(LINK_SCHEME);
+}
+
+/** Only an installed app may put itself among the programs that start at sign-in: from source it would be Electron. */
+function applyLoginItem(openAtLogin: boolean) {
+  if (app.isPackaged && process.platform !== "linux") app.setLoginItemSettings({ openAtLogin });
+}
 
 function showWindow() {
   if (!mainWindow) return createWindow();
@@ -42,16 +75,71 @@ app.setAppUserModelId(APP_ID);
 /** The Pufferblow mark, for the window and taskbar. Dev runs from `public/`; a build has it in `dist/`. */
 const windowIcon = join(__dirname, process.env.VITE_DEV_SERVER_URL ? "../public/icon.png" : "../dist/icon.png");
 
+// The theme's background and title bar colours (`@pufferblow/spines`), painted before the page is.
+const BACKGROUND = "#0a0a0a";
+const TITLE_BAR = "#121212";
+const TITLE_BAR_SYMBOLS = "#e0e0e0";
+const TITLE_BAR_SYMBOLS_BLURRED = "#6b6b6b";
+/** The page's title bar is 40px with a 1px border under it, which the window controls must not cover. */
+const overlay = (symbolColor: string) => ({ color: TITLE_BAR, symbolColor, height: 39 });
+
+/**
+ * The window buttons are the system's own where it can draw them: traffic lights on macOS, and on Windows the
+ * overlay that keeps Snap Layouts. Linux gets the page's buttons in a frameless window.
+ */
+const chrome: Electron.BrowserWindowConstructorOptions =
+  process.platform === "win32"
+    ? { titleBarStyle: "hidden", titleBarOverlay: overlay(TITLE_BAR_SYMBOLS) }
+    : process.platform === "darwin"
+      ? { titleBarStyle: "hidden", trafficLightPosition: { x: 13, y: 12 } }
+      : { frame: false, titleBarStyle: "hidden" };
+
+const windowStateFile = () => join(app.getPath("userData"), "window.json");
+
+function readWindowState() {
+  let raw: string | null = null;
+  try {
+    raw = readFileSync(windowStateFile(), "utf8");
+  } catch {
+    // First run.
+  }
+  return parseWindowState(raw, screen.getAllDisplays().map((display) => display.workArea));
+}
+
+/** Saves where the window is as it changes, so it is kept even if the app is killed. */
+function rememberWindowState(window: BrowserWindow) {
+  let timer: NodeJS.Timeout | undefined;
+  const save = () => {
+    clearTimeout(timer);
+    if (window.isDestroyed() || window.isMinimized() || window.isFullScreen()) return;
+    // The normal bounds, so un-maximizing after a restart returns to the size from before.
+    try {
+      writeFileSync(windowStateFile(), JSON.stringify({ ...window.getNormalBounds(), maximized: window.isMaximized() }));
+    } catch {
+      // The window just opens at its last saved place next time.
+    }
+  };
+  const saveSoon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(save, 500);
+  };
+  window.on("resize", saveSoon);
+  window.on("move", saveSoon);
+  window.on("maximize", save);
+  window.on("unmaximize", save);
+  window.on("close", save);
+}
+
 function createWindow() {
+  const { maximized, ...bounds } = readWindowState();
   mainWindow = new BrowserWindow({
     icon: windowIcon,
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
+    ...bounds,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
     title: "Pufferblow",
-    frame: false,
-    titleBarStyle: "hidden",
+    backgroundColor: BACKGROUND,
+    ...chrome,
     webPreferences: {
       preload: join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -74,8 +162,11 @@ function createWindow() {
   }
 
   mainWindow.on("ready-to-show", () => {
+    // `maximize` also shows a hidden window, so it waits until there is something to show.
+    if (maximized) mainWindow?.maximize();
     mainWindow?.show();
   });
+  rememberWindowState(mainWindow);
 
   // The close button hides the window and leaves the app in the tray, like Discord; Quit in the tray menu ends it.
   mainWindow.on("close", (event) => {
@@ -94,6 +185,12 @@ function createWindow() {
   mainWindow.on("unmaximize", () => {
     mainWindow?.webContents.send("window-state-changed", false);
   });
+
+  // The system's buttons dim with the rest of the title bar while another window has focus.
+  if (process.platform === "win32") {
+    mainWindow.on("focus", () => mainWindow?.setTitleBarOverlay(overlay(TITLE_BAR_SYMBOLS)));
+    mainWindow.on("blur", () => mainWindow?.setTitleBarOverlay(overlay(TITLE_BAR_SYMBOLS_BLURRED)));
+  }
 
   // Links to other sites open in the default browser, never inside the app window.
   const openInBrowser = (url: string) => {
@@ -114,6 +211,21 @@ function createWindow() {
     if (sameOrigin || url === current) return;
     event.preventDefault();
     openInBrowser(url);
+  });
+
+  const { webContents } = mainWindow;
+  webContents.on("context-menu", (_event, params) => {
+    const template = contextMenuTemplate(params, {
+      replaceMisspelling: (word) => webContents.replaceMisspelling(word),
+      addToDictionary: (word) => webContents.session.addWordToSpellCheckerDictionary(word),
+      copyLink: (url) => clipboard.writeText(url),
+    });
+    if (template.length > 0) Menu.buildFromTemplate(template).popup({ window: mainWindow ?? undefined });
+  });
+  // The back and forward buttons on the side of a mouse.
+  mainWindow.on("app-command", (_event, command) => {
+    if (command === "browser-backward") webContents.navigationHistory.goBack();
+    if (command === "browser-forward") webContents.navigationHistory.goForward();
   });
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -219,6 +331,17 @@ app.whenReady().then(() => {
     write: (text) => writeFileSync(settingsFile, text),
   });
   createUpdates();
+  registerLinks();
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      appMenuTemplate(process.platform, !app.isPackaged, () => {
+        showWindow();
+        mainWindow?.webContents.send("desktop:navigate", "/settings");
+      }),
+    ),
+  );
+  // Started by a link: keep it until the page asks.
+  openLink(linkInArguments(process.argv));
   createWindow();
   createTray();
   updates.start();
@@ -238,8 +361,25 @@ app.whenReady().then(() => {
   ipcMain.handle("desktop:get", () => ({ ...settings.get(), version: app.getVersion() }));
   ipcMain.handle("desktop:set", (_event, patch: unknown) => {
     const next = settings.set(patch);
+    applyLoginItem(next.openAtLogin);
     tray?.setContextMenu(trayMenu());
     return next;
+  });
+  ipcMain.handle("desktop:take-link", () => {
+    const route = pendingRoute;
+    pendingRoute = null;
+    return route;
+  });
+  ipcMain.on("desktop:show", () => showWindow());
+  // The unread count on the dock (macOS, Linux) or the taskbar button (Windows, which takes a picture drawn by the page).
+  ipcMain.on("desktop:badge", (_event, count: unknown, picture: unknown) => {
+    const unread = typeof count === "number" && Number.isInteger(count) && count > 0 ? count : 0;
+    if (process.platform !== "win32") {
+      app.setBadgeCount(unread);
+      return;
+    }
+    const image = unread > 0 && typeof picture === "string" && picture.startsWith("data:image/png") ? nativeImage.createFromDataURL(picture) : null;
+    mainWindow?.setOverlayIcon(image, image ? `${unread} unread` : "");
   });
   ipcMain.handle("updates:state", () => updates.current());
   ipcMain.handle("updates:check", () => updates.check());

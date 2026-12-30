@@ -23,9 +23,12 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    setupFiles: ["./src/test/setup.ts"],
+    setupFiles: ["./src/test/oneReact.ts", "./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "electron/**/*.test.ts"],
     restoreMocks: true,
+    // `dedupe` only reaches modules Vite processes. The libraries installed beside spines (Radix and friends) have to
+    // be processed too, or they load the React next to them.
+    server: { deps: { inline: [/spines[\\/]node_modules[\\/](?!(react|react-dom|scheduler)[\\/])/] } },
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

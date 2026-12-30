@@ -89,13 +89,13 @@ describe("the Health page", () => {
     expect(screen.getByText("88")).toBeInTheDocument(); // p95
     expect(screen.getByText(/p50 12 ms · SLO 250 ms/)).toBeInTheDocument();
     expect(screen.getByText("4,021")).toBeInTheDocument();
-    expect(screen.getByText("1 days with trouble")).toBeInTheDocument();
+    expect(screen.getByText("1 day with trouble")).toBeInTheDocument();
   });
 
   it("draws the 90 days and describes them for a screen reader", async () => {
     backend();
     renderPanel("health");
-    const bar = await screen.findByRole("img", { name: /Uptime over 90 days: 99.98%, 1 days with trouble/ });
+    const bar = await screen.findByRole("img", { name: /Uptime over 90 days: 99.98%, 1 day with trouble/ });
     expect(bar.querySelectorAll("span[title]")).toHaveLength(90);
     expect(bar.querySelector('span[title*="not watched"]')).not.toBeNull();
   });

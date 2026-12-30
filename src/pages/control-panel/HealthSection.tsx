@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Panel } from "../../components/control-panel/Panel";
 import { EmptyState, ErrorState, HostPill, LoadingState } from "@pufferblow/spines";
+import { Chip } from "../../components/settings/Pickers";
 import { useInstanceHealth } from "../../features/health/hooks";
 import {
   ago,
@@ -29,7 +30,7 @@ function StatusPill({ status }: { status: InstanceHealth["status"] }) {
   const colour = ok ? "var(--color-in-game)" : "var(--color-warning)";
   return (
     <span
-      className="inline-flex h-[30px] items-center gap-2 rounded-pill px-3 font-heading text-[11.5px] font-bold uppercase tracking-[0.1em]"
+      className="inline-flex h-[30px] items-center gap-2 rounded-pill px-3 text-xs font-semibold"
       style={{ color: colour, background: `color-mix(in srgb, ${colour} 14%, transparent)` }}
     >
       <span className="size-2 rounded-full" style={{ background: colour }} />
@@ -45,7 +46,7 @@ function Kpi({ title, value, unit, spark, tone = "ok", note }: { title: string; 
       <div className="flex items-end justify-between gap-2.5">
         <span className="flex items-baseline gap-1">
           <span className="pb-data-figure">{value}</span>
-          {unit && <span className="text-[13px] text-text-tertiary">{unit}</span>}
+          {unit && <span className="text-sm text-text-tertiary">{unit}</span>}
         </span>
         {spark && (
           <svg viewBox="0 0 120 32" preserveAspectRatio="none" className="h-7 w-24 overflow-visible" aria-hidden="true">
@@ -58,14 +59,16 @@ function Kpi({ title, value, unit, spark, tone = "ok", note }: { title: string; 
   );
 }
 
+const troubleDays = (days: InstanceHealth["uptime_days"]) => `${badDays(days)} ${badDays(days) === 1 ? "day" : "days"} with trouble`;
+
 /** One bar per day: white for a good day, amber or red for a bad one, a dim stub when nobody was watching. */
 function UptimeBar({ health }: { health: InstanceHealth }) {
   const days = health.uptime_days;
   return (
-    <div className="flex flex-col gap-2" role="img" aria-label={`Uptime over ${days.length} days: ${formatPercent(health.uptime_percent)}, ${badDays(days)} days with trouble`}>
+    <div className="flex flex-col gap-2" role="img" aria-label={`Uptime over ${days.length} days: ${formatPercent(health.uptime_percent)}, ${troubleDays(days)}`}>
       <div className="flex items-center justify-between gap-2.5">
         <span className={label}>Uptime · {days.length} days</span>
-        <span className="font-heading text-[13px] font-bold tracking-[0.06em]">{formatPercent(health.uptime_percent)}</span>
+        <span className="text-sm font-semibold">{formatPercent(health.uptime_percent)}</span>
       </div>
       <div className="flex h-[34px] items-stretch gap-0.5">
         {days.map((d) => {
@@ -99,15 +102,14 @@ function LatencyChart({ series }: { series: InstanceHealth["latency"]["series"] 
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <span className={label}>API latency · 24 h</span>
-        <span className="flex gap-3.5 font-mono text-[11px] text-text-tertiary">
+        <span className="flex gap-3.5 text-xs text-text-tertiary">
           <span className="flex items-center gap-1.5"><span className="h-0.5 w-3.5 bg-text" />p95</span>
           <span className="flex items-center gap-1.5"><span className="w-3.5 border-t-2 border-dashed border-text-muted" />p50</span>
           <span className="flex items-center gap-1.5"><span className="w-3.5 border-t border-dashed border-error" />SLO {SLO_MS} ms</span>
         </span>
       </div>
       {series.length === 0 ? (
-        <p className="pb-meta m-0 text-[13px]">No requests recorded yet. The chart fills in as the instance is used; it starts over when the instance restarts.</p>
+        <p className="pb-meta m-0 text-sm">No requests recorded yet. The chart fills in as the instance is used; it starts over when the instance restarts.</p>
       ) : (
         <div
           className="relative h-[200px]"
@@ -153,17 +155,18 @@ const STATE: Record<string, { colour: string; label: string }> = {
 function Checks({ checks, health }: { checks: InstanceHealth["checks"]; health: InstanceHealth }) {
   const [json, setJson] = useState(false);
   return (
-    <div className="flex flex-col gap-3.5">
-      <div className="flex items-center justify-between gap-2.5">
-        <span className={label}>Checks</span>
+    <Panel
+      title="Checks"
+      action={
         <div role="group" aria-label="Checks view" className="flex gap-1">
           {([["Checks", false], ["JSON", true]] as const).map(([name, on]) => (
-            <button key={name} type="button" aria-pressed={json === on} onClick={() => setJson(on)} className={`pb-label-button h-8 rounded-sm border-0 px-3 text-[11.5px] ${json === on ? "bg-text text-on-primary" : "bg-surface-tertiary text-text-body hover:bg-active"}`}>
+            <Chip key={name} selected={json === on} onClick={() => setJson(on)}>
               {name}
-            </button>
+            </Chip>
           ))}
         </div>
-      </div>
+      }
+    >
       {json ? (
         <pre className="m-0 max-h-[340px] overflow-auto rounded-md bg-background p-4 font-mono text-xs leading-relaxed text-text-body">{JSON.stringify({ status: health.status, checks }, null, 2)}</pre>
       ) : (
@@ -177,14 +180,14 @@ function Checks({ checks, health }: { checks: InstanceHealth["checks"]; health: 
                   <span className="text-sm font-semibold capitalize">{name}</span>
                   <span className={`truncate text-xs ${check.status === "ok" ? "text-text-tertiary" : "text-error-text"}`}>{check.note}</span>
                 </span>
-                <span className="font-heading text-[15px] font-bold tabular-nums text-text-body">{check.ms ? `${check.ms} ms` : "–"}</span>
-                <span className="w-[62px] text-right font-heading text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: state.colour }}>{state.label}</span>
+                <span className="text-base font-semibold tabular-nums text-text-body">{check.ms ? `${check.ms} ms` : "–"}</span>
+                <span className="w-[62px] text-right text-xs font-semibold" style={{ color: state.colour }}>{state.label}</span>
               </li>
             );
           })}
         </ul>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -195,10 +198,10 @@ function Gauge({ name, percent }: { name: string; percent: number }) {
     <div className="flex flex-col items-center gap-2.5 rounded-lg bg-background-secondary px-2 py-4">
       <div role="img" aria-label={`${name} ${percent}%`} className="grid size-24 place-items-center rounded-full" style={{ background: `conic-gradient(${colour} ${percent * 3.6}deg, rgba(242,242,242,.08) 0)` }}>
         <div className="grid size-[78px] place-items-center rounded-full bg-background-secondary">
-          <span className="font-heading text-2xl font-bold tabular-nums" style={{ color: colour }}>{Math.round(percent)}%</span>
+          <span className="text-2xl font-semibold tabular-nums" style={{ color: colour }}>{Math.round(percent)}%</span>
         </div>
       </div>
-      <span className="text-[13px] font-semibold">{name}</span>
+      <span className="text-sm font-semibold">{name}</span>
     </div>
   );
 }
@@ -221,7 +224,7 @@ export function HealthSection() {
       >
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <Kpi title="Uptime · 90 d" value={formatPercent(health.uptime_percent).replace("%", "")} unit="%" tone={health.uptime_percent !== null && health.uptime_percent < 99 ? "warn" : "ok"} note={`${badDays(health.uptime_days)} days with trouble`} />
+            <Kpi title="Uptime · 90 d" value={formatPercent(health.uptime_percent).replace("%", "")} unit="%" tone={health.uptime_percent !== null && health.uptime_percent < 99 ? "warn" : "ok"} note={troubleDays(health.uptime_days)} />
             <Kpi title="API p95" value={String(Math.round(health.latency.p95))} unit="ms" spark={sparkline(p95s)} tone={health.latency.p95 > SLO_MS ? "danger" : "ok"} note={`p50 ${Math.round(health.latency.p50)} ms · SLO ${SLO_MS} ms`} />
             <Kpi title="Requests · 1 h" value={health.latency.samples.toLocaleString()} spark={sparkline(health.latency.series.map((p) => p.count))} note="Health checks not counted" />
             <Kpi title="Up since restart" value={formatUptime(health.uptime_s)} note="Latency starts over with the process" />
@@ -231,12 +234,10 @@ export function HealthSection() {
       </Panel>
 
       <div className="grid gap-3 xl:grid-cols-2">
-        <Panel title="Latency">
+        <Panel title="API latency" description="The last 24 hours.">
           <LatencyChart series={health.latency.series} />
         </Panel>
-        <Panel title="Checks">
-          <Checks checks={health.checks} health={health} />
-        </Panel>
+        <Checks checks={health.checks} health={health} />
         <Panel title="Resources" description="White under 80%, warn from 80%, danger from 90%.">
           {health.resources ? (
             <div className="grid grid-cols-3 gap-2.5">
@@ -245,12 +246,12 @@ export function HealthSection() {
               <Gauge name="Disk" percent={health.resources.disk} />
             </div>
           ) : (
-            <p className="pb-meta m-0 text-[13px]">This instance can't read its own resource use (psutil is not installed).</p>
+            <p className="pb-meta m-0 text-sm">This instance can't read its own resource use (psutil is not installed).</p>
           )}
         </Panel>
         <Panel title="Federation peers" description="Instances linked by an accepted follow. Queues and delivery are not tracked yet.">
           {health.peers.length === 0 ? (
-            <p className="pb-meta m-0 text-[13px]">No peers yet.</p>
+            <p className="pb-meta m-0 text-sm">No peers yet.</p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
               {health.peers.map((p) => (
@@ -266,7 +267,7 @@ export function HealthSection() {
         </Panel>
       </div>
 
-      <Panel title="Incidents" grow>
+      <Panel title="Incidents">
         {incidents.length === 0 ? (
           <EmptyState title="Nothing has gone wrong" description="When the instance's own check finds trouble, it shows up here and clears itself." />
         ) : (
@@ -283,11 +284,11 @@ export function HealthSection() {
                   <div className="flex min-w-0 flex-col gap-1 pb-[18px]">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold">{i.title}</span>
-                      <span className="inline-flex h-5 items-center rounded-xs px-[7px] font-heading text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: open ? "var(--color-error-text)" : "var(--color-text-tertiary)", background: open ? "rgba(226,101,79,.14)" : "rgba(242,242,242,.08)" }}>
+                      <span className="inline-flex h-5 items-center rounded-xs px-[7px] text-xs font-semibold" style={{ color: open ? "var(--color-error-text)" : "var(--color-text-tertiary)", background: open ? "rgba(226,101,79,.14)" : "rgba(242,242,242,.08)" }}>
                         {open ? "Investigating" : "Resolved"}
                       </span>
                     </div>
-                    {i.body && <span className="text-[13px] leading-snug text-text-tertiary">{i.body}</span>}
+                    {i.body && <span className="text-sm leading-snug text-text-tertiary">{i.body}</span>}
                     <span className="pb-data-axis">
                       {ago(i.started_at)}
                       {i.ended_at ? ` · resolved ${ago(i.ended_at)}` : ""}

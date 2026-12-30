@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { kindOf, type CatalogItem, type CatalogKind } from "../../features/catalog/api";
 import { catalogSrc, useCatalog } from "../../features/catalog/hooks";
-import { Skeleton } from "@pufferblow/spines";
+import { Skeleton, Button, Input, Label } from "@pufferblow/spines";
 
 const nameOf = (item: CatalogItem) => item.alias ? `:${item.alias}:` : item.display_name;
 
@@ -37,24 +37,24 @@ export function CatalogPicker({ kind, onPick }: { kind: CatalogKind; onPick: (it
     body = (
       <div className="flex flex-col items-center gap-3 py-10 text-sm text-text-muted">
         <p className="m-0">Couldn&apos;t load the {noun}.</p>
-        <button type="button" className="cursor-pointer rounded-lg border-0 bg-surface-tertiary px-3 py-1.5 text-text hover:bg-active" onClick={() => void refetch()}>
+        <Button variant="plain" type="button" className="cursor-pointer rounded-lg border-0 bg-surface-tertiary px-3 py-1.5 text-text hover:bg-active" onClick={() => void refetch()}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   else if (items.length === 0)
     body = (
       <div className="flex flex-col items-center gap-1 px-6 py-10 text-center">
-        <p className="pb-title m-0 text-[17px]">No {noun} yet</p>
-        <p className="pb-meta m-0 text-[13px]">Whoever runs this server can add them in the control panel.</p>
+        <p className="pb-title m-0 text-base">No {noun} yet</p>
+        <p className="pb-meta m-0 text-sm">Whoever runs this server can add them in the control panel.</p>
       </div>
     );
-  else if (shown.length === 0) body = <p className="pb-meta m-0 px-2 py-10 text-center text-[13px]">Nothing matches &ldquo;{query.trim()}&rdquo;.</p>;
+  else if (shown.length === 0) body = <p className="pb-meta m-0 px-2 py-10 text-center text-sm">Nothing matches &ldquo;{query.trim()}&rdquo;.</p>;
   else
     body = (
       <div className={`grid gap-1 ${sticker ? "grid-cols-4" : "grid-cols-8"}`}>
         {shown.map((item) => (
-          <button
+          <Button variant="plain"
             key={item.sticker_id}
             type="button"
             title={nameOf(item)}
@@ -63,24 +63,24 @@ export function CatalogPicker({ kind, onPick }: { kind: CatalogKind; onPick: (it
             className={`grid cursor-pointer place-items-center rounded-lg border-0 bg-transparent p-0 hover:bg-active focus-visible:shadow-[0_0_0_2px_var(--color-text)] ${sticker ? "aspect-square p-1.5" : "size-9.5"}`}
           >
             <img src={catalogSrc(item)} alt="" loading="lazy" draggable={false} className={`object-contain ${sticker ? "size-full" : "size-7"}`} />
-          </button>
+          </Button>
         ))}
       </div>
     );
 
   return (
     <div className="flex h-full flex-col gap-2 p-3">
-      <label className="relative block">
+      <Label className="relative block">
         <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-        <input
+        <Input variant="plain"
           type="search"
           aria-label={`Search ${noun}`}
           placeholder={`Search ${noun}`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-9 w-full rounded-xl border border-border-secondary bg-surface py-0 pl-9 pr-3 text-[13.5px] text-text outline-none placeholder:text-text-muted focus:border-text/60"
+          className="h-9 w-full rounded-xl border border-border-secondary bg-surface py-0 pl-9 pr-3 text-sm text-text outline-none placeholder:text-text-muted focus:border-text/60"
         />
-      </label>
+      </Label>
       <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
     </div>
   );

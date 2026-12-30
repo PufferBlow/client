@@ -1,36 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
-import { clampToViewport } from "./menuPosition";
 
 afterEach(() => vi.restoreAllMocks());
-
-const viewport = { width: 1000, height: 800 };
-const size = { width: 200, height: 300 };
-
-describe("clampToViewport", () => {
-  it("keeps the pointer position when the menu fits", () => {
-    expect(clampToViewport({ x: 100, y: 120 }, size, viewport)).toEqual({ left: 100, top: 120 });
-  });
-
-  it("moves left when it would overflow the right edge", () => {
-    expect(clampToViewport({ x: 950, y: 100 }, size, viewport)).toEqual({ left: 792, top: 100 });
-  });
-
-  it("moves up when it would overflow the bottom edge", () => {
-    expect(clampToViewport({ x: 100, y: 700 }, size, viewport)).toEqual({ left: 100, top: 492 });
-  });
-
-  it("handles both edges at once", () => {
-    expect(clampToViewport({ x: 999, y: 799 }, size, viewport)).toEqual({ left: 792, top: 492 });
-  });
-
-  it("never leaves the top or left edge, even in a viewport smaller than the menu", () => {
-    expect(clampToViewport({ x: -50, y: -50 }, size, viewport)).toEqual({ left: 8, top: 8 });
-    expect(clampToViewport({ x: 20, y: 20 }, size, { width: 150, height: 150 })).toEqual({ left: 8, top: 8 });
-  });
-});
 
 const entries = (overrides: { onCopy?: () => void; onDelete?: () => void } = {}): MenuEntry[] => [
   { kind: "item", id: "copy", label: "Copy text", onSelect: overrides.onCopy ?? vi.fn() },
@@ -40,21 +13,12 @@ const entries = (overrides: { onCopy?: () => void; onDelete?: () => void } = {})
 ];
 
 describe("ContextMenu", () => {
-  it("renders an accessible menu at the given point", () => {
+  it("renders an accessible menu anchored at the given point", () => {
     render(<ContextMenu x={120} y={80} label="Message actions" entries={entries()} onClose={vi.fn()} />);
-    const menu = screen.getByRole("menu", { name: "Message actions" });
-    expect(menu).toHaveStyle({ left: "120px", top: "80px" });
+    expect(screen.getByRole("menu", { name: "Message actions" })).toBeInTheDocument();
+    expect(document.querySelector("[data-menu-anchor]")).toHaveStyle({ position: "fixed", left: "120px", top: "80px" });
     expect(screen.getAllByRole("menuitem")).toHaveLength(3);
     expect(screen.getByRole("separator")).toBeInTheDocument();
-  });
-
-  it("keeps itself inside the viewport", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 220, height: 180 } as DOMRect);
-    Object.defineProperty(window, "innerWidth", { value: 1000, configurable: true });
-    Object.defineProperty(window, "innerHeight", { value: 600, configurable: true });
-
-    render(<ContextMenu x={990} y={590} label="Message actions" entries={entries()} onClose={vi.fn()} />);
-    expect(screen.getByRole("menu")).toHaveStyle({ left: "772px", top: "412px", visibility: "visible" });
   });
 
   it("focuses the first available action on open", () => {
@@ -69,7 +33,7 @@ describe("ContextMenu", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("closes on a click outside, but not inside", () => {
+  it("closes on a click outside, but not inside", async () => {
     const onClose = vi.fn();
     render(
       <div>
@@ -77,6 +41,8 @@ describe("ContextMenu", () => {
         <ContextMenu x={0} y={0} label="m" entries={entries()} onClose={onClose} />
       </div>,
     );
+    // Radix starts watching for outside presses on the next tick.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     fireEvent.pointerDown(screen.getByRole("menu"));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.pointerDown(screen.getByText("outside"));
