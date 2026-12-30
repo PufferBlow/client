@@ -101,7 +101,7 @@ await bob.getByRole("alertdialog", { name: /Incoming call/ }).waitFor({ timeout:
 await bob.getByRole("button", { name: "Decline" }).click();
 await seen(
   "a decline reaches the caller",
-  alice.getByText(/declined/).waitFor({ timeout: 10_000 }),
+  alice.getByRole("alert").filter({ hasText: /declined/ }).waitFor({ timeout: 10_000 }),
 );
 await alice.getByRole("button", { name: "Dismiss" }).click();
 

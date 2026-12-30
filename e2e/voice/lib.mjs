@@ -174,7 +174,7 @@ export async function roster(channelId, as = "alice") {
 /** The safety number shown on a call, read from the dialog and closed again. */
 export async function safetyNumber(page) {
   await page.getByRole("button", { name: /Show safety number/ }).click();
-  const text = await page.getByLabel("Safety number", { exact: true }).innerText();
+  const text = await page.getByRole("dialog").getByLabel("Safety number", { exact: true }).innerText();
   await page.getByRole("button", { name: "Close" }).click();
   return text.replace(/\s+/g, " ");
 }

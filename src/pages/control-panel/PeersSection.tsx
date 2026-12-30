@@ -13,6 +13,7 @@ import {
 } from "../../features/federation/peers";
 import { ago } from "../../features/health/format";
 import { classifyAuthError } from "../../utils/authErrors";
+import { DeliveriesPanel } from "./DeliveriesPanel";
 
 const STATUS_LABEL: Record<PeerStatus, string> = { federating: "Federating", pending: "Pending", limited: "Limited", blocked: "Blocked" };
 const STATUS_COLOUR: Record<PeerStatus, string> = { federating: "#9fd487", pending: "#e6c15c", limited: "#9a9a9a", blocked: "#e2654f" };
@@ -202,6 +203,8 @@ export function PeersSection() {
           </div>
         )}
       </aside>
+
+      <DeliveriesPanel />
     </div>
   );
 }

@@ -249,7 +249,7 @@ export function HealthSection() {
             <p className="pb-meta m-0 text-sm">This instance can't read its own resource use (psutil is not installed).</p>
           )}
         </Panel>
-        <Panel title="Federation peers" description="Instances linked by an accepted follow. Queues and delivery are not tracked yet.">
+        <Panel title="Federation peers" description="Instances linked by an accepted follow. Deliveries are listed on the Peers page.">
           {health.peers.length === 0 ? (
             <p className="pb-meta m-0 text-sm">No peers yet.</p>
           ) : (

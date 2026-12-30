@@ -27,7 +27,7 @@ def point_at_sfu():
 
     Base.metadata.create_all(
         api_initializer.database_handler.database_engine,
-        tables=[t for t in Base.metadata.sorted_tables if t.name.startswith("activitypub")],
+        tables=[t for t in Base.metadata.sorted_tables if t.name.startswith("activitypub") or t.name == "server_stickers"],
     )
     cfg = api_initializer.config
     cfg.RTC_SIGNALING_URL = f"ws://127.0.0.1:{sfu_port}/rtc/v1/ws"
