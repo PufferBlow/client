@@ -30,12 +30,18 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
   // Radix gives focus back to its trigger, which here is a point: give it back to where it was instead. Read while
   // rendering, before anything in the menu has taken the focus.
   const [previous] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
-  useEffect(
-    () => () => {
-      if (previous?.isConnected) previous.focus();
-    },
-    [previous],
-  );
+  // Development mounts everything twice (StrictMode). Giving the focus back between the two looked like a press outside
+  // and closed the menu at once, so it waits to see that the menu is really gone.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (!mounted.current && previous?.isConnected) previous.focus();
+      });
+    };
+  }, [previous]);
 
   // Outside presses, Escape and a window left are Radix's; scrolling and resizing would also leave the menu pointing at the wrong place.
   useEffect(() => {

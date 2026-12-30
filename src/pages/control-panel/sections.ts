@@ -8,6 +8,7 @@ import {
   Key,
   LayoutDashboard,
   Network,
+  Palette,
   Smile,
   ShieldBan,
   Ticket,
@@ -34,8 +35,9 @@ export const SECTIONS = [
     id: "settings",
     label: "Settings",
     icon: Settings2,
-    description: "Name, privacy, upload limits and the server look.",
+    description: "Name, privacy, upload limits and file types.",
   },
+  { id: "appearance", label: "Appearance", icon: Palette, description: "The banner, icon and colours of your server." },
   { id: "members", label: "Members", icon: Users, description: "Everyone with an account on this server." },
   { id: "join-requests", label: "Join requests", icon: UserCheck, description: "People asking to join, for you to approve or decline." },
   { id: "invites", label: "Invitations", icon: Ticket, description: "Codes that let people join." },
@@ -85,7 +87,7 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 
 /** How the navigation groups the sections, in order. */
 export const GROUPS: ReadonlyArray<{ name: string; ids: readonly SectionId[] }> = [
-  { name: "Instance", ids: ["overview", "health", "settings"] },
+  { name: "Instance", ids: ["overview", "health", "settings", "appearance"] },
   { name: "Community", ids: ["members", "join-requests", "invites", "channels", "roles", "emoji"] },
   { name: "Federation", ids: ["peers", "relays", "blocklist"] },
   { name: "Safety", ids: ["reports", "blocked-ips", "audit"] },
