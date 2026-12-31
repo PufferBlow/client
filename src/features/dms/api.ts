@@ -1,3 +1,4 @@
+import { isKeptName } from "../../lib/personName";
 import { authed } from "../../services/authed";
 import { asPresence } from "../members/presence";
 import { normalizeMessage, reactionsFromView, type WireMessage } from "../messages/normalize";
@@ -37,10 +38,19 @@ interface WireConversation {
 /**
  * How to address a peer in the DM API: a bare username on this instance, `name@host` for
  * someone on another. `myHost` is the viewer's own instance (from their profile).
+ *
+ * Someone from elsewhere whom this server already knows is addressed by the name it keeps for them
+ * (`fedi_ada_1a2b3c4d5e`). Their own server has never heard of that name, so it must not get a host.
  */
 export function peerHandle(person: { username: string; host: string }, myHost?: string): string {
-  const remote = person.host && person.host !== myHost;
+  const remote = person.host && person.host !== myHost && !isKeptName(person.username);
   return remote ? `${person.username}@${person.host}` : person.username;
+}
+
+/** Where a conversation is opened: its page, with the peer to load it by. */
+export function conversationPath(conversation: Pick<Conversation, "id" | "peerUsername" | "peerHost">, myHost?: string): string {
+  const peer = peerHandle({ username: conversation.peerUsername, host: conversation.peerHost }, myHost);
+  return `/dashboard/dms/${encodeURIComponent(conversation.id)}?peer=${encodeURIComponent(peer)}`;
 }
 
 export async function listConversations(): Promise<Conversation[]> {

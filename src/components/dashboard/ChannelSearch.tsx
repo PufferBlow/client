@@ -121,6 +121,8 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
 
   // What is searched for: the debounced text with its filters read out and matched to people and channels.
   const parsed = useMemo(() => parseSearch(query), [query]);
+  // The people given are the ones shown elsewhere here, under the name shown there.
+  const authorOf = (m: Message) => people.find((p) => p.id === m.authorId)?.name ?? m.authorName;
   const findPerson = (name: string) => people.find((p) => p.name.toLowerCase() === name.toLowerCase());
   const problems = [...parsed.problems.map((p) => `“${p}” is not something to filter by.`)];
   const from = parsed.from ? findPerson(parsed.from) : undefined;
@@ -333,10 +335,10 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
                       }}
                       className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-surface-tertiary focus-visible:outline-2 focus-visible:outline-focus"
                     >
-                      <Avatar name={m.authorName} src={m.authorAvatarUrl} seed={m.authorId} size={28} />
+                      <Avatar name={authorOf(m)} src={m.authorAvatarUrl} seed={m.authorId} size={28} />
                       <span className="min-w-0 flex-1 leading-snug">
                         <span className="flex items-baseline gap-2">
-                          <span className="truncate text-sm font-bold">{m.authorName}</span>
+                          <span className="truncate text-sm font-bold">{authorOf(m)}</span>
                           <span className="shrink-0 text-xs text-text-muted">{formatWhen(m.sentAt)}</span>
                         </span>
                         <span className="line-clamp-2 block break-words text-sm text-text-secondary">{highlight(m.text, parsed.text)}</span>

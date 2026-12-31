@@ -49,8 +49,8 @@ describe("friends: instances and who is active", () => {
 
     const active = await screen.findByRole("complementary", { name: "Active now" });
     expect(await within(active).findByText("grace")).toBeInTheDocument();
-    expect(within(active).getByText("In voice · Ranked Grind")).toBeInTheDocument();
-    expect(within(active).getByRole("link", { name: /Join/ })).toHaveAttribute("href", "/dashboard/channels");
+    expect(within(active).getByRole("heading", { name: "Ranked Grind" })).toBeInTheDocument();
+    expect(within(active).getByRole("button", { name: "Join voice" })).toBeEnabled();
     expect(within(active).queryByText("linus")).not.toBeInTheDocument();
   });
 

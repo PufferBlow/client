@@ -1,7 +1,8 @@
+import { personName } from "../../lib/personName";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useChannels } from "../channels/hooks";
-import { peerHandle } from "../dms/api";
+import { conversationPath } from "../dms/api";
 import { useConversations } from "../dms/hooks";
 import { useDmUnread } from "../dms/unread";
 import { PING_TYPES, useNotifications } from "../notifications/hooks";
@@ -76,10 +77,9 @@ export function useDesktopPresence(): void {
     if (!seen || document.hasFocus()) return;
     for (const c of conversations) {
       if (countFor(c) <= (seen.get(c.id) ?? 0)) continue;
-      const peer = peerHandle({ username: c.peerUsername, host: c.peerHost }, me?.origin_server);
-      const path = `/dashboard/dms/${encodeURIComponent(c.id)}?peer=${encodeURIComponent(peer)}`;
+      const path = conversationPath(c, me?.origin_server);
       // Not the text: a direct message is end-to-end encrypted, and the system keeps its notification history.
-      announce(c.peerUsername, "Sent you a direct message", c.id, () => navigate(path));
+      announce(personName({ username: c.peerUsername, host: c.peerHost }, me?.origin_server), "Sent you a direct message", c.id, () => navigate(path));
     }
   });
 }

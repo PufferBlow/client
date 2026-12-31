@@ -22,10 +22,13 @@ export function PinnedMessages({
   canUnpin,
   onUnpin,
   dm = false,
+  people,
 }: {
   channelId: string;
   /** The id is a direct-message conversation's: either person may unpin, and the empty text says so. */
   dm?: boolean;
+  /** What to call the authors, where that is not the name their messages are signed with. */
+  people?: readonly { id: string; name: string }[];
   onJump: (message: Message) => void;
   canUnpin: boolean;
   onUnpin: (messageId: string) => void;
@@ -35,6 +38,7 @@ export function PinnedMessages({
   const [wanted, setWanted] = useState(false);
   const { data, isPending, error } = usePins(channelId, wanted, dm);
   const count = data?.pins.length ?? 0;
+  const authorOf = (message: Message) => people?.find((p) => p.id === message.authorId)?.name ?? message.authorName;
 
   const unsupported = error instanceof ApiError && (error.status === 404 || error.status === 405);
 
@@ -86,10 +90,10 @@ export function PinnedMessages({
                       }}
                       className="flex w-full items-start gap-2.5 rounded-md border-0 bg-transparent p-2.5 text-left hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-focus"
                     >
-                      <Avatar name={message.authorName} src={message.authorAvatarUrl} seed={message.authorId} size={28} ringColor="var(--color-surface-tertiary)" />
+                      <Avatar name={authorOf(message)} src={message.authorAvatarUrl} seed={message.authorId} size={28} ringColor="var(--color-surface-tertiary)" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
-                          <span className="pb-username text-sm">{message.authorName}</span>
+                          <span className="pb-username text-sm">{authorOf(message)}</span>
                           <span className="pb-timestamp">{when(message.sentAt)}</span>
                         </span>
                         <span className="line-clamp-3 block break-words text-sm leading-snug text-text-body">
@@ -101,7 +105,7 @@ export function PinnedMessages({
                     {canUnpin && (
                       <Button variant="plain"
                         type="button"
-                        aria-label={`Unpin the message from ${message.authorName}`}
+                        aria-label={`Unpin the message from ${authorOf(message)}`}
                         title="Unpin"
                         onClick={() => onUnpin(message.id)}
                         className="absolute right-2 top-2 hidden size-7 place-items-center rounded-md bg-surface-secondary text-text-tertiary hover:text-text group-focus-within/pin:grid group-hover/pin:grid"

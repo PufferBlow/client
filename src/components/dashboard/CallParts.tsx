@@ -3,7 +3,7 @@ import { Lock, Mic, MicOff, Phone, PhoneOff, ShieldAlert, ShieldCheck } from "lu
 import { useNavigate } from "react-router";
 import { Button, Modal } from "@pufferblow/spines";
 import { useCall } from "../../features/calls/callContext";
-import { peerHandle } from "../../features/dms/api";
+import { conversationPath } from "../../features/dms/api";
 import { useConversations } from "../../features/dms/hooks";
 import { useMyProfile } from "../../features/users/hooks";
 
@@ -151,11 +151,7 @@ export function CallStrip() {
             type="button"
             title={`Go to ${call.peerName}`}
             className="block max-w-full border-0 bg-transparent p-0 text-left hover:underline"
-            onClick={() =>
-              navigate(
-                `/dashboard/dms/${encodeURIComponent(conversation.id)}?peer=${encodeURIComponent(peerHandle({ username: conversation.peerUsername, host: conversation.peerHost }, me?.origin_server))}`,
-              )
-            }
+            onClick={() => navigate(conversationPath(conversation, me?.origin_server))}
           >
             {name}
           </Button>

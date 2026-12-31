@@ -3,6 +3,8 @@ import { callSignals } from "../calls/signals";
 import { categoryKeys } from "../channels/categories";
 import { channelKeys } from "../channels/hooks";
 import { pinKeys } from "../channels/pins";
+import type { Conversation } from "../dms/api";
+import { dmSettingsKeys } from "../dms/disappearing";
 import { dmKeys } from "../dms/keys";
 import { markDmRead, noteIncomingDm } from "../dms/unread";
 import type { AppNotification } from "../notifications/api";
@@ -87,6 +89,9 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
       queryClient.setQueryData<Friend[]>(friendKeys.list, (friends) =>
         friends?.map((f) => (f.userId === event.userId ? { ...f, status: event.status } : f)),
       );
+      queryClient.setQueryData<Conversation[]>(dmKeys.conversations, (conversations) =>
+        conversations?.map((c) => (c.peerUserId === event.userId ? { ...c, peerStatus: event.status } : c)),
+      );
       return;
 
     case "channel":
@@ -114,6 +119,15 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
     case "join_requests":
       // Someone asked to join, or a request was decided: the waiting list and its count are stale.
       void queryClient.invalidateQueries({ queryKey: ["admin", "join-requests"] });
+      return;
+
+    case "friends":
+      void queryClient.invalidateQueries({ queryKey: friendKeys.all });
+      if (event.change === "requested" && event.by !== queryClient.getQueryData<UserProfile>(userKeys.profile)?.user_id) playSound("ping");
+      return;
+
+    case "dm_settings":
+      void queryClient.invalidateQueries({ queryKey: dmSettingsKeys.conversation(event.conversationId) });
       return;
 
     case "typing":

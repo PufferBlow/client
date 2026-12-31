@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle, Popover, PopoverAnchor, PopoverCont
 import { peerHandle } from "../../features/dms/api";
 import { useOpenDirectMessage } from "../../features/dms/hooks";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
+import { personName } from "../../lib/personName";
 import { FullProfile } from "./FullProfile";
 import { ProfileCard } from "./ProfileCard";
 import { ProfileCardContext, type CardAnchor, type ProfileCardControls } from "./profileCardContext";
@@ -15,9 +16,10 @@ import { ProfileCardContext, type CardAnchor, type ProfileCardControls } from ".
 export function ProfileCardProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<{ userId: string; anchor: CardAnchor; full?: boolean } | null>(null);
   const open = useCallback((userId: string, anchor: CardAnchor) => setTarget({ userId, anchor }), []);
+  const openFull = useCallback((userId: string) => setTarget({ userId, anchor: { x: 0, y: 0 }, full: true }), []);
   const close = useCallback(() => setTarget(null), []);
   const expand = useCallback(() => setTarget((t) => t && { ...t, full: true }), []);
-  const controls = useMemo<ProfileCardControls>(() => ({ open, close }), [open, close]);
+  const controls = useMemo<ProfileCardControls>(() => ({ open, openFull, close }), [open, openFull, close]);
 
   return (
     <ProfileCardContext.Provider value={controls}>
@@ -35,6 +37,7 @@ function OpenProfile({ userId, anchor, full, onExpand, onClose }: { userId: stri
   const person = users?.find((u) => u.user_id === userId) ?? (me?.user_id === userId ? me : undefined);
 
   if (!person) return null;
+  const profile = { ...person, username: personName({ username: person.username, host: person.origin_server }, me?.origin_server) };
 
   const actions =
     me?.user_id === person.user_id
@@ -52,8 +55,8 @@ function OpenProfile({ userId, anchor, full, onExpand, onClose }: { userId: stri
     return (
       <Dialog open onOpenChange={(open) => !open && onClose()}>
         <DialogContent plain overlayClassName="z-[70]" className="max-h-full w-full max-w-[640px] overflow-y-auto rounded-xl shadow-modal" aria-describedby={undefined}>
-          <DialogTitle className="sr-only">{`${person.username}'s full profile`}</DialogTitle>
-          <FullProfile profile={person} {...actions} />
+          <DialogTitle className="sr-only">{`${profile.username}'s full profile`}</DialogTitle>
+          <FullProfile profile={profile} {...actions} />
         </DialogContent>
       </Dialog>
     );
@@ -69,12 +72,12 @@ function OpenProfile({ userId, anchor, full, onExpand, onClose }: { userId: stri
       </PopoverAnchor>
       <PopoverContent
         key={`${userId}:${anchor.x},${anchor.y}`}
-        aria-label={`${person.username}'s profile`}
+        aria-label={`${profile.username}'s profile`}
         side={upward ? "top" : "bottom"}
         sideOffset={0}
         className="z-[70] max-h-(--radix-popover-content-available-height) overflow-y-auto rounded-xl bg-transparent shadow-none"
       >
-        <ProfileCard profile={person} onExpand={onExpand} {...actions} />
+        <ProfileCard profile={profile} onExpand={onExpand} {...actions} />
       </PopoverContent>
     </Popover>
   );

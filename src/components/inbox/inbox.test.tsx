@@ -358,7 +358,7 @@ describe("mentions show what was said", () => {
 });
 
 describe("friend requests", () => {
-  const request: Friend = { friendshipId: "f1", userId: "u9", username: "linus", host: "reef.example", avatarUrl: null, status: "online" };
+  const request: Friend = { friendshipId: "f1", userId: "u9", username: "linus", host: "reef.example", avatarUrl: null, status: "online", since: null };
 
   it("counts them, looks for new ones when opened, and answers them in place", async () => {
     state.requests = [request];

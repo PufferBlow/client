@@ -4,6 +4,9 @@ import { categoryKeys } from "../channels/categories";
 import { pinKeys } from "../channels/pins";
 import { channelKeys } from "../channels/hooks";
 import type { UnreadCounts } from "../channels/types";
+import type { Conversation } from "../dms/api";
+import { dmSettingsKeys } from "../dms/disappearing";
+import { dmKeys } from "../dms/keys";
 import { friendKeys } from "../friends/hooks";
 import type { Friend } from "../friends/types";
 import { messageKeys, type MessageCache } from "../messages/cache";
@@ -12,7 +15,7 @@ import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
 import { applyEvent } from "./applyEvent";
 import { RealtimeClient, type ConnectionStatus } from "./client";
-import type { RealtimeEvent } from "./events";
+import { toRealtimeEvent, type RealtimeEvent } from "./events";
 import type { ServerFrame } from "./protocol";
 
 const message = (overrides: Partial<Message> = {}): Message => ({
@@ -99,7 +102,7 @@ describe("applyEvent", () => {
     client.setQueryData<UserProfile[]>(userKeys.list, [profile({ user_id: "u1" }), profile({ user_id: "u2" })]);
     client.setQueryData(userKeys.profile, profile({ user_id: "u1" }));
     client.setQueryData<Friend[]>(friendKeys.list, [
-      { friendshipId: "f", userId: "u1", username: "a", host: "", avatarUrl: null, status: "online" },
+      { friendshipId: "f", userId: "u1", username: "a", host: "", avatarUrl: null, status: "online", since: null },
     ]);
 
     applyEvent(client, { kind: "presence", userId: "u1", status: "offline" }, { activeChannelId: undefined });
@@ -107,6 +110,25 @@ describe("applyEvent", () => {
     expect(client.getQueryData<UserProfile[]>(userKeys.list)!.map((u) => u.status)).toEqual(["offline", "online"]);
     expect(client.getQueryData<UserProfile>(userKeys.profile)!.status).toBe("offline");
     expect(client.getQueryData<Friend[]>(friendKeys.list)![0]!.status).toBe("offline");
+  });
+
+  it("updates presence in the conversation list", () => {
+    client.setQueryData(dmKeys.conversations, [{ id: "d1", peerUserId: "u1", peerStatus: "online" }, { id: "d2", peerUserId: "u2", peerStatus: "online" }]);
+    applyEvent(client, { kind: "presence", userId: "u1", status: "offline" }, { activeChannelId: undefined });
+    expect(client.getQueryData<Conversation[]>(dmKeys.conversations)!.map((c) => c.peerStatus)).toEqual(["offline", "online"]);
+  });
+
+  it("reads friends and requests again when either changes, and a conversation's settings when they do", () => {
+    const stale = (key: readonly unknown[]) => client.getQueryState(key)!.isInvalidated;
+    client.setQueryData(friendKeys.list, []);
+    client.setQueryData(dmSettingsKeys.conversation("d1"), 60);
+    client.setQueryData(dmSettingsKeys.conversation("d2"), 60);
+
+    const frame = (name: string, data: Record<string, unknown>) => ({ type: "event", name, data, channelId: null }) as unknown as Parameters<typeof toRealtimeEvent>[0];
+    applyEvent(client, toRealtimeEvent(frame("friends.changed", { change: "accepted", by: "u1" }))!, { activeChannelId: undefined });
+    expect(stale(friendKeys.list)).toBe(true);
+    applyEvent(client, toRealtimeEvent(frame("dm.settings.updated", { conversation_id: "d1" }))!, { activeChannelId: undefined });
+    expect([stale(dmSettingsKeys.conversation("d1")), stale(dmSettingsKeys.conversation("d2"))]).toEqual([true, false]);
   });
 
   it("ignores presence for data that isn't cached", () => {
