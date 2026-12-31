@@ -72,6 +72,32 @@ describe("session persistence", () => {
   });
 });
 
+describe("in the installed desktop app, whose page is not on http", () => {
+  // What `app://pufferblow/` does: a write to `document.cookie` is dropped.
+  beforeEach(() => {
+    clearAuthToken();
+    vi.stubGlobal("location", { protocol: "app:" });
+    vi.spyOn(document, "cookie", "get").mockReturnValue("");
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([true, false])("keeps the access token without a cookie (remember: %s)", async (remember) => {
+    await persistSession(tokens(), remember);
+    expect(getAuthToken()).toBe("access-1");
+    expect(localStorage.getItem("auth_token") !== null).toBe(remember);
+    clearAuthToken();
+    expect(getAuthToken()).toBeNull();
+  });
+
+  it("lets it run out when the cookie would have", async () => {
+    await persistSession(tokens({ auth_token_expire_time: "2001-01-01T00:00:00Z" }), false);
+    expect(getAuthToken()).toBeNull();
+  });
+});
+
 describe("msUntilAuthExpiry", () => {
   beforeEach(() => {
     vi.useFakeTimers();

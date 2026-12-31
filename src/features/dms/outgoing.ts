@@ -2,7 +2,7 @@ import { createLogger } from "../../lib/logger";
 import type { Conversation } from "./api";
 
 /**
- * The server only lists a conversation once the other person has written back: it can't tell who
+ * An older server only lists a conversation once the other person has written back: it can't tell who
  * an outgoing-only conversation is with. So that a DM you just sent doesn't vanish from the list,
  * the client keeps its own record of the conversations it started, per account, and shows them
  * until the server knows them too.

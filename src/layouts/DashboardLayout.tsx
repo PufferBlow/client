@@ -13,7 +13,7 @@ import { VoiceSwitchDialog } from "../components/dashboard/VoiceSwitchDialog";
 import { InstanceSlowBanner } from "../components/instance/InstanceSlowBanner";
 import { InstanceUnavailable } from "../components/instance/InstanceUnavailable";
 import { ProfileCardProvider } from "../components/profile/ProfileCardProvider";
-import { useInstanceStatus } from "../features/instance/status";
+import { isShutOut, useInstanceStatus } from "../features/instance/status";
 import { CallProvider } from "../features/calls/CallProvider";
 import { RealtimeProvider } from "../features/realtime/RealtimeProvider";
 import { VoiceProvider } from "../features/voice/VoiceProvider";
@@ -50,7 +50,7 @@ export function DashboardLayout() {
   // only gets a note.
   const queryClient = useQueryClient();
   const offline = status === "unreachable" && queryClient.getQueryData(channelKeys.list) !== undefined;
-  const blocked = (status === "unreachable" && !offline) || status === "signed_out";
+  const blocked = (status === "unreachable" && !offline) || isShutOut(status);
 
   return (
     <RealtimeProvider>
@@ -83,7 +83,7 @@ export function DashboardLayout() {
                   </div>
                   {status === "slow" && <InstanceSlowBanner />}
                   {offline && <InstanceOfflineBanner />}
-                  {status !== "signed_out" && <Shortcuts />}
+                  {!isShutOut(status) && <Shortcuts />}
                   {blocked && <InstanceUnavailable status={status} />}
                   <CallOverlay />
                 </div>

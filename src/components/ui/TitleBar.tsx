@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useMatch, useNavigate } from "react-router";
 import { ChevronLeft, ChevronRight, Copy, Minus, Square, X } from "lucide-react";
 import { UpdateButton } from "../../features/desktop/UpdateButton";
-import { useInstanceStatus } from "../../features/instance/status";
+import { isShutOut, useInstanceStatus } from "../../features/instance/status";
 import { useServerInfo } from "../../features/server/hooks";
 import { InboxButton } from "../inbox/Inbox";
 import { Button } from "@pufferblow/spines";
@@ -44,7 +44,7 @@ export function TitleBar() {
   const platform = window.electron?.platform;
   // The inbox and history belong to a signed-in account, so they stay off the login and sign-up screens,
   // and go away when the session ends.
-  const signedOut = useInstanceStatus() === "signed_out";
+  const signedOut = isShutOut(useInstanceStatus());
   const inAccountArea = [useMatch("/dashboard/*"), useMatch("/settings/*"), useMatch("/control-panel/*")].some((match) => match !== null);
   const signedInArea = inAccountArea && !signedOut;
 

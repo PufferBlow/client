@@ -3,15 +3,14 @@ import type { VoiceRoom } from "./api";
 import { getVoiceRoom } from "./api";
 
 export const voiceKeys = {
+  all: ["voice"] as const,
   participants: (channelId: string) => ["voice", "participants", channelId] as const,
 };
 
-const POLL_MS = 10_000;
+/** The server announces who joins, leaves and mutes; asking now and then only covers an announcement that was lost. */
+export const VOICE_POLL_MS = 30_000;
 
-/**
- * Who is in a voice channel's call. The API has no push for this, so channels you are not in are
- * polled; a channel you have joined shows the live list from the call instead.
- */
+/** Who is in a voice channel's call. A channel you have joined shows the live list from the call instead. */
 export function useVoiceParticipants(channelId: string, enabled = true) {
   return useVoiceRoom(channelId, enabled, (room) => room.participants);
 }
@@ -22,8 +21,8 @@ export function useVoiceRoom<T = VoiceRoom>(channelId: string, enabled = true, s
     queryKey: voiceKeys.participants(channelId),
     queryFn: () => getVoiceRoom(channelId),
     enabled,
-    refetchInterval: POLL_MS,
-    staleTime: POLL_MS / 2,
+    refetchInterval: VOICE_POLL_MS,
+    staleTime: VOICE_POLL_MS / 2,
     select: select as (room: VoiceRoom) => T,
   });
 }

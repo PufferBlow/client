@@ -1,20 +1,28 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMatch } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { getAuthToken, refreshSession } from "../../services/auth";
+import { createLogger } from "../../lib/logger";
+import { getAuthToken, renewSession } from "../../services/auth";
 import { getStoredInstance, getWebSocketUrl } from "../../services/instance";
 import { botKeys } from "../bots/hooks";
 import { channelKeys, useChannels } from "../channels/hooks";
+import { categoryKeys } from "../channels/categories";
+import { catchUpConversations } from "../dms/catchUp";
+import { dmKeys, isConversationId } from "../dms/keys";
 import { friendKeys } from "../friends/hooks";
 import { messageKeys, overlapsCache, reconcileWindow, type MessageCache } from "../messages/cache";
-import { useInstanceStatus } from "../instance/status";
+import { isShutOut, useInstanceStatus } from "../instance/status";
+import { notificationKeys } from "../notifications/hooks";
 import { userKeys } from "../users/hooks";
+import { voiceKeys } from "../voice/hooks";
 import { applyEvent } from "./applyEvent";
 import type { ConnectionStatus } from "./client";
 import { ConnectionStatusContext } from "./connection";
 import { MessageCommandsContext } from "./commandsContext";
 import { DEFAULT_RESYNC_LIMIT } from "./messageCommands";
 import { RealtimeSession } from "./session";
+
+const log = createLogger("realtime");
 
 function buildSocketUrl(): string | null {
   const instance = getStoredInstance();
@@ -44,15 +52,21 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     () =>
       new RealtimeSession({
         buildUrl: buildSocketUrl,
-        refreshCredentials: refreshSession,
+        refreshCredentials: async () => {
+          // A refused renewal says that something is wrong, not what. Any ordinary request does (banned, removed,
+          // signed out), and puts the right screen up.
+          if ((await renewSession()) === "rejected") void queryClient.invalidateQueries({ queryKey: userKeys.profile });
+        },
         onStatus: setStatus,
         onEvent: (event) => applyEvent(queryClient, event, { activeChannelId: activeChannelRef.current, activeConversationId: activeConversationRef.current }),
+        // Not searches or the inbox's previews (longer keys), nor conversations, which the server's resync does not cover.
         openChannelIds: () =>
           queryClient
             .getQueryCache()
             .findAll({ queryKey: ["messages"] })
-            .filter((query) => query.queryKey[1] !== "search")
-            .map((query) => String(query.queryKey[1])),
+            .filter((query) => query.queryKey.length === 2)
+            .map((query) => String(query.queryKey[1]))
+            .filter((id) => !isConversationId(id)),
         onResync: (channelId, messages) => {
           const key = messageKeys.channel(channelId);
           const cache = queryClient.getQueryData<MessageCache>(key);
@@ -71,13 +85,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           void queryClient.invalidateQueries({ queryKey: userKeys.list });
           void queryClient.invalidateQueries({ queryKey: friendKeys.all });
           void queryClient.invalidateQueries({ queryKey: botKeys.allAnswers });
+          void queryClient.invalidateQueries({ queryKey: userKeys.profile });
+          void queryClient.invalidateQueries({ queryKey: categoryKeys.list });
+          void queryClient.invalidateQueries({ queryKey: notificationKeys.list });
+          void queryClient.invalidateQueries({ queryKey: voiceKeys.all });
+          void queryClient.invalidateQueries({ queryKey: dmKeys.conversations });
+          catchUpConversations(queryClient).catch((error) => log.warn("couldn't catch up with conversations", error));
         },
       }),
     [queryClient],
   );
 
   // The socket gives up when the session is refused, so it starts afresh once the person has signed in again.
-  const signedOut = useInstanceStatus() === "signed_out";
+  const signedOut = isShutOut(useInstanceStatus());
   useEffect(() => {
     if (signedOut) return;
     session.start();

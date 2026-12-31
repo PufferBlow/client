@@ -9,6 +9,7 @@ import type { Attachment, Reaction } from "./types";
  */
 
 export const isLocalId = (id: string) => id.startsWith("local_");
+export const localIdFor = (nonce: string) => `local_${nonce}`;
 
 interface PendingFiles {
   files: File[];

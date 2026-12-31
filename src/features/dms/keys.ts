@@ -6,3 +6,6 @@
 export const dmKeys = {
   conversations: ["dms", "conversations"] as const,
 };
+
+/** Whether an id under `["messages", id]` is a conversation: the server names those `dm-…`, and channels by uuid. */
+export const isConversationId = (id: string): boolean => id.startsWith("dm-");

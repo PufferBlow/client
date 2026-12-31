@@ -18,10 +18,16 @@ export type RealtimeEvent =
    * was created or shared with this connection, which the server has already subscribed.
    */
   | { kind: "channel"; channelId: string; change: "updated" | "deleted" | "revoked" | "created" | "granted" }
+  /** Someone in a channel's call muted, deafened or spoke. */
+  | { kind: "voice_state"; channelId: string; userId: string; isMuted: boolean; isDeafened: boolean; isSpeaking: boolean }
+  /** Someone joined or left a channel's call, or it ended. */
+  | { kind: "voice_roster"; channelId: string }
   /** A message was pinned or unpinned in a channel. */
   | { kind: "pins"; channelId: string }
   | { kind: "notification" }
   | { kind: "join_requests" }
+  /** Our own roles, or what they allow, were changed. */
+  | { kind: "privileges" }
   /** A friend request was sent, accepted, declined or withdrawn, or a friendship ended. `by` is who did it. */
   | { kind: "friends"; change: string; by: string }
   /** How long messages stay in a direct-message conversation was changed. */
@@ -79,8 +85,24 @@ export function toRealtimeEvent(frame: EventFrame): RealtimeEvent | null {
       if (data.pin && typeof data.pin === "object") return { kind: "pins", channelId };
       return { kind: "channel", channelId, change: "updated" };
 
+    case "channel.voice_session_event": {
+      const state = data.payload as Record<string, unknown> | null | undefined;
+      if (data.event_type !== "state_changed" || !state) return { kind: "voice_roster", channelId };
+      return {
+        kind: "voice_state",
+        channelId,
+        userId: str(data.user_id) || str(state.user_id),
+        isMuted: state.is_muted === true,
+        isDeafened: state.is_deafened === true,
+        isSpeaking: state.is_speaking === true,
+      };
+    }
+
     case "notification.created":
       return { kind: "notification" };
+
+    case "user.privileges_changed":
+      return { kind: "privileges" };
 
     case "join_request.created":
     case "join_request.decided":
@@ -110,7 +132,8 @@ export function toRealtimeEvent(frame: EventFrame): RealtimeEvent | null {
       const conversationId = str(data.conversation_id);
       if (!conversationId || !str(data.message_id)) return null;
       const wire = { ...data, sent_at: str(data.sent_at) || new Date().toISOString() } as unknown as WireMessage;
-      return { kind: "message", message: normalizeMessage(wire, conversationId), dm: true };
+      const nonce = str(data.nonce); // only on our own, sent from this device or another of ours
+      return { kind: "message", message: { ...normalizeMessage(wire, conversationId), ...(nonce ? { nonce } : {}) }, dm: true };
     }
 
     case "dm.message.updated":

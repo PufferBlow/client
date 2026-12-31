@@ -4,6 +4,8 @@ import { useChannelCall, type ChannelCall } from "../../features/voice/useChanne
 import { useElapsed } from "../../features/voice/useElapsed";
 import type { VoiceParticipant } from "../../features/voice/types";
 import type { Channel } from "../../features/channels/types";
+import { useMyProfile, useUsers } from "../../features/users/hooks";
+import { personName } from "../../lib/personName";
 import { Avatar } from "./Avatar";
 import { Button } from "@pufferblow/spines";
 
@@ -15,14 +17,21 @@ interface VoiceChannelRowProps {
 }
 
 export function ChannelRoster({ participants }: { participants: VoiceParticipant[] }) {
+  // A call only says who is in it; how they look, and what someone from another server is called, is in the member list.
+  const { data: users } = useUsers();
+  const home = useMyProfile().data?.origin_server;
   if (participants.length === 0) return null;
+  const people = participants.map((p) => {
+    const user = users?.find((u) => u.user_id === p.userId);
+    return { ...p, avatarUrl: user?.avatar_url ?? null, username: personName({ username: user?.username ?? p.username, host: user?.origin_server }, home) };
+  });
   return (
     <ul aria-label="In this call" className="m-0 mb-1 ml-[22px] mt-0.5 list-none space-y-px p-0">
-      {participants.map((p) => (
+      {people.map((p) => (
         <li key={p.userId} className="flex h-7 items-center gap-2 rounded-md pl-2 pr-1.5 text-sm text-text-body">
           {/* Speaking is the only ring here; muted and deafened are the marks at the end of the line. */}
           <span className="rounded-full" data-speaking={p.isSpeaking || undefined}>
-            <Avatar name={p.username || "?"} seed={p.userId} size={22} speaking={p.isSpeaking} ringColor="var(--color-surface)" />
+            <Avatar name={p.username || "?"} src={p.avatarUrl} seed={p.userId} size={22} speaking={p.isSpeaking} ringColor="var(--color-surface)" />
           </span>
           <span className="min-w-0 flex-1 truncate">{p.username || "Unknown"}</span>
           {p.isMuted && <MicOff size={12} aria-label="Muted" className="shrink-0 text-text-muted" />}

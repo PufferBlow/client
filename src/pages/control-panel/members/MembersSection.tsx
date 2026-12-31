@@ -10,6 +10,7 @@ import { useRoles } from "../../../features/admin/hooks";
 import { type MemberSort, type MemberState, useMembers } from "../../../features/admin/members";
 import { useMyProfile } from "../../../features/users/hooks";
 import { isServerOwner } from "../../../features/users/roles";
+import { personName } from "../../../lib/personName";
 import { classifyAuthError } from "../../../utils/authErrors";
 import { actionsFor, type MemberAction } from "./actions";
 import { ModerationDialog, RolesDialog } from "./MemberDialogs";
@@ -106,6 +107,8 @@ export function MembersSection() {
     return <LoadingState message="Loading members…" shape="table" />;
   }
 
+  // Someone from another server is kept under a name of ours; show the one they go by, here and in what an action says.
+  const shown = data.members.map((m) => ({ ...m, username: personName({ username: m.username, host: m.origin_server }, me?.origin_server) }));
   const filtered = q !== "" || role !== "";
   const total = data.counts[state];
   const tab = TABS.find((t) => t.id === state)!;
@@ -180,7 +183,7 @@ export function MembersSection() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data.members.map((member) => (
+                    {shown.map((member) => (
                       <MemberRow
                         key={member.user_id}
                         member={member}

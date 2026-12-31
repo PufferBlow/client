@@ -6,6 +6,7 @@ import { renewSession } from "../../services/auth";
 import {
   configureInstanceChecks,
   getInstanceStatus,
+  getRemoval,
   reportRequestError,
   reportRequestSuccess,
   resetInstanceStatus,
@@ -28,6 +29,19 @@ beforeEach(() => {
 afterEach(() => resetInstanceStatus());
 
 describe("instance status", () => {
+  it.each(["auth.user_banned", "auth.membership_removed"])("says the account may not be here on %s, without renewing", (code) => {
+    reportRequestError(new ApiError(403, code, "You were removed from this server."), client);
+    expect(getInstanceStatus()).toBe("removed");
+    expect(getRemoval()).toEqual({ code, message: "You were removed from this server." });
+    expect(renew).not.toHaveBeenCalled();
+  });
+
+  it("does not turn a removal into signed out when a later request finds the token gone", () => {
+    reportRequestError(new ApiError(403, "auth.user_banned", "Banned."), client);
+    reportRequestError(invalidToken(), client);
+    expect(getInstanceStatus()).toBe("removed");
+  });
+
   it("is only slow after a request gets no answer, and ok after the next one does", () => {
     configureInstanceChecks({ delaysMs: [60_000], probe: () => new Promise(() => undefined) });
     reportRequestError(network(), client);

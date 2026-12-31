@@ -57,7 +57,9 @@ export function removeMessage(cache: MessageCache | undefined, id: string): Mess
 
 /** Swap a locally created message for the server's copy, whichever of the two arrived first. */
 export function settlePending(cache: MessageCache | undefined, localId: string, message: Message): MessageCache | undefined {
-  return upsertMessage(removeMessage(cache, localId), message);
+  // Reactions added while it was sending stay on it until the server has them too.
+  const reactions = message.reactions.length > 0 ? message.reactions : (flattenMessages(cache).find((m) => m.id === localId)?.reactions ?? []);
+  return upsertMessage(removeMessage(cache, localId), { ...message, reactions });
 }
 
 export function failPending(cache: MessageCache | undefined, localId: string, failure: { message: string; retryable: boolean }): MessageCache | undefined {
