@@ -20,9 +20,11 @@ import { MediaViewer, type ViewerItem } from "../ui/MediaViewer";
 import { isEmojiOnly } from "../../lib/emoji";
 import { embeddableUrls, parseMarkdown } from "../../lib/markdown";
 import { handleFormatShortcut } from "../../lib/textEditing";
+import { decodeTags, encodeTags, useChannelTags } from "../../lib/channelTags";
 import { MentionDirectoryContext, mentionsUser } from "../../lib/mentions";
 import { displayName, fileKind, formatBytes, galleryRows, isInstanceUrl, isSpoilerName } from "../../lib/files";
 import { useAutoGrow } from "../../hooks/useAutoGrow";
+import { useReadTags } from "../../features/channels/useReadTags";
 import { messageSnippet } from "../../features/messages/replies";
 import type { Message, ReplyPreview } from "../../features/messages/types";
 import { isBotId } from "../../features/bots/slash";
@@ -338,7 +340,8 @@ function MediaGallery({ message }: { message: Message }) {
  */
 function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: string) => void }) {
   const { looks, avatars } = useContext(MentionDirectoryContext);
-  const snippet = reply.deleted ? "" : messageSnippet(reply.text);
+  const read = useReadTags(reply.text);
+  const snippet = reply.deleted ? "" : messageSnippet(reply.text, read);
   const avatar = avatars?.has(reply.authorId) ? avatars.get(reply.authorId) : reply.authorAvatarUrl;
   return (
     <div className="flex h-[22px] basis-full items-center gap-3 overflow-hidden">
@@ -379,7 +382,11 @@ function EditedTag({ at, className = "" }: { at: string | null | undefined; clas
 }
 
 function EditForm({ initial, onSubmit, onCancel }: { initial: string; onSubmit: (text: string) => Promise<unknown>; onCancel: () => void }) {
-  const [text, setText] = useState(initial);
+  // Tagged channels are edited by name, as they were typed.
+  const { read } = useChannelTags();
+  const { taggable = [] } = useContext(MentionDirectoryContext);
+  const [before] = useState(() => decodeTags(initial, read));
+  const [text, setText] = useState(before.text);
   const [saving, setSaving] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   useAutoGrow(field, text);
@@ -391,7 +398,7 @@ function EditForm({ initial, onSubmit, onCancel }: { initial: string; onSubmit: 
     el?.setSelectionRange(el.value.length, el.value.length);
   }, []);
 
-  const unchanged = !text.trim() || text.trim() === initial;
+  const unchanged = !text.trim() || text.trim() === before.text;
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Escape") return onCancel();
@@ -405,8 +412,8 @@ function EditForm({ initial, onSubmit, onCancel }: { initial: string; onSubmit: 
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const next = text.trim();
-    if (!next || next === initial) return onCancel();
+    if (unchanged) return onCancel();
+    const next = encodeTags(text.trim(), [...before.written, ...taggable]);
     setSaving(true);
     try {
       await onSubmit(next);

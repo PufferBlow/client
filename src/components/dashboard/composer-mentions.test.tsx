@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mentionable } from "../../lib/mentions";
+import { taggable } from "../../lib/channelTags";
 import { Composer } from "./Composer";
 
 const people: Mentionable[] = [
@@ -102,5 +103,33 @@ describe("mention suggestions in the composer", () => {
     const { user, field } = setup(null);
     await user.type(field, "@gr");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+});
+
+describe("tagging a channel in the composer", () => {
+  const channels = ["general", "design"].map((name, i) => taggable({ channel_id: `c${i}`, channel_name: name, channel_type: "text", is_private: false }));
+
+  it("offers channels after #, shows the name in the field and sends the id", async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<Composer channelName="general" taggable={channels} onSend={onSend} />);
+    const user = userEvent.setup();
+    const field = screen.getByLabelText("Message #general");
+
+    await user.type(field, "see #des");
+    expect(options()).toEqual(["#design"]);
+    await user.keyboard("{Enter}");
+    expect(field).toHaveValue("see #design ");
+    await user.type(field, "or #general.{Enter}");
+    expect(onSend).toHaveBeenCalledWith({ text: "see <#c1> or <#c0>.", files: [] });
+  });
+
+  it("says so when the ids make the message too long, and keeps what was written", async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<Composer channelName="general" taggable={[taggable({ channel_id: "0".repeat(36), channel_name: "a", channel_type: "text", is_private: false })]} maxLength={20} onSend={onSend} />);
+    const field = screen.getByLabelText("Message #general");
+    await userEvent.type(field, "#a {Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/too long/);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(field).toHaveValue("#a ");
   });
 });

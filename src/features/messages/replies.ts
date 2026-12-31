@@ -1,3 +1,4 @@
+import type { ChannelTags } from "../../lib/channelTags";
 import { displayName } from "../../lib/files";
 import { toPlainText } from "../../lib/markdown";
 import type { Message, ReplyPreview } from "./types";
@@ -16,8 +17,8 @@ export function toReplyPreview(message: Message): ReplyPreview {
 }
 
 /** One short line of a message: its first line only, whitespace folded, cut at 100 characters. */
-export function messageSnippet(text: string): string {
-  const line = toPlainText(text).split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "";
+export function messageSnippet(text: string, read?: ChannelTags["read"]): string {
+  const line = toPlainText(text, read).split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "";
   const flat = line.replace(/\s+/g, " ");
   return flat.length > 100 ? `${flat.slice(0, 100).trimEnd()}…` : flat;
 }

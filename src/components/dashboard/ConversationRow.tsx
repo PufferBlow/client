@@ -2,6 +2,7 @@ import { NavLink } from "react-router";
 import { X } from "lucide-react";
 import { Button, lookOf } from "@pufferblow/spines";
 import { conversationPath, type Conversation } from "../../features/dms/api";
+import { useReadTags } from "../../features/channels/useReadTags";
 import { useTypingUsers } from "../../features/typing/store";
 import type { UserProfile } from "../../features/users/types";
 import { toPlainText } from "../../lib/markdown";
@@ -27,7 +28,7 @@ export function ConversationRow({ conversation: c, person, home, active, unread,
   const name = personName({ username: c.peerUsername, host: c.peerHost }, home);
   const host = elsewhere(c.peerHost, home);
   const typing = useTypingUsers(c.id).length > 0;
-  const preview = toPlainText(c.lastMessagePreview).replace(/\s+/g, " ").trim() || (c.lastMessageAt ? "Sent an attachment" : "");
+  const preview = toPlainText(c.lastMessagePreview, useReadTags(c.lastMessagePreview)).replace(/\s+/g, " ").trim() || (c.lastMessageAt ? "Sent an attachment" : "");
   const bright = active || unread > 0;
 
   return (

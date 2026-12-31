@@ -11,6 +11,8 @@ import { SPOILER_PREFIX, descriptionOf, displayName, fileKind, formatBytes, rena
 import { AttachmentEditor, type AttachmentDetails } from "./AttachmentEditor";
 import { commandTyped, findSlashQuery, matchCommands, type OptionValue, type SlashCommand } from "../../features/bots/slash";
 import { CommandForm } from "./CommandForm";
+import { encodeTags, findTagQuery, matchTaggables, type Taggable } from "../../lib/channelTags";
+import { ChannelIcon } from "../channels/ChannelIcon";
 import { findMentionQuery, insertMention, matchMentionables, type Mentionable } from "../../lib/mentions";
 import {
   completeTypedShortcode,
@@ -28,12 +30,12 @@ import { MessageSnippet } from "./MessageQuote";
 import { TypingIndicator } from "./TypingIndicator";
 import { Button, Input, Textarea } from "@pufferblow/spines";
 
-/** One row of the suggestion list: a person to mention, an emoji to insert or a bot's command to use. */
-type Suggestion = { kind: "mention"; item: Mentionable } | { kind: "emoji"; item: ShortcodeSuggestion } | { kind: "command"; item: SlashCommand };
+/** One row of the suggestion list: a person to mention, a channel to tag, an emoji to insert or a bot's command to use. */
+type Suggestion = { kind: "mention"; item: Mentionable } | { kind: "channel"; item: Taggable } | { kind: "emoji"; item: ShortcodeSuggestion } | { kind: "command"; item: SlashCommand };
 
-const LIST_LABEL = { mention: "People to mention", emoji: "Emoji", command: "Commands" } as const;
-const optionKey = (s: Suggestion) => (s.kind === "mention" ? s.item.id : s.kind === "emoji" ? s.item.name : `${s.item.botId}/${s.item.name}`);
-const optionLabel = (s: Suggestion) => (s.kind === "mention" ? (s.item.handle ?? s.item.name) : s.kind === "emoji" ? `:${s.item.name}:` : `/${s.item.name}, ${s.item.botName}${s.item.online ? "" : ", offline"}`);
+const LIST_LABEL = { mention: "People to mention", channel: "Channels to tag", emoji: "Emoji", command: "Commands" } as const;
+const optionKey = (s: Suggestion) => (s.kind === "mention" ? s.item.id : s.kind === "channel" ? s.item.tag : s.kind === "emoji" ? s.item.name : `${s.item.botId}/${s.item.name}`);
+const optionLabel = (s: Suggestion) => (s.kind === "mention" ? (s.item.handle ?? s.item.name) : s.kind === "channel" ? `#${s.item.label}` : s.kind === "emoji" ? `:${s.item.name}:` : `/${s.item.name}, ${s.item.botName}${s.item.online ? "" : ", offline"}`);
 
 /** The bots' slash commands, where there are any. */
 export interface SlashCommands {
@@ -60,6 +62,10 @@ interface ComposerProps {
   onCancelReply?: () => void;
   /** People (and `@everyone`, if the viewer may use it) offered when typing `@`. Omit for no suggestions. */
   mentionables?: Mentionable[];
+  /** Channels offered when typing `#`, and tagged when named in what is sent. */
+  taggable?: readonly Taggable[];
+  /** Called when a `#` is typed, so the channels are only asked for then. */
+  onTagOpen?: () => void;
   onSend: (input: { text: string; files: File[] }) => Promise<unknown>;
   /** Sends a sticker as a message of its own. Without this the picker has no Stickers tab. */
   onSendSticker?: (item: CatalogItem) => Promise<unknown>;
@@ -111,6 +117,8 @@ export function Composer({
   onCancelReply,
   onShowReplied,
   mentionables,
+  taggable,
+  onTagOpen,
   onSend,
   onSendSticker,
   slash,
@@ -137,8 +145,14 @@ export function Composer({
   /** The `@word` whose list was dismissed with Escape; it stays away until the word changes. */
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
   const mention = useMemo(() => (mentionables?.length ? findMentionQuery(text, caret) : null), [mentionables, text, caret]);
-  // Typing `:` and two letters offers emoji the same way (a `@word` wins when the caret is in one).
-  const shortcode = useMemo(() => (mention ? null : findShortcodeQuery(text, caret)), [mention, text, caret]);
+  // Typing `#` offers channels to tag.
+  const tag = useMemo(() => (mention || !(taggable || onTagOpen) ? null : findTagQuery(text, caret)), [mention, taggable, onTagOpen, text, caret]);
+  const tagOpen = tag !== null;
+  useEffect(() => {
+    if (tagOpen) onTagOpen?.();
+  }, [tagOpen, onTagOpen]);
+  // Typing `:` and two letters offers emoji the same way (a `@word` or `#word` wins when the caret is in one).
+  const shortcode = useMemo(() => (mention || tag ? null : findShortcodeQuery(text, caret)), [mention, tag, text, caret]);
   // A `/` at the very start offers the bots' commands.
   const slashQuery = useMemo(() => (slash ? findSlashQuery(text) : null), [slash, text]);
   const slashOpen = slashQuery !== null;
@@ -149,14 +163,15 @@ export function Composer({
   const [command, setCommand] = useState<SlashCommand | null>(null);
   useAutoGrow(textInput, text, command === null);
   const slashCommands = slash?.commands;
-  const mentionKey = slashQuery !== null ? `/${slashQuery}` : mention ? `@${mention.start}:${mention.query}` : shortcode ? `:${shortcode.start}:${shortcode.query}` : null;
+  const mentionKey = slashQuery !== null ? `/${slashQuery}` : mention ? `@${mention.start}:${mention.query}` : tag ? `#${tag.start}:${tag.query}` : shortcode ? `:${shortcode.start}:${shortcode.query}` : null;
   const suggestions = useMemo<Suggestion[]>(() => {
     if (mentionKey === null || mentionKey === dismissedMention) return [];
     if (slashQuery !== null) return matchCommands(slashCommands ?? [], slashQuery).map((item) => ({ kind: "command", item }));
     if (mention && mentionables) return matchMentionables(mentionables, mention.query).map((item) => ({ kind: "mention", item }));
+    if (tag) return matchTaggables(taggable ?? [], tag.query).map((item) => ({ kind: "channel", item }));
     if (shortcode) return matchShortcodes(shortcode.query).map((item) => ({ kind: "emoji", item }));
     return [];
-  }, [mention, shortcode, mentionables, mentionKey, dismissedMention, slashQuery, slashCommands]);
+  }, [mention, tag, taggable, shortcode, mentionables, mentionKey, dismissedMention, slashQuery, slashCommands]);
   const suggesting = suggestions.length > 0;
   useEffect(() => setActiveMention(0), [mentionKey]);
 
@@ -180,6 +195,8 @@ export function Composer({
     const next =
       choice.kind === "mention" && mention
         ? insertMention(text, mention, caret, choice.item.handle ?? choice.item.name)
+        : choice.kind === "channel" && tag
+          ? insertMention(text, tag, caret, choice.item.label, "#")
         : choice.kind === "emoji" && shortcode
           ? insertShortcode(text, shortcode, caret, choice.item.emoji)
           : null;
@@ -344,10 +361,16 @@ export function Composer({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSend) return;
+    const written = encodeTags(replaceShortcodes(text.trim(), new Set(customEmoji.byAlias.keys())), taggable ?? []);
+    // A tag is sent as the channel's id, which is longer than its name.
+    if (maxLength !== undefined && text.trim().length <= maxLength && written.length > maxLength) {
+      setError("The channel tags make this message too long. Remove one, or shorten the text.");
+      return;
+    }
     setSending(true);
     setError(null);
     try {
-      await onSend({ text: replaceShortcodes(text.trim(), new Set(customEmoji.byAlias.keys())), files: files.map(toSend) });
+      await onSend({ text: written, files: files.map(toSend) });
       setText("");
       files.forEach(releasePreview);
       setFiles([]);
@@ -390,6 +413,14 @@ export function Composer({
                     <span className="min-w-0 truncate text-text-tertiary">{choice.item.description}</span>
                   </span>
                   <span className="shrink-0 text-xs text-text-muted">{choice.item.online ? choice.item.botName : `${choice.item.botName} is offline`}</span>
+                </>
+              ) : choice.kind === "channel" ? (
+                <>
+                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center text-text-tertiary">
+                    <ChannelIcon type={choice.item.type} isPrivate={choice.item.isPrivate} size={16} />
+                  </span>
+                  <span className="min-w-0 truncate font-medium">{choice.item.name}</span>
+                  {choice.item.server && <span className="ml-auto min-w-0 truncate text-xs text-text-muted">{choice.item.server}</span>}
                 </>
               ) : choice.kind === "emoji" ? (
                 <>

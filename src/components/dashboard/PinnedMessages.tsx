@@ -2,6 +2,8 @@ import { LoadingState, Button, Popover, PopoverTrigger, PopoverContent } from "@
 import { useState } from "react";
 import { Pin, PinOff } from "lucide-react";
 import { usePins } from "../../features/channels/pins";
+import { useReadTags } from "../../features/channels/useReadTags";
+import { withTagWords } from "../../lib/channelTags";
 import type { Message } from "../../features/messages/types";
 import { classifyAuthError } from "../../utils/authErrors";
 import { ApiError } from "../../services/api";
@@ -38,6 +40,7 @@ export function PinnedMessages({
   const [wanted, setWanted] = useState(false);
   const { data, isPending, error } = usePins(channelId, wanted, dm);
   const count = data?.pins.length ?? 0;
+  const readTag = useReadTags((data?.pins ?? []).map((p) => p.message.text).join("\n"));
   const authorOf = (message: Message) => people?.find((p) => p.id === message.authorId)?.name ?? message.authorName;
 
   const unsupported = error instanceof ApiError && (error.status === 404 || error.status === 405);
@@ -97,7 +100,7 @@ export function PinnedMessages({
                           <span className="pb-timestamp">{when(message.sentAt)}</span>
                         </span>
                         <span className="line-clamp-3 block break-words text-sm leading-snug text-text-body">
-                          {message.text || (message.attachments.length > 0 ? `${message.attachments.length} attachment${message.attachments.length === 1 ? "" : "s"}` : "")}
+                          {withTagWords(message.text, readTag) || (message.attachments.length > 0 ? `${message.attachments.length} attachment${message.attachments.length === 1 ? "" : "s"}` : "")}
                         </span>
                         {pinnedAt && <span className="pb-meta mt-0.5 block text-xs">Pinned {when(pinnedAt)}</span>}
                       </span>

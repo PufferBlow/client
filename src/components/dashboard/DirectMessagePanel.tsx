@@ -1,5 +1,6 @@
 import { chatLook } from "../../features/users/nameColour";
-import { MentionDirectoryContext, type MentionDirectory } from "../../lib/mentions";
+import { useSharedChannels } from "../../features/channels/sharedChannels";
+import { MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Phone, UserRound } from "lucide-react";
 import { isCallActive, useCall } from "../../features/calls/callContext";
@@ -39,7 +40,7 @@ import { PRESENCE } from "../../features/members/presence";
 import { isLocalId } from "../../features/messages/pending";
 import { useVoiceRoster } from "../../features/voice/useVoiceRoster";
 import { isDeletedAccount } from "../../lib/deletedAccount";
-import { elsewhere, personName } from "../../lib/personName";
+import { elsewhere, ownHandles, personAddress, personHandle, personName } from "../../lib/personName";
 import { PersonName } from "../people/PersonName";
 import { RelationButton } from "../people/RelationButton";
 import type { CardProfile } from "../profile/profileData";
@@ -154,11 +155,25 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
     await send({ ...input, replyTo });
   };
 
+  // Channels both can see, asked for once a `#` is typed.
+  const [tagging, setTagging] = useState(false);
+  const startTagging = useCallback(() => setTagging(true), []);
+  const tags = useSharedChannels(gone ? undefined : personAddress({ username, host: peerHost }, home), tagging);
+
   // The person may live on another instance and so be missing from the member list: then the conversation says enough.
   const directory = useMemo<MentionDirectory>(() => {
     const them = person ?? (peerUserId ? { user_id: peerUserId, username: name, origin_server: conversation?.peerHost ?? "", avatar_url: conversation?.peerAvatarUrl ?? null, profile_settings: null } : undefined);
-    return { known: new Map(), looks: new Map([me, them].flatMap((u) => (u ? [[u.user_id, chatLook(u)] as const] : []))) };
-  }, [person, peerUserId, name, me, conversation?.peerHost, conversation?.peerAvatarUrl]);
+    // The two of you can be mentioned here. Someone this server lists has a card to open; anyone else has only a name.
+    const known = new Map([
+      ...(me ? [...ownHandles(me), personAddress({ username: me.username, host: home }, home).toLowerCase()].map((handle) => [handle, { id: me.user_id, name: personName({ username: me.username, host: home }, home) }] as const) : []),
+      ...(peerUserId ? [username, personHandle({ username, host: peerHost }, home), personAddress({ username, host: peerHost }, home)].map((handle) => [handle.toLowerCase(), { ...(person && { id: peerUserId }), name }] as const) : []),
+    ]);
+    return { known, taggable: tags, looks: new Map([me, them].flatMap((u) => (u ? [[u.user_id, chatLook(u)] as const] : []))) };
+  }, [person, peerUserId, username, peerHost, name, me, home, tags, conversation?.peerHost, conversation?.peerAvatarUrl]);
+  const mentionables = useMemo<Mentionable[]>(() => {
+    const handle = personHandle({ username, host: peerHost }, home);
+    return peerUserId && !gone ? [{ id: peerUserId, name, ...(handle !== name && { handle }), avatarUrl: person?.avatar_url ?? conversation?.peerAvatarUrl ?? null }] : [];
+  }, [peerUserId, gone, username, peerHost, home, name, person?.avatar_url, conversation?.peerAvatarUrl]);
 
   // The two of you are who `from:` and `mentions:` can name here.
   const searchPeople = useMemo(
@@ -293,6 +308,9 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
       <Composer
         channelName={name}
         target={`@${name}`}
+        mentionables={mentionables}
+        taggable={tags}
+        onTagOpen={startTagging}
         maxLength={server?.max_message_length ?? undefined}
         maxAttachmentMB={server?.max_total_attachment_size ?? undefined}
         replyingTo={

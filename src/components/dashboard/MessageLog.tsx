@@ -13,6 +13,7 @@ import { ContextMenu } from "../ui/ContextMenu";
 import { reactionOf } from "../../features/catalog/puffs";
 import { EmojiPickerPopover } from "../ui/EmojiPickerPopover";
 import { ErrorState, LoadingState, Button } from "@pufferblow/spines";
+import { decodeTags, useChannelTags } from "../../lib/channelTags";
 import { classifyAuthError } from "../../utils/authErrors";
 import { JumpToPresent } from "./JumpToPresent";
 import { ForwardDialog } from "./ForwardDialog";
@@ -107,6 +108,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   },
   ref,
 ) {
+  const { read: readTag } = useChannelTags();
   // Everything the menu can target is held as an id and looked up in the live list, so a message
   // edited, deleted or updated in real time can never leave a stale copy behind.
   const [menu, setMenu] = useState<({ id: string } & MenuPoint) | null>(null);
@@ -197,7 +199,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
         openPicker: () => setPicker({ id: message.id, ...at }),
         reply: () => onReply(message.id),
         forward: () => setForwardId(message.id),
-        copyText: () => void copy(message.text, "Message text copied."),
+        copyText: () => void copy(decodeTags(message.text, readTag).text, "Message text copied."),
         copyId: () => void copy(message.id, "Message ID copied."),
         edit: () => setEditingId(message.id),
         requestDelete: () => requestDelete(message.id),
