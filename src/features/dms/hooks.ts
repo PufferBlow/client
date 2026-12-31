@@ -13,7 +13,8 @@ import {
   upsertMessage,
   type MessageCache,
 } from "../messages/cache";
-import { dropQueuedReactions, holdFiles, isLocalId, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "../messages/pending";
+import { describeFailure } from "../messages/failure";
+import { dropQueuedReactions, holdFiles, isLocalId, localIdFor, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "../messages/pending";
 import type { Message, ReplyPreview } from "../messages/types";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
@@ -79,6 +80,7 @@ function useConversationCache(conversationId: string) {
 }
 
 interface SendInput {
+  nonce: string;
   text: string;
   files?: File[];
   replyTo?: ReplyPreview;
@@ -121,9 +123,9 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
           (progress) => uploadProgress.set(localId, progress),
         );
         const attachments = await Promise.all(files.map((file, i) => uploadAttachment(file, forFile(i))));
-        const { messageId, conversationId: sentTo } = await sendDirectMessage({ peer, text: input.text, attachments, replyToMessageId: input.replyTo?.id });
+        const { messageId, conversationId: sentTo } = await sendDirectMessage({ peer, text: input.text, attachments, replyToMessageId: input.replyTo?.id, nonce: input.nonce });
         const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
-        // The server won't list this conversation until they answer, so keep it ourselves.
+        // An older server won't list this conversation until they answer, so keep it ourselves.
         if (me) {
           rememberOutgoing(
             me.user_id,
@@ -151,8 +153,8 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
         update((cache) => settlePending(cache, localId, { ...sent, reactions: optimistic }));
         void flushReactions(localId, messageId);
         void queryClient.invalidateQueries({ queryKey: dmKeys.conversations });
-      } catch {
-        update((cache) => failPending(cache, localId, { message: "The message couldn't be sent.", retryable: true }));
+      } catch (error) {
+        update((cache) => failPending(cache, localId, describeFailure(error)));
       } finally {
         uploadProgress.clear(localId);
       }
@@ -161,9 +163,10 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
   );
 
   const send = useCallback(
-    async (input: SendInput): Promise<void> => {
+    async (written: Omit<SendInput, "nonce">): Promise<void> => {
       const nonce = crypto.randomUUID();
-      const localId = `local_${nonce}`;
+      const localId = localIdFor(nonce);
+      const input: SendInput = { ...written, nonce };
       const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
       const pending: Message = {
         id: localId,

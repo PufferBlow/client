@@ -13,9 +13,12 @@ import { notificationKeys } from "../notifications/hooks";
 import type { UnreadCounts } from "../channels/types";
 import { friendKeys } from "../friends/hooks";
 import type { Friend } from "../friends/types";
-import { messageKeys, patchMessage, removeMessage, setReactions, upsertMessage, type MessageCache } from "../messages/cache";
+import { messageKeys, patchMessage, removeMessage, setReactions, settlePending, upsertMessage, type MessageCache } from "../messages/cache";
+import { localIdFor } from "../messages/pending";
 import { clearTyping, noteTyping } from "../typing/store";
 import { userKeys } from "../users/hooks";
+import type { VoiceRoom } from "../voice/api";
+import { voiceKeys } from "../voice/hooks";
 import type { UserProfile } from "../users/types";
 import { playSound } from "../sounds/sounds";
 import type { RealtimeEvent } from "./events";
@@ -35,9 +38,10 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
   switch (event.kind) {
     case "message": {
       const { message } = event;
-      updateMessages(message.channelId, (cache) => upsertMessage(cache, message));
+      // Our own message can be announced before the request that sent it is answered: it takes the pending row's place.
+      const pending = event.dm && message.nonce ? localIdFor(message.nonce) : null;
+      updateMessages(message.channelId, (cache) => (pending ? settlePending(cache, pending, message) : upsertMessage(cache, message)));
       clearTyping(message.channelId, message.authorId); // they finished
-
 
       const myId = queryClient.getQueryData<UserProfile>(userKeys.profile)?.user_id;
 
@@ -101,6 +105,18 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
       void queryClient.invalidateQueries({ queryKey: categoryKeys.list });
       return;
 
+    case "voice_roster":
+      void queryClient.invalidateQueries({ queryKey: voiceKeys.participants(event.channelId) });
+      return;
+
+    case "voice_state": {
+      const { userId, isMuted, isDeafened, isSpeaking } = event;
+      queryClient.setQueryData<VoiceRoom>(voiceKeys.participants(event.channelId), (room) =>
+        room && { ...room, participants: room.participants.map((p) => (p.userId === userId ? { ...p, isMuted, isDeafened, isSpeaking } : p)) },
+      );
+      return;
+    }
+
     case "pins":
       void queryClient.invalidateQueries({ queryKey: pinKeys.channel(event.channelId) });
       return;
@@ -116,6 +132,11 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
       });
       return;
     }
+
+    case "privileges":
+      void queryClient.invalidateQueries({ queryKey: userKeys.profile });
+      void queryClient.invalidateQueries({ queryKey: userKeys.list });
+      return;
 
     case "join_requests":
       // Someone asked to join, or a request was decided: the waiting list and its count are stale.

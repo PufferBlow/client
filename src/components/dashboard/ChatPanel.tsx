@@ -23,6 +23,7 @@ import { Button } from "@pufferblow/spines";
 import { chatLook } from "../../features/users/nameColour";
 import { canMentionEveryone, isServerOwner, shownBadge } from "../../features/users/roles";
 import { EVERYONE, MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
+import { isKeptName, personName } from "../../lib/personName";
 import { showToast } from "../../lib/toast";
 import { HealthBanner } from "../instance/HealthBanner";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -40,9 +41,19 @@ interface ChatPanelProps {
   onToggleMembers?: () => void;
 }
 
+/** The same message when every name on it is already right, so rows that did not change are not drawn again. */
+function withShownNames(message: Message, names: ReadonlyMap<string, string>): Message {
+  // Only names kept for people from elsewhere differ; a bot writes under its owner's id with a name of its own.
+  const shown = (id: string, name: string) => (isKeptName(name) ? (names.get(id) ?? name) : name);
+  const author = shown(message.authorId, message.authorName);
+  const replied = message.replyTo && shown(message.replyTo.authorId, message.replyTo.authorName);
+  if (author === message.authorName && replied === message.replyTo?.authorName) return message;
+  return { ...message, authorName: author, ...(message.replyTo && replied !== undefined ? { replyTo: { ...message.replyTo, authorName: replied } } : {}) };
+}
+
 export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: ChatPanelProps) {
   const channelId = channel.channel_id;
-  const { messages, isPending, error, refetch, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useMessages(channelId);
+  const { messages: loaded, isPending, error, refetch, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useMessages(channelId);
   const { data: me } = useMyProfile();
   const { data: users } = useUsers();
   const { data: allChannels } = useChannels();
@@ -71,12 +82,18 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     }),
     [users, me?.username, me?.origin_server],
   );
+  // People from another server write under the name kept for them here; show the one they go by.
+  const names = useMemo(
+    () => new Map((users ?? []).map((u) => [u.user_id, personName({ username: u.username, host: u.origin_server }, me?.origin_server)] as const)),
+    [users, me?.origin_server],
+  );
+  const messages = useMemo(() => loaded.map((m) => withShownNames(m, names)), [loaded, names]);
   const { data: server } = useServerInfo();
 
   const typingIds = useTypingUsers(channelId);
   const typingNames = useMemo(
-    () => typingIds.map((id) => users?.find((u) => u.user_id === id)?.username ?? "Someone"),
-    [typingIds, users],
+    () => typingIds.map((id) => names.get(id) ?? "Someone"),
+    [typingIds, names],
   );
   const typing = useTypingNotifier({ channelId });
 

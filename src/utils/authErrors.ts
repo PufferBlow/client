@@ -1,3 +1,4 @@
+import { readableTimes } from "../lib/readableTimes";
 import { ApiError } from "../services/api";
 
 export type AuthErrorField = "username" | "password" | "instance" | "email";
@@ -39,6 +40,11 @@ function toField(value: unknown): AuthErrorField | undefined {
  * both collapse to the same message to avoid username enumeration.
  */
 export function classifyAuthError(error: unknown, fallback: string): AuthErrorInfo {
+  const info = classify(error, fallback);
+  return { ...info, message: readableTimes(info.message) };
+}
+
+function classify(error: unknown, fallback: string): AuthErrorInfo {
   if (!(error instanceof ApiError)) {
     return { message: error instanceof Error ? error.message : fallback, kind: "unknown" };
   }

@@ -103,7 +103,44 @@ export function msUntilAuthExpiry(): number | null {
   return expiresAt ? expiresAt.getTime() - Date.now() : null;
 }
 
+/**
+ * The installed desktop app serves its page from `app://`, where a cookie is silently dropped: the access token is
+ * kept in web storage there, with the time the cookie would have ended.
+ */
+const cookiesWork = () => location.protocol === "http:" || location.protocol === "https:";
+
+function writeAccessToken(token: string, expiry: Date | null, remember: boolean): void {
+  if (!cookiesWork()) {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    (remember ? localStorage : sessionStorage).setItem(AUTH_TOKEN_KEY, JSON.stringify({ token, expires: expiry?.toISOString() ?? null }));
+    return;
+  }
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  const expires = expiry ? `; Expires=${expiry.toUTCString()}` : "";
+  document.cookie = `${AUTH_TOKEN_KEY}=${encodeURIComponent(token)}; Path=/; SameSite=Lax${expires}${secure}`;
+}
+
+function clearAccessToken(): void {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  sessionStorage.removeItem(AUTH_TOKEN_KEY);
+  const expired = `${AUTH_TOKEN_KEY}=; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+  document.cookie = expired;
+  // A cookie that was stored as Secure is only replaced by a Secure one, so expire that variant too.
+  if (location.protocol === "https:") document.cookie = `${expired}; Secure`;
+}
+
 export function getAuthToken(): string | null {
+  if (!cookiesWork()) {
+    try {
+      const raw = localStorage.getItem(AUTH_TOKEN_KEY) ?? sessionStorage.getItem(AUTH_TOKEN_KEY);
+      const kept = raw ? (JSON.parse(raw) as { token?: string; expires?: string | null }) : null;
+      const expires = parseDate(kept?.expires);
+      return kept?.token && !(expires && expires.getTime() <= Date.now()) ? kept.token : null;
+    } catch {
+      return null;
+    }
+  }
   const value = document.cookie
     .split("; ")
     .find((c) => c.startsWith(`${AUTH_TOKEN_KEY}=`))
@@ -180,11 +217,7 @@ type AccessTokens = Pick<AuthTokens, "auth_token" | "auth_token_expire_time" | "
 function writeSession(tokens: AccessTokens, remember: boolean, refreshToken: string | null): void {
   const authExpiry = parseDate(tokens.auth_token_expire_time);
   const refreshExpiry = parseDate(tokens.refresh_token_expire_time);
-  const cookieExpiry = remember ? (refreshExpiry ?? authExpiry) : authExpiry;
-
-  const secure = location.protocol === "https:" ? "; Secure" : "";
-  const expires = cookieExpiry ? `; Expires=${cookieExpiry.toUTCString()}` : "";
-  document.cookie = `${AUTH_TOKEN_KEY}=${encodeURIComponent(tokens.auth_token)}; Path=/; SameSite=Lax${expires}${secure}`;
+  writeAccessToken(tokens.auth_token, remember ? (refreshExpiry ?? authExpiry) : authExpiry, remember);
 
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
@@ -217,14 +250,11 @@ export function onSessionCleared(listener: () => void): void {
 export function clearAuthToken() {
   sessionEpoch += 1;
   clearedListeners.forEach((listener) => listener());
-  const expired = `${AUTH_TOKEN_KEY}=; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-  document.cookie = expired;
-  // A cookie that was stored as Secure is only replaced by a Secure one, so expire that variant too.
-  if (location.protocol === "https:") document.cookie = `${expired}; Secure`;
+  clearAccessToken();
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
   void vault()?.clear().catch(() => undefined);
-  if (getAuthToken()) log.warn("the auth cookie is still there after clearing it");
+  if (getAuthToken()) log.warn("the access token is still there after clearing it");
   else log.info("session cleared");
 }
 

@@ -11,10 +11,22 @@ const log = createLogger("instance");
  * Whether the signed-in instance is usable as a whole, as opposed to one request failing:
  * `slow` when requests are not being answered (busy, or a hiccup: a small banner, everything keeps working),
  * `unreachable` when it has stayed silent through several spaced checks, `signed_out` when it no longer accepts
- * the session. The dashboard swaps to a full-window screen for the last two, instead of every panel showing its
+ * the session, `removed` when the account itself may no longer be here (banned, or its membership was taken away: see
+ * `getRemoval`). The dashboard swaps to a full-window screen for the last three, instead of every panel showing its
  * own error. One slow answer must never black the app out: a server under load is slow long before it is gone.
  */
-export type InstanceStatus = "ok" | "slow" | "unreachable" | "signed_out";
+export type InstanceStatus = "ok" | "slow" | "unreachable" | "signed_out" | "removed";
+
+/** Why the account may not be here, in the server's code and words. */
+export interface Removal {
+  code: string;
+  message: string;
+}
+let removal: Removal | null = null;
+export const getRemoval = (): Removal | null => removal;
+
+/** Nothing can be done on the instance until the person signs in again, or is let back in. */
+export const isShutOut = (state: InstanceStatus): state is "signed_out" | "removed" => state === "signed_out" || state === "removed";
 
 let status: InstanceStatus = "ok";
 const listeners = new Set<() => void>();
@@ -59,7 +71,7 @@ export function configureInstanceChecks(options: {
  * Asking again is cheap, and the cost of being wrong the other way (a full-window screen over a working app) is not.
  */
 export function reportNoAnswer(): void {
-  if (status === "signed_out") return;
+  if (isShutOut(status)) return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     escalation += 1;
     setInstanceStatus("unreachable");
@@ -85,6 +97,8 @@ async function confirmUnreachable(mine: number): Promise<void> {
 const isUnanswered = (error: ApiError) => error.code === "network" || error.code === "timeout";
 const isSessionRejected = (error: ApiError) =>
   error.code === "auth.invalid_token" || error.code === "auth.token_required";
+/** A good session of an account that may not be here: a new token would be refused the same way. */
+const REMOVAL_CODES = new Set(["auth.user_banned", "auth.membership_removed", "auth.membership_denied", "auth.membership_pending"]);
 
 /** A refresh that worked this recently, yet the instance still refuses the token: give up. */
 const REFRESH_LOOP_WINDOW_MS = 30_000;
@@ -97,10 +111,16 @@ let lastRenewedAt = 0;
  * signed out. Other errors are left to the view that made the request.
  */
 export function reportRequestError(error: unknown, queryClient: QueryClient): void {
-  if (!(error instanceof ApiError) || status === "signed_out") return;
+  if (!(error instanceof ApiError) || isShutOut(status)) return;
 
   if (isUnanswered(error)) {
     reportNoAnswer();
+    return;
+  }
+
+  if (REMOVAL_CODES.has(error.code)) {
+    removal = { code: error.code, message: error.message };
+    setInstanceStatus("removed");
     return;
   }
 

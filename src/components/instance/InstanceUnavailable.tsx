@@ -5,13 +5,13 @@ import { BrandLockup, Button, defaultAvatarUrl } from "@pufferblow/spines";
 import { Notice, PasswordField } from "../auth/AuthFields";
 import { previewAssetUrl, fetchInstancePreview } from "../../features/instance/preview";
 import { useReconnect } from "../../features/instance/useReconnect";
-import { setInstanceStatus, type InstanceStatus } from "../../features/instance/status";
+import { getRemoval, setInstanceStatus, type InstanceStatus } from "../../features/instance/status";
 import { serverKeys } from "../../features/server/hooks";
 import type { ServerInfo } from "../../features/server/types";
 import { userKeys } from "../../features/users/hooks";
 import type { UserProfile } from "../../features/users/types";
 import { homeOf, listAccounts, listPeople, switchAccount, type Account } from "../../services/accounts";
-import { clearAuthToken, getActiveAccountId, isSessionRemembered, login } from "../../services/auth";
+import { clearAuthToken, getActiveAccountId, isSessionRemembered, login, renewSession } from "../../services/auth";
 import { getStoredInstance } from "../../services/instance";
 import { checkRequest, HomeSessionExpired, NotSignedIn } from "../../services/servers";
 import type { InstanceConfig } from "../../services/types";
@@ -36,7 +36,8 @@ function useOnline() {
 
 /**
  * Full-window screen shown over the dashboard when the instance as a whole can't be used: it
- * stopped answering (reconnects by itself) or it no longer accepts this session (sign in again).
+ * stopped answering (reconnects by itself), it no longer accepts this session (sign in again), or this account may
+ * no longer be there (removed or banned).
  * The dashboard stays mounted underneath, so it comes back as it was. Laid out like the sign-in page.
  */
 export function InstanceUnavailable({
@@ -54,7 +55,7 @@ export function InstanceUnavailable({
     >
       <div className="mx-auto w-full max-w-[380px]">
         <BrandLockup size={34} className="mb-8" />
-        {status === "unreachable" ? <Unreachable /> : <SignedOut />}
+        {status === "unreachable" ? <Unreachable /> : status === "removed" ? <Removed /> : <SignedOut />}
       </div>
     </section>
   );
@@ -108,6 +109,58 @@ function Unreachable() {
         <p aria-live="polite" className="m-0 ml-auto text-sm text-text-muted">
           {checking ? "Checking…" : `Trying again in ${secondsLeft}s`}
         </p>
+      </div>
+    </>
+  );
+}
+
+/** The account may not be on this server any more. Renewing the session works again once a moderator lets it back in. */
+function Removed() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [removal] = useState(getRemoval);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string>();
+  const server = queryClient.getQueryData<ServerInfo>(serverKeys.info)?.server_name ?? getStoredInstance()?.raw ?? "this server";
+  const banned = removal?.code === "auth.user_banned";
+
+  const tryAgain = async () => {
+    setBusy(true);
+    setNotice(undefined);
+    const outcome = await renewSession();
+    setBusy(false);
+    if (outcome === "renewed") {
+      setInstanceStatus("ok");
+      void queryClient.invalidateQueries();
+    } else setNotice(outcome === "unreachable" ? `Couldn't reach ${server}. Try again in a moment.` : "You still can't get in.");
+  };
+
+  const leave = () => {
+    // Read first: signing out here forgets which account was live.
+    const next = listPeople().length > 1 ? "/accounts" : "/login";
+    clearAuthToken();
+    queryClient.clear();
+    setInstanceStatus("ok");
+    navigate(next, { replace: true });
+  };
+
+  return (
+    <>
+      <Heading title={banned ? `You're banned from ${server}` : `You can't use ${server} right now`}>
+        {banned ? "A moderator banned this account. You can come back if they lift the ban." : (removal?.message ?? "This account isn't a member any more.")}
+      </Heading>
+      {notice && (
+        <div className="mt-5">
+          <Notice>{notice}</Notice>
+        </div>
+      )}
+      <div className="mt-7 flex items-center gap-2">
+        <Button autoFocus onClick={leave}>
+          Use another account
+        </Button>
+        <Button variant="ghost" loading={busy} onClick={() => void tryAgain()}>
+          Try again
+        </Button>
       </div>
     </>
   );

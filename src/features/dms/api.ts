@@ -98,12 +98,15 @@ export async function sendDirectMessage(input: {
   text: string;
   attachments: Attachment[];
   replyToMessageId?: string;
+  /** Comes back in the live event to our own devices, so this one knows its message. */
+  nonce?: string;
 }): Promise<{ conversationId: string; messageId: string }> {
   const { result } = await authed.body<{ result: { conversation_id: string; message_id: string } }>("POST", `${DMS}/send`, {
     peer: input.peer,
     message: input.text,
     attachments: input.attachments,
     ...(input.replyToMessageId ? { reply_to_message_id: input.replyToMessageId } : {}),
+    ...(input.nonce ? { nonce: input.nonce } : {}),
   });
   return { conversationId: result.conversation_id, messageId: result.message_id };
 }

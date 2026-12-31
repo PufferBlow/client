@@ -2,14 +2,17 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button, Input } from "@pufferblow/spines";
 import { seesEveryChannel } from "../../features/channels/permissions";
-import { useUsers } from "../../features/users/hooks";
+import { useMyProfile, useUsers } from "../../features/users/hooks";
+import { personName } from "../../lib/personName";
 import { Avatar } from "../dashboard/Avatar";
 
 const MOST_MATCHES = 5;
 
 /** Who a private channel is open to: a search to add people, and those added so far. */
 export function ChannelPeople({ people, onChange, autoFocus }: { people: string[]; onChange: (people: string[]) => void; autoFocus?: boolean }) {
-  const { data: users = [] } = useUsers();
+  const { data: everyone = [] } = useUsers();
+  const home = useMyProfile().data?.origin_server;
+  const users = everyone.map((u) => ({ ...u, username: personName({ username: u.username, host: u.origin_server }, home) }));
   const [query, setQuery] = useState("");
 
   const always = users.filter(seesEveryChannel);

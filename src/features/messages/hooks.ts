@@ -3,8 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { uploadProgress } from "../transfers/store";
 import { hasServerFilters, type ServerFilters } from "../../lib/searchFilters";
 import { loadMessages, reportMessage, searchMessages, sendMessage } from "./api";
-import { ApiError } from "../../services/api";
-import { CommandError } from "../realtime/commands";
+import { describeFailure } from "./failure";
 import { useMessageCommands } from "../realtime/commandsContext";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
@@ -20,7 +19,7 @@ import {
   upsertMessage,
   type MessageCache,
 } from "./cache";
-import { dropQueuedReactions, heldFiles, holdFiles, isLocalId, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "./pending";
+import { dropQueuedReactions, heldFiles, holdFiles, isLocalId, localIdFor, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "./pending";
 import type { Message, ReplyPreview } from "./types";
 
 export function useMessages(channelId: string) {
@@ -66,26 +65,6 @@ function useMessageCache(channelId: string) {
   const queryClient = useQueryClient();
   return (update: (cache: MessageCache | undefined) => MessageCache | undefined) =>
     queryClient.setQueryData<MessageCache>(messageKeys.channel(channelId), update);
-}
-
-const FAILURE_COPY: Record<string, string> = {
-  RATE_LIMITED: "You're sending too fast. Try again in a moment.",
-  NOT_CONNECTED: "Not connected. Check your connection and retry.",
-  DISCONNECTED: "The connection dropped. Retry to send it.",
-  TIMEOUT: "The server didn't answer. Retry to send it.",
-};
-
-function describeFailure(error: unknown): { message: string; retryable: boolean } {
-  // Over the socket slow mode is a rate limit like any other, but its message says how long is left.
-  if (error instanceof Error && error.message.startsWith("Slow mode")) return { message: error.message, retryable: true };
-  if (error instanceof CommandError) {
-    return { message: FAILURE_COPY[error.code] ?? error.message, retryable: error.retryable };
-  }
-  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 409 && error.status !== 429) {
-    // The instance refused it (too large, not allowed...): say why; retrying won't help.
-    return { message: error.message || "The message couldn't be sent.", retryable: false };
-  }
-  return { message: "The message couldn't be sent.", retryable: true };
 }
 
 export interface SendInput {
@@ -181,7 +160,7 @@ export function useSendMessage(channelId: string) {
         return;
       }
 
-      const localId = `local_${nonce}`;
+      const localId = localIdFor(nonce);
       const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
       const pending: Message = {
         id: localId,

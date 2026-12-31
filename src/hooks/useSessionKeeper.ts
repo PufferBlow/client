@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { getAuthToken, msUntilAuthExpiry, renewSession } from "../services/auth";
-import { reportNoAnswer, setInstanceStatus } from "../features/instance/status";
+import { getInstanceStatus, reportNoAnswer, setInstanceStatus } from "../features/instance/status";
 
 const CHECK_INTERVAL_MS = 30_000;
 const REFRESH_AHEAD_MS = 2 * 60_000;
@@ -21,7 +21,8 @@ export function useSessionKeeper(): void {
 
       const outcome = await renewSession();
       if (cancelled) return;
-      if (outcome === "rejected" && !getAuthToken()) setInstanceStatus("signed_out");
+      // Someone who was removed is told that, not to sign in again.
+      if (outcome === "rejected" && !getAuthToken() && getInstanceStatus() !== "removed") setInstanceStatus("signed_out");
       else if (outcome === "unreachable") reportNoAnswer();
     };
 

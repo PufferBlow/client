@@ -5,6 +5,7 @@ import { usePrivileges, useRoles } from "../../../features/admin/hooks";
 import { permissionGroups } from "../../../features/admin/permissions";
 import { useMyProfile, useUsers } from "../../../features/users/hooks";
 import { isServerOwner } from "../../../features/users/roles";
+import { personName } from "../../../lib/personName";
 import { classifyAuthError } from "../../../utils/authErrors";
 import { SECTIONS } from "../sections";
 import { NewRole } from "./NewRole";
@@ -44,7 +45,9 @@ export function RolesSection() {
   const toList = () => setView({ at: "list" });
   // A role that was just made is shown from the server's answer until the list has caught up.
   const open = view.at === "role" ? (roles.data.find((r) => r.role_id === view.id) ?? view.made) : undefined;
-  const here = people.filter((person) => !["kicked", "remote", "deleted"].includes(person.membership_status ?? "active"));
+  const here = people
+    .filter((person) => !["kicked", "remote", "deleted"].includes(person.membership_status ?? "active"))
+    .map((person) => ({ ...person, username: personName({ username: person.username, host: person.origin_server }, me?.origin_server) }));
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-1 flex-col gap-7 md:py-3.5">

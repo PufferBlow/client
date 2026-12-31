@@ -2,10 +2,8 @@ import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useChannels } from "../channels/hooks";
 import { getVoiceRoom } from "./api";
-import { voiceKeys } from "./hooks";
+import { VOICE_POLL_MS, voiceKeys } from "./hooks";
 import type { VoiceParticipant } from "./types";
-
-const POLL_MS = 10_000;
 
 export interface InVoice {
   channelId: string;
@@ -14,8 +12,8 @@ export interface InVoice {
 }
 
 /**
- * Who is in a voice room anywhere on the instance, by user id. There is no push for this, so the
- * rooms are polled together (the same keys the channel list uses, so nothing is fetched twice).
+ * Who is in a voice room anywhere on the instance, by user id. The rooms
+ * are read together, under the same keys the channel list uses, so nothing is fetched twice.
  */
 export function useVoiceRoster(): ReadonlyMap<string, InVoice> {
   const { data: channels = [] } = useChannels();
@@ -25,8 +23,8 @@ export function useVoiceRoster(): ReadonlyMap<string, InVoice> {
       queryKey: voiceKeys.participants(room.channel_id),
       queryFn: () => getVoiceRoom(room.channel_id),
       select: (r: { participants: VoiceParticipant[] }) => r.participants,
-      refetchInterval: POLL_MS,
-      staleTime: POLL_MS / 2,
+      refetchInterval: VOICE_POLL_MS,
+      staleTime: VOICE_POLL_MS / 2,
     })),
   });
 
