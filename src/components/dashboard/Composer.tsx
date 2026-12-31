@@ -33,7 +33,7 @@ type Suggestion = { kind: "mention"; item: Mentionable } | { kind: "emoji"; item
 
 const LIST_LABEL = { mention: "People to mention", emoji: "Emoji", command: "Commands" } as const;
 const optionKey = (s: Suggestion) => (s.kind === "mention" ? s.item.id : s.kind === "emoji" ? s.item.name : `${s.item.botId}/${s.item.name}`);
-const optionLabel = (s: Suggestion) => (s.kind === "mention" ? s.item.name : s.kind === "emoji" ? `:${s.item.name}:` : `/${s.item.name}, ${s.item.botName}${s.item.online ? "" : ", offline"}`);
+const optionLabel = (s: Suggestion) => (s.kind === "mention" ? (s.item.handle ?? s.item.name) : s.kind === "emoji" ? `:${s.item.name}:` : `/${s.item.name}, ${s.item.botName}${s.item.online ? "" : ", offline"}`);
 
 /** The bots' slash commands, where there are any. */
 export interface SlashCommands {
@@ -179,7 +179,7 @@ export function Composer({
     if (choice.kind === "command") return startCommand(choice.item);
     const next =
       choice.kind === "mention" && mention
-        ? insertMention(text, mention, caret, choice.item.name)
+        ? insertMention(text, mention, caret, choice.item.handle ?? choice.item.name)
         : choice.kind === "emoji" && shortcode
           ? insertShortcode(text, shortcode, caret, choice.item.emoji)
           : null;
@@ -408,6 +408,7 @@ export function Composer({
                     <Avatar name={choice.item.name} src={choice.item.avatarUrl} seed={choice.item.id} size={24} />
                   )}
                   <span className="min-w-0 truncate font-medium">{choice.item.name}</span>
+                  {choice.item.handle && <span className="min-w-0 truncate text-text-muted">{choice.item.handle.slice(choice.item.name.length)}</span>}
                   {choice.item.everyone && <span className="ml-auto shrink-0 text-xs text-text-muted">Notify everyone who can read this channel</span>}
                 </>
               )}

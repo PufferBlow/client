@@ -61,13 +61,14 @@ export function useDesktopPresence(): void {
     if (!seen || document.hasFocus()) return;
     for (const n of notifications) {
       if (seen.has(n.id) || n.read || !PING_TYPES.has(n.type) || !n.channelId) continue;
-      const who = users?.find((u) => u.user_id === n.actorUserId)?.username ?? "Someone";
+      const actor = users?.find((u) => u.user_id === n.actorUserId);
+      const who = actor ? personName({ username: actor.username, host: actor.origin_server }, me?.origin_server) : "Someone";
       const channel = channels?.find((c) => c.channel_id === n.channelId)?.channel_name;
       const what = n.type === "reply" ? "replied to you" : "mentioned you";
       const path = `/dashboard/channels/${encodeURIComponent(n.channelId)}`;
       announce(`${who} ${what}${channel ? ` in #${channel}` : ""}`, n.preview?.text ?? "", n.id, () => navigate(path));
     }
-  }, [desktop, notifications, users, channels, navigate]);
+  }, [desktop, notifications, users, channels, me?.origin_server, navigate]);
 
   const seenDms = useRef<Map<string, number> | null>(null);
   useEffect(() => {

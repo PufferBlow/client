@@ -44,7 +44,12 @@ const formatWhen = (iso: string) => {
 
 export interface SearchPerson {
   id: string;
+  /** What they are called, as shown. */
   name: string;
+  /** What names them in a filter when that is not their name: `ada@reef.example`. */
+  handle?: string;
+  /** The name the server knows them by, when it is not the one shown. */
+  username?: string;
   avatarUrl?: string | null;
 }
 
@@ -123,7 +128,10 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
   const parsed = useMemo(() => parseSearch(query), [query]);
   // The people given are the ones shown elsewhere here, under the name shown there.
   const authorOf = (m: Message) => people.find((p) => p.id === m.authorId)?.name ?? m.authorName;
-  const findPerson = (name: string) => people.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  const findPerson = (name: string) => {
+    const wanted = name.toLowerCase();
+    return people.find((p) => (p.handle ?? p.name).toLowerCase() === wanted) ?? people.find((p) => p.name.toLowerCase() === wanted);
+  };
   const problems = [...parsed.problems.map((p) => `“${p}” is not something to filter by.`)];
   const from = parsed.from ? findPerson(parsed.from) : undefined;
   if (parsed.from && !from) problems.push(`No one called ${parsed.from} here.`);
@@ -132,7 +140,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
 
   const filters: ServerFilters = {
     ...(from ? { fromUserId: from.id } : {}),
-    ...(parsed.mentions ? { mentions: parsed.mentions } : {}),
+    ...(parsed.mentions ? { mentions: findPerson(parsed.mentions)?.username ?? parsed.mentions } : {}),
     ...(parsed.has.length ? { has: parsed.has } : {}),
     ...dayRange(parsed),
     ...(parsed.author ? { authorType: parsed.author } : {}),
@@ -155,9 +163,9 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
       case "from":
       case "mentions":
         return people
-          .filter((p) => starts(p.name))
+          .filter((p) => starts(p.handle ?? p.name))
           .slice(0, MAX_SUGGESTIONS)
-          .map((p) => ({ value: p.name, title: p.name, avatar: { name: p.name, src: p.avatarUrl, seed: p.id } }));
+          .map((p) => ({ value: p.handle ?? p.name, title: p.name, hint: p.handle?.slice(p.name.length), avatar: { name: p.name, src: p.avatarUrl, seed: p.id } }));
       case "in":
         return (channels ?? []).filter((c) => starts(c.name)).slice(0, MAX_SUGGESTIONS).map((c) => ({ value: c.name, title: `#${c.name}` }));
       case "has":

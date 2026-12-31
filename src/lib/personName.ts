@@ -26,5 +26,20 @@ export const personAddress = (person: { username: string; host?: string | null }
   return host ? `${personName(person, home)}@${host}` : personName(person, home);
 };
 
+/**
+ * What to write to mention or look for someone: their username, or `name@host` for someone from another server
+ * (`@ada@reef.example`), since a plain `@ada` is whoever is called that here.
+ */
+export function personHandle(person: { username: string; host?: string | null }, home: string | undefined): string {
+  const kept = isElsewhere(person.host, home) ? KEPT_AS.exec(person.username)?.[1] : undefined;
+  return kept ? `${kept}@${person.host}` : person.username;
+}
+
+/** Every way others here can mention the signed-in person, lowercase. They may be from another server themselves. */
+export function ownHandles(me: { username: string; origin_server?: string | null }): ReadonlySet<string> {
+  const kept = me.origin_server ? KEPT_AS.exec(me.username)?.[1] : undefined;
+  return new Set([me.username.toLowerCase(), ...(kept ? [`${kept}@${me.origin_server}`.toLowerCase()] : [])]);
+}
+
 /** Where someone is from, said only when it is not here. */
 export const elsewhere = (host: string | null | undefined, home: string | undefined): string | null => (isElsewhere(host, home) ? `@${host}` : null);

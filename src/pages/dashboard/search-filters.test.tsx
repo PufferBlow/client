@@ -14,6 +14,7 @@ beforeEach(() => {
 
 const me = { user_id: "me", username: "ada", about: null, status: "online", accent_color: null, avatar_url: null, origin_server: "x" };
 const grace = { ...me, user_id: "u2", username: "grace" };
+const lena = { ...me, user_id: "u3", username: "fedi_lena_eed6e28d7e", origin_server: "reef.example" };
 const channels = [
   { channel_id: "c1", channel_name: "general", channel_type: "text", is_private: false, created_at: "t" },
   { channel_id: "c2", channel_name: "random", channel_type: "text", is_private: false, created_at: "t" },
@@ -30,7 +31,7 @@ const channelBackend = () =>
     "GET /api/v1/channels/read-history": { unread_counts: {} },
     "GET /api/v1/system/server-info": { server_info: { server_id: "x", server_name: "S", max_message_length: 2000 } },
     "POST /api/v1/users/profile": { user_data: me },
-    "GET /api/v1/users/list": { users: [me, grace] },
+    "GET /api/v1/users/list": { users: [me, grace, lena] },
     "GET /api/v1/channels/c1/load_messages": { messages: [wire("m1", "hello there")], next_cursor: null },
     "POST /api/v1/channels/c1/mark_all_read": { status_code: 200 },
     "GET /api/v1/channels/c1/search": { messages: [wire("m1", "hello there")], scanned: 1, truncated_scan: false },
@@ -57,6 +58,18 @@ describe("search filters in a channel", () => {
     expect(menu.getByText("Includes a specific type of data")).toBeInTheDocument();
     expect(menu.getByText("Mentions a specific user")).toBeInTheDocument();
     expect(menu.getByText("dates, author type, and more")).toBeInTheDocument();
+  });
+
+  it("offers someone from another server by their own name, and asks for them by the name the server keeps", async () => {
+    const { user, fetchMock, field } = await openChannel();
+    await user.click(field);
+    await user.type(field, "mentions:le");
+    const suggestions = within(await screen.findByRole("region", { name: "Suggestions for mentions:" }));
+    await user.click(suggestions.getByRole("button", { name: /lena.*@reef\.example/ }));
+    expect(field).toHaveValue("mentions:lena@reef.example ");
+
+    await waitFor(() => expect(searchOf(fetchMock, "/api/v1/channels/c1/search").length).toBeGreaterThan(0));
+    expect(searchOf(fetchMock, "/api/v1/channels/c1/search").at(-1)!.searchParams.get("mentions")).toBe("fedi_lena_eed6e28d7e");
   });
 
   it("starts a filter from the menu, suggests people for it, and searches by that person with no text", async () => {

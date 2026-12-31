@@ -23,11 +23,12 @@ import { Button } from "@pufferblow/spines";
 import { chatLook } from "../../features/users/nameColour";
 import { canMentionEveryone, isServerOwner, shownBadge } from "../../features/users/roles";
 import { EVERYONE, MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
-import { isKeptName, personName } from "../../lib/personName";
+import { isKeptName, ownHandles, personHandle, personName } from "../../lib/personName";
 import { showToast } from "../../lib/toast";
 import { HealthBanner } from "../instance/HealthBanner";
 import { classifyAuthError } from "../../utils/authErrors";
 import { ChannelSearch } from "./ChannelSearch";
+import { searchPerson } from "./searchPerson";
 import { PinnedMessages } from "./PinnedMessages";
 import { Composer, type SlashCommands } from "./Composer";
 import { ReportMessageDialog } from "./MessageDialogs";
@@ -59,20 +60,30 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
   const { data: allChannels } = useChannels();
   const navigate = useNavigate();
   // Who `from:` and `mentions:` can name, and which channels `in:` can.
-  const searchPeople = useMemo(() => (users ?? []).map((u) => ({ id: u.user_id, name: u.username, avatarUrl: u.avatar_url })), [users]);
+  const home = me?.origin_server;
+  const searchPeople = useMemo(() => (users ?? []).map((u) => searchPerson(u, home)), [users, home]);
   const searchChannels = useMemo(() => (allChannels ?? []).filter(hasText).map((c) => ({ id: c.channel_id, name: c.channel_name })), [allChannels]);
 
   // Who can be mentioned here, and who the log should recognise as a mention.
   const mentionables = useMemo<Mentionable[]>(() => {
-    const people = (users ?? []).map((u) => ({ id: u.user_id, name: u.username, avatarUrl: u.avatar_url }));
+    const people = (users ?? []).map(({ user_id: id, username, origin_server: host, avatar_url: avatarUrl }) => {
+      const handle = personHandle({ username, host }, home);
+      return { id, name: personName({ username, host }, home), ...(handle !== username && { handle }), avatarUrl };
+    });
     return canMentionEveryone(me) ? [{ id: EVERYONE, name: EVERYONE, avatarUrl: null, everyone: true }, ...people] : people;
-  }, [users, me]);
+  }, [users, me, home]);
   const directory = useMemo<MentionDirectory>(
     () => ({
-      me: me?.username,
-      known: new Set((users ?? []).map((u) => u.username.toLowerCase())),
+      me: me && ownHandles(me),
+      // Messages name people from other servers by address, or (older ones) by the name kept for them here.
+      known: new Map(
+        (users ?? []).flatMap((u) => {
+          const person = { username: u.username, host: u.origin_server };
+          return [u.username, personHandle(person, home)].map((handle) => [handle.toLowerCase(), personName(person, home)] as const);
+        }),
+      ),
       hosts: new Map((users ?? []).flatMap((u) => (u.origin_server ? [[u.user_id, u.origin_server] as const] : []))),
-      home: me?.origin_server,
+      home,
       roles: new Map((users ?? []).flatMap((u) => {
         const role = shownBadge(u);
         return role ? [[u.user_id, { name: role.name, badge: role.badge }] as const] : [];
@@ -80,12 +91,12 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
       avatars: new Map((users ?? []).map((u) => [u.user_id, u.avatar_url ?? null] as const)),
       looks: new Map((users ?? []).map((u) => [u.user_id, chatLook(u)] as const)),
     }),
-    [users, me?.username, me?.origin_server],
+    [users, me, home],
   );
   // People from another server write under the name kept for them here; show the one they go by.
   const names = useMemo(
-    () => new Map((users ?? []).map((u) => [u.user_id, personName({ username: u.username, host: u.origin_server }, me?.origin_server)] as const)),
-    [users, me?.origin_server],
+    () => new Map((users ?? []).map((u) => [u.user_id, personName({ username: u.username, host: u.origin_server }, home)] as const)),
+    [users, home],
   );
   const messages = useMemo(() => loaded.map((m) => withShownNames(m, names)), [loaded, names]);
   const { data: server } = useServerInfo();
