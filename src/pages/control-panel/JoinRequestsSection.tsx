@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, X } from "lucide-react";
+import { Paged } from "../../components/ui/Paged";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
@@ -57,48 +58,52 @@ export function JoinRequestsSection() {
         ) : data.requests.length === 0 ? (
           <p className="pb-meta m-0 text-sm">{tab === "pending" ? "Nobody is waiting." : "Nothing here yet."}</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Who</TableHead>
-                <TableHead scope="col">Note</TableHead>
-                <TableHead scope="col">Asked</TableHead>
-                <TableHead scope="col">
-                  <span className="sr-only">Decide</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.requests.map((request) => (
-                <TableRow key={request.request_id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{request.handle.split("@")[0]}</span>
-                      {request.kind !== "local" && request.home_host ? <span className="text-xs text-text-muted">@{request.home_host}</span> : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className="max-w-[320px] text-text-tertiary">{request.kind === "follow" ? "Followed the community address" : (request.message ?? "")}</TableCell>
-                  <TableCell className="text-text-tertiary">{when(request.created_at)}</TableCell>
-                  <TableCell className="text-right">
-                    {request.status === "pending" ? (
-                      <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="secondary" disabled={decide.isPending} aria-label={`Decline ${request.handle}`} onClick={() => act(request, false)}>
-                          <X size={14} aria-hidden="true" />
-                          Decline
-                        </Button>
-                        <Button size="sm" disabled={decide.isPending} aria-label={`Approve ${request.handle}`} onClick={() => act(request, true)}>
-                          <Check size={14} aria-hidden="true" />
-                          Approve
-                        </Button>
-                      </div>
-                    ) : (
-                      <Tag tone={request.status === "approved" ? "green" : "red"}>{request.status === "approved" ? "Approved" : "Declined"}</Tag>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Paged label="Request pages" items={data.requests} of={tab}>
+            {(rows) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Who</TableHead>
+                    <TableHead scope="col">Note</TableHead>
+                    <TableHead scope="col">Asked</TableHead>
+                    <TableHead scope="col">
+                      <span className="sr-only">Decide</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((request) => (
+                    <TableRow key={request.request_id}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold">{request.handle.split("@")[0]}</span>
+                          {request.kind !== "local" && request.home_host ? <span className="text-xs text-text-muted">@{request.home_host}</span> : null}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-[320px] text-text-tertiary">{request.kind === "follow" ? "Followed the community address" : (request.message ?? "")}</TableCell>
+                      <TableCell className="text-text-tertiary">{when(request.created_at)}</TableCell>
+                      <TableCell className="text-right">
+                        {request.status === "pending" ? (
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" variant="secondary" disabled={decide.isPending} aria-label={`Decline ${request.handle}`} onClick={() => act(request, false)}>
+                              <X size={14} aria-hidden="true" />
+                              Decline
+                            </Button>
+                            <Button size="sm" disabled={decide.isPending} aria-label={`Approve ${request.handle}`} onClick={() => act(request, true)}>
+                              <Check size={14} aria-hidden="true" />
+                              Approve
+                            </Button>
+                          </div>
+                        ) : (
+                          <Tag tone={request.status === "approved" ? "green" : "red"}>{request.status === "approved" ? "Approved" : "Declined"}</Tag>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
         )}
         </TabsContent>
       </Tabs>

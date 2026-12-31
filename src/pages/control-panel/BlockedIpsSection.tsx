@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Paged } from "../../components/ui/Paged";
 import { Panel } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
@@ -43,32 +44,36 @@ export function BlockedIpsSection() {
         ) : data.length === 0 ? (
           <p className="pb-meta m-0 text-sm">No addresses are blocked.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Address</TableHead>
-                <TableHead scope="col">Reason</TableHead>
-                <TableHead scope="col">Since</TableHead>
-                <TableHead scope="col" className="text-right">Turned away</TableHead>
-                <TableHead scope="col"><span className="sr-only">Unblock</span></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((entry) => (
-                <TableRow key={entry.ip}>
-                  <TableCell className="font-mono text-sm">{entry.ip}</TableCell>
-                  <TableCell className="text-text-tertiary">{entry.reason ?? ""}</TableCell>
-                  <TableCell className="text-text-tertiary">{new Date(entry.blocked_at).toLocaleDateString()}</TableCell>
-                  <TableCell className="text-right tabular-nums">{entry.attempts ?? 0}</TableCell>
-                  <TableCell className="text-right">
-                    <Button size="sm" variant="secondary" aria-label={`Unblock ${entry.ip}`} onClick={() => admin.unblock.mutate(entry.ip)}>
-                      Unblock
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Paged label="Blocked address pages" items={data}>
+            {(rows) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Address</TableHead>
+                    <TableHead scope="col">Reason</TableHead>
+                    <TableHead scope="col">Since</TableHead>
+                    <TableHead scope="col" className="text-right">Turned away</TableHead>
+                    <TableHead scope="col"><span className="sr-only">Unblock</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((entry) => (
+                    <TableRow key={entry.ip}>
+                      <TableCell className="font-mono text-sm">{entry.ip}</TableCell>
+                      <TableCell className="text-text-tertiary">{entry.reason ?? ""}</TableCell>
+                      <TableCell className="text-text-tertiary">{new Date(entry.blocked_at).toLocaleDateString()}</TableCell>
+                      <TableCell className="text-right tabular-nums">{entry.attempts ?? 0}</TableCell>
+                      <TableCell className="text-right">
+                        <Button size="sm" variant="secondary" aria-label={`Unblock ${entry.ip}`} onClick={() => admin.unblock.mutate(entry.ip)}>
+                          Unblock
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
         )}
       </div>
     </Panel>

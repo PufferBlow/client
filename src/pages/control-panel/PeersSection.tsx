@@ -12,6 +12,8 @@ import {
   usePeerAdmin,
   usePeers,
 } from "../../features/federation/peers";
+import { Pagination } from "../../components/ui/Pagination";
+import { usePages } from "../../components/ui/usePages";
 import { ago } from "../../features/health/format";
 import { classifyAuthError } from "../../utils/authErrors";
 import { BlockDialog } from "./BlockDialog";
@@ -71,7 +73,8 @@ export function PeersSection() {
 
   const peers = data?.peers;
   const rows = useMemo(() => (peers ?? []).filter((p) => !filter || p.status === filter), [peers, filter]);
-  const selected: Peer | undefined = rows.find((p) => p.host === picked) ?? rows[0];
+  const { rows: shown, top, pager } = usePages(rows, filter ?? "all");
+  const selected: Peer | undefined = shown.find((p) => p.host === picked) ?? shown[0];
 
   const run = async (change: Promise<unknown>) => {
     setProblem(null);
@@ -153,7 +156,7 @@ export function PeersSection() {
             <EmptyState title={`Nothing is ${filter ? STATUS_LABEL[filter].toLowerCase() : "here"}`} description="No instance has that status." />
           )
         ) : (
-          <div className="flex flex-col">
+          <div ref={top} className="flex scroll-mt-4 flex-col">
             <div className={`pb-section-label grid ${COLUMNS} items-center gap-3 border-b border-border-secondary px-2.5 pb-2 text-text-muted`}>
               <span>{filter ? STATUS_LABEL[filter] : `Instances · ${rows.length}`}</span>
               <span className="text-right">Follows</span>
@@ -162,7 +165,7 @@ export function PeersSection() {
               <span />
             </div>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1.5">
-              {rows.map((p) => (
+              {shown.map((p) => (
                 <li key={p.host}>
                   <Button variant="plain"
                     type="button"
@@ -185,6 +188,11 @@ export function PeersSection() {
                 </li>
               ))}
             </ul>
+            {pager.pages > 1 && (
+              <div className="pt-4">
+                <Pagination label="Peer pages" {...pager} />
+              </div>
+            )}
           </div>
         )}
       </section>

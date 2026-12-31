@@ -1,3 +1,4 @@
+import { Paged } from "../../components/ui/Paged";
 import { Select } from "../../components/ui/Select";
 import { useState, type FormEvent } from "react";
 import { Copy } from "lucide-react";
@@ -88,49 +89,53 @@ export function InvitesSection() {
         ) : data.invites.length === 0 ? (
           <p className="pb-meta m-0 text-sm">No codes yet.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Code</TableHead>
-                <TableHead scope="col">For</TableHead>
-                <TableHead scope="col" className="text-right">Used</TableHead>
-                <TableHead scope="col">Expires</TableHead>
-                <TableHead scope="col">State</TableHead>
-                <TableHead scope="col">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.invites.map((invite) => (
-                <TableRow key={invite.code}>
-                  <TableCell className="font-mono text-sm tracking-wider">{grouped(invite.code)}</TableCell>
-                  <TableCell className="text-text-tertiary">{invite.note ?? ""}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {invite.uses}
-                    {invite.max_uses !== null ? ` / ${invite.max_uses}` : ""}
-                  </TableCell>
-                  <TableCell className="text-text-tertiary">{invite.expires_at ? new Date(invite.expires_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Never"}</TableCell>
-                  <TableCell>
-                    <Tag tone={TONES[invite.state].tone}>{TONES[invite.state].label}</Tag>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="secondary" aria-label={`Copy code ${grouped(invite.code)}`} onClick={() => void copy(invite.code)}>
-                        <Copy size={13} aria-hidden="true" />
-                        {copied === invite.code ? "Copied" : "Copy"}
-                      </Button>
-                      {invite.state === "active" && (
-                        <Button size="sm" variant="secondary" aria-label={`Revoke code ${grouped(invite.code)}`} onClick={() => admin.revoke.mutate(invite.code)}>
-                          Revoke
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Paged label="Code pages" items={data.invites}>
+            {(rows) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Code</TableHead>
+                    <TableHead scope="col">For</TableHead>
+                    <TableHead scope="col" className="text-right">Used</TableHead>
+                    <TableHead scope="col">Expires</TableHead>
+                    <TableHead scope="col">State</TableHead>
+                    <TableHead scope="col">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((invite) => (
+                    <TableRow key={invite.code}>
+                      <TableCell className="font-mono text-sm tracking-wider">{grouped(invite.code)}</TableCell>
+                      <TableCell className="text-text-tertiary">{invite.note ?? ""}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {invite.uses}
+                        {invite.max_uses !== null ? ` / ${invite.max_uses}` : ""}
+                      </TableCell>
+                      <TableCell className="text-text-tertiary">{invite.expires_at ? new Date(invite.expires_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Never"}</TableCell>
+                      <TableCell>
+                        <Tag tone={TONES[invite.state].tone}>{TONES[invite.state].label}</Tag>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="secondary" aria-label={`Copy code ${grouped(invite.code)}`} onClick={() => void copy(invite.code)}>
+                            <Copy size={13} aria-hidden="true" />
+                            {copied === invite.code ? "Copied" : "Copy"}
+                          </Button>
+                          {invite.state === "active" && (
+                            <Button size="sm" variant="secondary" aria-label={`Revoke code ${grouped(invite.code)}`} onClick={() => admin.revoke.mutate(invite.code)}>
+                              Revoke
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paged>
         )}
       </div>
     </Panel>

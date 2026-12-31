@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, EmptyState, ErrorState, LoadingState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@pufferblow/spines";
+import { Paged } from "../../components/ui/Paged";
 import { DELIVERY_STATUSES, type Delivery, type DeliveryStatus, inboxHost, useDeliveries } from "../../features/federation/deliveries";
 import { ago } from "../../features/health/format";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -22,12 +23,13 @@ function until(iso: string, now = Date.now()): string {
 export function DeliveriesPanel() {
   const [filter, setFilter] = useState<DeliveryStatus | null>(null);
   const { data, isPending, error, refetch } = useDeliveries(filter);
+  const sent = data ? (filter ? data.counts[filter] : DELIVERY_STATUSES.reduce((sum, status) => sum + data.counts[status], 0)) : 0;
 
   return (
     <section aria-label="Deliveries" className="flex min-w-0 flex-col gap-4 rounded-lg bg-background-secondary p-4">
       <div className="flex flex-col gap-1">
         <span className="pb-title text-base">Deliveries</span>
-        <span className="pb-meta text-xs">What this instance has sent to others, newest first. A failed send is retried for about three days.</span>
+        <span className="pb-meta text-xs">What this instance has sent to others, newest first. A failed send is retried for about three days.{data && data.deliveries.length < sent && ` Only the newest ${data.deliveries.length} are listed.`}</span>
       </div>
 
       {isPending ? (
@@ -60,24 +62,28 @@ export function DeliveriesPanel() {
               description={filter ? "No delivery has that status." : "Messages and follows sent to other instances show up here."}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">What</TableHead>
-                    <TableHead scope="col">To</TableHead>
-                    <TableHead scope="col">Status</TableHead>
-                    <TableHead scope="col">Tries</TableHead>
-                    <TableHead scope="col">Queued</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.deliveries.map((delivery, index) => (
-                    <DeliveryRow key={`${delivery.created_at} ${delivery.inbox_url} ${index}`} delivery={delivery} />
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <Paged label="Delivery pages" items={data.deliveries} of={filter ?? "all"}>
+              {(rows) => (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead scope="col">What</TableHead>
+                        <TableHead scope="col">To</TableHead>
+                        <TableHead scope="col">Status</TableHead>
+                        <TableHead scope="col">Tries</TableHead>
+                        <TableHead scope="col">Queued</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((delivery, index) => (
+                        <DeliveryRow key={`${delivery.created_at} ${delivery.inbox_url} ${index}`} delivery={delivery} />
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </Paged>
           )}
         </>
       )}

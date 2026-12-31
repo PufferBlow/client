@@ -50,7 +50,7 @@ const overview = (over: Partial<StorageOverview> = {}): StorageOverview => ({
   grace_hours: 24,
   ...over,
 });
-const page = (over: Partial<FilePage> = {}): FilePage => ({ files, total: 120, total_bytes: 500 * MB, page: 1, pages: 3, per_page: 50, ...over });
+const page = (over: Partial<FilePage> = {}): FilePage => ({ files, total: 120, total_bytes: 500 * MB, page: 1, pages: 6, per_page: 20, ...over });
 
 function open(me: object = owner, space: StorageOverview | Response = overview()) {
   const fetch = routeFetch({

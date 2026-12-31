@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button, EmptyState, ErrorState, Input, LoadingState, SpaceIcon, Textarea } from "@pufferblow/spines";
+import { Paged } from "../../components/ui/Paged";
 import { blockReasonLabel, type BlockWhy, type ImportResult, parseHostList, peerHost, usePeerAdmin, usePeers } from "../../features/federation/peers";
 import { ago } from "../../features/health/format";
 import { classifyAuthError } from "../../utils/authErrors";
@@ -78,24 +79,28 @@ export function BlocklistSection() {
         {blocked.length === 0 ? (
           <EmptyState title="Nobody is blocked" description="Blocked instances cannot send this one anything, and nothing is sent to them." />
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {blocked.map((p) => (
-              <li key={p.host} className="flex min-h-[50px] items-center gap-3 rounded-md px-2.5 hover:bg-surface-secondary">
-                <SpaceIcon id={p.host} name={p.host} size={34} />
-                <span className="flex min-w-0 flex-1 flex-col py-1.5">
-                  <span className="truncate text-sm font-semibold">{p.host}</span>
-                  {!!p.block_reasons?.length && (
-                    <span className="truncate text-xs text-text-tertiary" title={p.block_note ?? undefined}>
-                      {[p.block_reasons.map(blockReasonLabel).join(", "), p.blocked_at && ago(p.blocked_at), p.block_note].filter(Boolean).join(" · ")}
+          <Paged label="Blocked instance pages" items={blocked}>
+            {(rows) => (
+              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                {rows.map((p) => (
+                  <li key={p.host} className="flex min-h-[50px] items-center gap-3 rounded-md px-2.5 hover:bg-surface-secondary">
+                    <SpaceIcon id={p.host} name={p.host} size={34} />
+                    <span className="flex min-w-0 flex-1 flex-col py-1.5">
+                      <span className="truncate text-sm font-semibold">{p.host}</span>
+                      {!!p.block_reasons?.length && (
+                        <span className="truncate text-xs text-text-tertiary" title={p.block_note ?? undefined}>
+                          {[p.block_reasons.map(blockReasonLabel).join(", "), p.blocked_at && ago(p.blocked_at), p.block_note].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
-                <Button variant="ghost" size="sm" aria-label={`Unblock ${p.host}`} disabled={admin.setStatus.isPending} onClick={() => void attempt(admin.setStatus.mutateAsync({ host: p.host, status: "pending" }))}>
-                  Unblock
-                </Button>
-              </li>
-            ))}
-          </ul>
+                    <Button variant="ghost" size="sm" aria-label={`Unblock ${p.host}`} disabled={admin.setStatus.isPending} onClick={() => void attempt(admin.setStatus.mutateAsync({ host: p.host, status: "pending" }))}>
+                      Unblock
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Paged>
         )}
         <p className="pb-meta m-0 text-xs">Unblocking lets back in the members it cut off, and moves the instance to Pending: it is let in again if the mode is Open, and waits for you otherwise.</p>
       </section>

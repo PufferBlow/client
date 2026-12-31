@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Smile, Sticker } from "lucide-react";
+import { Paged } from "../../components/ui/Paged";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { Chip } from "../../components/settings/Pickers";
 import { FeedbackLine, type Feedback } from "../../components/settings/SettingsParts";
@@ -194,11 +195,15 @@ export function EmojiSection() {
       items.length === 0 ? (
         <EmptyState title={`No ${kind === "emoji" ? "custom emoji" : "stickers"} yet`} description="Add the first one above." />
       ) : (
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2 p-0">
-          {items.map((item) => (
-            <ItemCard key={item.sticker_id} item={item} />
-          ))}
-        </ul>
+        <Paged label="Catalog pages" items={items} of={kind}>
+          {(rows) => (
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2 p-0">
+              {rows.map((item) => (
+                <ItemCard key={item.sticker_id} item={item} />
+              ))}
+            </ul>
+          )}
+        </Paged>
       );
   }
 

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Check, Copy, Plus } from "lucide-react";
 import { Button, ErrorState, Input, Label, LoadingState, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@pufferblow/spines";
+import { Paged } from "../../components/ui/Paged";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine, SwitchRow } from "../../components/settings/SettingsParts";
 import { useSave } from "../../components/settings/useSave";
@@ -33,36 +34,40 @@ export function BotsSection() {
       ) : bots.length === 0 ? (
         <p className="pb-meta m-0 text-sm">No bots yet.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Name</TableHead>
-              <TableHead scope="col">May</TableHead>
-              <TableHead scope="col">Made</TableHead>
-              <TableHead scope="col">State</TableHead>
-              <TableHead scope="col">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {bots.map((bot) => (
-              <TableRow key={bot.bot_id}>
-                <TableCell className="font-semibold">{bot.name}</TableCell>
-                <TableCell className="text-text-tertiary">{mayDo(bot)}</TableCell>
-                <TableCell className="text-text-tertiary">{bot.created_at ? new Date(bot.created_at).toLocaleDateString([], { dateStyle: "medium" }) : ""}</TableCell>
-                <TableCell>{bot.revoked ? <Tag tone="red">Revoked</Tag> : <Tag tone={bot.enabled ? "green" : "neutral"}>{bot.enabled ? "Active" : "Off"}</Tag>}</TableCell>
-                <TableCell className="text-right">
-                  {!bot.revoked && (
-                    <Button size="sm" variant="secondary" aria-label={`Revoke ${bot.name}`} onClick={() => setRevoking(bot)}>
-                      Revoke
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Paged label="Bot pages" items={bots}>
+          {(rows) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Name</TableHead>
+                  <TableHead scope="col">May</TableHead>
+                  <TableHead scope="col">Made</TableHead>
+                  <TableHead scope="col">State</TableHead>
+                  <TableHead scope="col">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((bot) => (
+                  <TableRow key={bot.bot_id}>
+                    <TableCell className="font-semibold">{bot.name}</TableCell>
+                    <TableCell className="text-text-tertiary">{mayDo(bot)}</TableCell>
+                    <TableCell className="text-text-tertiary">{bot.created_at ? new Date(bot.created_at).toLocaleDateString([], { dateStyle: "medium" }) : ""}</TableCell>
+                    <TableCell>{bot.revoked ? <Tag tone="red">Revoked</Tag> : <Tag tone={bot.enabled ? "green" : "neutral"}>{bot.enabled ? "Active" : "Off"}</Tag>}</TableCell>
+                    <TableCell className="text-right">
+                      {!bot.revoked && (
+                        <Button size="sm" variant="secondary" aria-label={`Revoke ${bot.name}`} onClick={() => setRevoking(bot)}>
+                          Revoke
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Paged>
       )}
       {creating && <NewBotDialog onClose={() => setCreating(false)} />}
       {revoking && <RevokeDialog bot={revoking} onClose={() => setRevoking(null)} />}

@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, EmptyState, ErrorState, LoadingState } from "@pufferblow/spines";
 import { useAuditLog, type AuditFilters, type AuditLogEntry } from "../../../features/admin/auditLog";
 import { isAuditGroup } from "../../../features/admin/auditWords";
@@ -46,13 +47,35 @@ function byDay(entries: readonly AuditLogEntry[]): AuditLogEntry[][] {
 /** Who changed what, newest first, a day at a time. */
 export function AuditSection() {
   const { filters, change, clear } = useFilters();
-  const { entries, person, isPending, error, refetch, hasNextPage, isFetchingNextPage, isFetchNextPageError, isPlaceholderData, fetchNextPage } = useAuditLog(filters);
+  // Where each page after the first begins. Other filters are another list, which starts from its first page.
+  const [turned, setTurned] = useState<{ filters: AuditFilters; cursors: readonly number[] }>({ filters, cursors: [] });
+  const cursors = turned.filters === filters ? turned.cursors : [];
+  const { data, isPending, error, refetch, isPlaceholderData } = useAuditLog(filters, cursors.at(-1) ?? null);
+  const top = useRef<HTMLDivElement>(null);
   const filtered = Object.values(filters).some(Boolean);
+  const older = data?.next_cursor ?? null;
+
+  const turnTo = (next: readonly number[]) => {
+    setTurned({ filters, cursors: next });
+    top.current?.scrollIntoView?.({ block: "start" });
+  };
+  const newerButton = (
+    <Button size="sm" variant="secondary" disabled={cursors.length === 0} onClick={() => turnTo(cursors.slice(0, -1))}>
+      <ChevronLeft size={15} aria-hidden="true" />
+      Newer
+    </Button>
+  );
 
   let list: React.ReactNode;
   if (isPending) list = <LoadingState message="Loading the audit log…" shape="table" />;
-  else if (!entries || (error && !isFetchNextPageError)) list = <ErrorState title="Couldn't load the audit log" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />;
-  else if (entries.length === 0) {
+  else if (error || !data) {
+    list = (
+      <div className="flex flex-col items-center gap-4">
+        <ErrorState title="Couldn't load the audit log" message={classifyAuthError(error, "Try again.").message} onRetry={() => void refetch()} />
+        {cursors.length > 0 && newerButton}
+      </div>
+    );
+  } else if (data.entries.length === 0) {
     list = (
       <EmptyState
         title={filtered ? "Nothing matches" : "Nothing recorded yet"}
@@ -62,7 +85,7 @@ export function AuditSection() {
   } else {
     list = (
       <div className={isPlaceholderData ? "flex flex-col gap-7 opacity-60 transition-opacity" : "flex flex-col gap-7"} aria-busy={isPlaceholderData}>
-        {byDay(entries).map((day) => {
+        {byDay(data.entries).map((day) => {
           const label = dayLabel(day[0]!.created_at);
           return (
             <section key={dayKey(day[0]!.created_at)} aria-label={label} className="flex flex-col gap-3">
@@ -75,23 +98,28 @@ export function AuditSection() {
             </section>
           );
         })}
-        {hasNextPage ? (
-          <div className="flex flex-col items-center gap-2 pb-4">
-            {isFetchNextPageError && <p role="alert" className="pb-error m-0">Couldn't load older entries. Try again.</p>}
-            <Button variant="secondary" loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-              Show older
-            </Button>
-          </div>
-        ) : (
-          <p className="pb-meta m-0 pb-4 text-center">{filtered ? "That's everything that matches." : "That's the whole log."}</p>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+          <p role="status" className="pb-meta m-0">
+            {older === null ? (filtered ? "That's everything that matches." : "That's the whole log.") : `Page ${cursors.length + 1}`}
+          </p>
+          {(cursors.length > 0 || older !== null) && (
+            <nav aria-label="Audit log pages" className="flex gap-2">
+              {newerButton}
+              {/* While a page loads the one before stays up, and its cursor is not the next one's. */}
+              <Button size="sm" variant="secondary" disabled={older === null || isPlaceholderData} onClick={() => older !== null && turnTo([...cursors, older])}>
+                Older
+                <ChevronRight size={15} aria-hidden="true" />
+              </Button>
+            </nav>
+          )}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-7 pt-2">
-      <AuditFilterBar filters={filters} person={person} onChange={change} onClear={clear} />
+    <div ref={top} className="flex flex-1 scroll-mt-4 flex-col gap-7 pt-2">
+      <AuditFilterBar filters={filters} person={data?.person ?? null} onChange={change} onClear={clear} />
       {list}
     </div>
   );
