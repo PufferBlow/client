@@ -1,10 +1,11 @@
+import { personName } from "../../lib/personName";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { AtSign, Hash, Settings, Users } from "lucide-react";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, Dialog, DialogContent, DialogTitle } from "@pufferblow/spines";
 import { useChannels } from "../channels/hooks";
 import { hasText } from "../channels/types";
-import { peerHandle } from "../dms/api";
+import { conversationPath, peerHandle } from "../dms/api";
 import { useConversations, useOpenDirectMessage } from "../dms/hooks";
 import { useMyProfile, useUsers } from "../users/hooks";
 import { setSwitcherOpen, useSwitcherOpen } from "./switcherStore";
@@ -65,17 +66,16 @@ function Switcher() {
       })),
       ...(conversations ?? []).map((c) => ({
         id: `dm:${c.id}`,
-        label: c.peerUsername,
+        label: personName({ username: c.peerUsername, host: c.peerHost }, me?.origin_server),
         kind: "Direct message",
         icon: <AtSign size={16} />,
-        go: () =>
-          navigate(`/dashboard/dms/${encodeURIComponent(c.id)}?peer=${encodeURIComponent(peerHandle({ username: c.peerUsername, host: c.peerHost }, me?.origin_server))}`),
+        go: () => navigate(conversationPath(c, me?.origin_server)),
       })),
       ...(users ?? [])
         .filter((u) => u.user_id !== me?.user_id && !talking.has(u.user_id) && u.membership_status !== "kicked")
         .map((u) => ({
           id: `user:${u.user_id}`,
-          label: u.username,
+          label: personName({ username: u.username, host: u.origin_server }, me?.origin_server),
           kind: "Person",
           icon: <AtSign size={16} />,
           go: () => openDm.mutate(peerHandle({ username: u.username, host: u.origin_server ?? "" }, me?.origin_server)),

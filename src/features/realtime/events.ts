@@ -22,6 +22,10 @@ export type RealtimeEvent =
   | { kind: "pins"; channelId: string }
   | { kind: "notification" }
   | { kind: "join_requests" }
+  /** A friend request was sent, accepted, declined or withdrawn, or a friendship ended. `by` is who did it. */
+  | { kind: "friends"; change: string; by: string }
+  /** How long messages stay in a direct-message conversation was changed. */
+  | { kind: "dm_settings"; conversationId: string }
   /** A bot answered a slash command of ours, for us alone. */
   | { kind: "private_answer"; answer: PrivateAnswer }
   /** Someone is calling, or something happened on a call we are in (see `CallSignal`). */
@@ -81,6 +85,12 @@ export function toRealtimeEvent(frame: EventFrame): RealtimeEvent | null {
     case "join_request.created":
     case "join_request.decided":
       return { kind: "join_requests" };
+
+    case "friends.changed":
+      return { kind: "friends", change: str(data.change), by: str(data.by) };
+
+    case "dm.settings.updated":
+      return str(data.conversation_id) ? { kind: "dm_settings", conversationId: str(data.conversation_id) } : null;
 
     case "interaction.replied": {
       const answer = answerFrom(data);

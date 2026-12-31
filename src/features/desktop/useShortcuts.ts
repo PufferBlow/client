@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { groupChannels, useCategories } from "../channels/categories";
 import { useChannels, useMarkChannelRead, useUnreadCounts } from "../channels/hooks";
 import { hasText } from "../channels/types";
-import { peerHandle } from "../dms/api";
+import { conversationPath } from "../dms/api";
 import { useConversations } from "../dms/hooks";
 import { lastAppLocation } from "../navigation/lastAppLocation";
 import { userKeys } from "../users/hooks";
@@ -53,8 +53,7 @@ export function useShortcuts(): void {
         const next = neighbour(list, list.findIndex((c) => c.id === decodeURIComponent(conversationId ?? "")), by);
         if (!next) return;
         const myHost = queryClient.getQueryData<UserProfile>(userKeys.profile)?.origin_server;
-        const peer = peerHandle({ username: next.peerUsername, host: next.peerHost }, myHost);
-        navigate(`/dashboard/dms/${encodeURIComponent(next.id)}?peer=${encodeURIComponent(peer)}`);
+        navigate(conversationPath(next, myHost));
       }
     };
 

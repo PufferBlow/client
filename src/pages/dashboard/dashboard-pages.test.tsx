@@ -354,7 +354,8 @@ describe("FriendsView", () => {
     await u.click(screen.getByRole("tab", { name: /^All/ }));
     expect(await within(main()).findByText("linus")).toBeInTheDocument();
     expect(within(main()).getByText("@kiln.social")).toBeInTheDocument();
-    expect(within(main()).getByText("All friends — 3")).toBeInTheDocument();
+    expect(within(main()).getByText("Online — 2")).toBeInTheDocument();
+    expect(within(main()).getByText("Offline — 1")).toBeInTheDocument();
   });
 
   it("badges the Pending tab with the incoming request count", async () => {
@@ -394,15 +395,19 @@ describe("FriendsView", () => {
     });
   });
 
-  it("removes a friend by user id", async () => {
+  it("removes a friend from their menu, after asking", async () => {
     const fetchMock = friendsBackend({ "DELETE /api/v1/friends/u1": { removed: true } });
     const { user: u } = renderFriends();
 
-    await u.click(await screen.findByRole("button", { name: "Remove grace from friends" }));
+    await u.click(await screen.findByRole("button", { name: "More for grace" }));
+    await u.click(await screen.findByRole("menuitem", { name: "Remove friend" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove grace?" });
+    expect(requestLog(fetchMock)).not.toContain("DELETE /api/v1/friends/u1");
+    await u.click(within(dialog).getByRole("button", { name: "Remove friend" }));
     await waitFor(() => expect(requestLog(fetchMock)).toContain("DELETE /api/v1/friends/u1"));
   });
 
-  it("shows the request form only after Add friend, and puts it away again", async () => {
+  it("shows the request form only after Add friend, and a tab leaves it again", async () => {
     friendsBackend({});
     const { user: u } = renderFriends();
 
@@ -412,11 +417,7 @@ describe("FriendsView", () => {
 
     await u.click(screen.getByRole("button", { name: "Add friend" }));
     expect(screen.getByLabelText("Friend handle")).toHaveFocus();
-    await u.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByLabelText("Friend handle")).not.toBeInTheDocument();
-
-    await u.click(screen.getByRole("button", { name: "Add friend" }));
-    await u.keyboard("{Escape}");
+    await u.click(screen.getByRole("tab", { name: /^All/ }));
     expect(screen.queryByLabelText("Friend handle")).not.toBeInTheDocument();
   });
 
@@ -449,6 +450,48 @@ describe("FriendsView", () => {
     expect(JSON.parse(String(call[1]!.body))).toEqual({ target_username: "zed", target_origin_server: "kiln.social" });
   });
 
+  it("accepts instead of asking when they had already asked", async () => {
+    const fetchMock = friendsBackend({
+      "POST /api/v1/friends/requests": { friendship: { friendship_id: "f-u4", requester_id: "u4", status: "pending" } },
+      "POST /api/v1/friends/requests/f-u4/accept": { status_code: 200 },
+    });
+    const { user: u } = renderFriends();
+
+    await u.click(await screen.findByRole("button", { name: "Add friend" }));
+    await u.type(await screen.findByLabelText("Friend handle"), "ada2");
+    await u.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(await screen.findByText(/ada2 had already asked you/)).toBeInTheDocument();
+    expect(requestLog(fetchMock)).toContain("POST /api/v1/friends/requests/f-u4/accept");
+  });
+
+  it("offers people on this server who are not friends yet, and asks them by id", async () => {
+    const fetchMock = friendsBackend({
+      "GET /api/v1/users/list": { users: [user("me", "ada", "online"), user("u1", "grace", "online"), user("u7", "noor", "online")] },
+      "POST /api/v1/friends/requests": { status_code: 201 },
+    });
+    const { user: u } = renderFriends();
+
+    await u.click(await screen.findByRole("button", { name: "Add friend" }));
+    await u.click(await screen.findByRole("button", { name: "Add noor" }));
+    expect(screen.queryByRole("button", { name: "Add grace" })).not.toBeInTheDocument();
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([input, init]) => String(input).includes("/friends/requests") && init?.method === "POST");
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ target_user_id: "u7" });
+    });
+  });
+
+  it("blocks someone from their menu, after saying what it does", async () => {
+    const fetchMock = friendsBackend({ "POST /api/v1/friends/blocks": { status_code: 201 } });
+    const { user: u } = renderFriends();
+
+    await u.click(await screen.findByRole("button", { name: "More for grace" }));
+    await u.click(await screen.findByRole("menuitem", { name: "Block" }));
+    const dialog = await screen.findByRole("dialog", { name: "Block grace?" });
+    await u.click(within(dialog).getByRole("button", { name: "Block" }));
+    await waitFor(() => expect(requestLog(fetchMock)).toContain("POST /api/v1/friends/blocks"));
+  });
+
   it("shows why a request failed", async () => {
     friendsBackend({ "POST /api/v1/friends/requests": jsonResponse({ error_code: "friends.not_found", message: "No such user.", user_message: "No such user." }, 404) });
     const { user: u } = renderFriends();
@@ -468,7 +511,7 @@ describe("FriendsView", () => {
     await u.click(await screen.findByRole("tab", { name: "Blocked" }));
     expect(await screen.findByText("@bad.example")).toBeInTheDocument();
 
-    await u.click(screen.getByRole("button", { name: "Unblock" }));
+    await u.click(screen.getByRole("button", { name: "Unblock troll" }));
     await waitFor(() => expect(requestLog(fetchMock)).toContain("DELETE /api/v1/friends/blocks/u9"));
   });
 
@@ -480,9 +523,9 @@ describe("FriendsView", () => {
     });
     const { user: u } = renderFriends();
 
-    expect(await screen.findByText("Nobody is online right now.")).toBeInTheDocument();
+    expect(await screen.findByText("No friends yet")).toBeInTheDocument();
     await u.click(screen.getByRole("tab", { name: /Pending/ }));
-    expect(await screen.findByText("No pending requests.")).toBeInTheDocument();
+    expect(await screen.findByText("No pending requests")).toBeInTheDocument();
     await u.click(screen.getByRole("tab", { name: "Blocked" }));
     expect(await screen.findByText(/haven.t blocked anyone/i)).toBeInTheDocument();
   });

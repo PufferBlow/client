@@ -1,9 +1,10 @@
+import { personName } from "../../lib/personName";
 import { Button, LoadingState } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { AtSign, Check, MessageCircle, Reply, ShieldAlert, UserPlus, X } from "lucide-react";
 import { useChannels } from "../../features/channels/hooks";
-import { peerHandle, type Conversation } from "../../features/dms/api";
+import { conversationPath, type Conversation } from "../../features/dms/api";
 import { useConversations } from "../../features/dms/hooks";
 import { markDmRead, useDmUnread } from "../../features/dms/unread";
 import { useAcceptFriendRequest, useFriendRequests, useRemoveFriendRequest } from "../../features/friends/hooks";
@@ -16,7 +17,6 @@ import { useInboxOptions } from "../../features/notifications/inboxOptions";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { nameColour } from "../../features/users/nameColour";
 import type { UserProfile } from "../../features/users/types";
-import { shownName } from "../../lib/deletedAccount";
 import { showToast } from "../../lib/toast";
 import { classifyAuthError } from "../../utils/authErrors";
 import { ActorAvatar, IconButton, InboxEmpty, MessageText, rowActions, rowButton, SectionLabel } from "./parts";
@@ -46,19 +46,20 @@ function RequestRow({ person, home }: { person: Friend; home: string | undefined
   const accept = useAcceptFriendRequest();
   const decline = useRemoveFriendRequest();
   const busy = accept.isPending || decline.isPending;
+  const name = personName(person, home);
   const failed = (message: string) => ({ onError: (error: Error) => showToast(classifyAuthError(error, message).message, "error") });
   return (
     <li className="flex items-center gap-3 px-2.5 py-2">
-      <ActorAvatar name={person.username} src={person.avatarUrl} seed={person.userId} glyph={<UserPlus size={11} strokeWidth={2.5} />} />
+      <ActorAvatar name={name} src={person.avatarUrl} seed={person.userId} glyph={<UserPlus size={11} strokeWidth={2.5} />} />
       <div className="min-w-0 flex-1 leading-snug">
-        <div className="truncate text-sm font-semibold">{person.username}</div>
+        <div className="truncate text-sm font-semibold">{name}</div>
         <div className="pb-meta truncate">{person.host && person.host !== home ? `@${person.host}` : "Wants to be friends"}</div>
       </div>
-      <Button variant="ghost" size="sm" aria-label={`Decline ${person.username}`} disabled={busy} onClick={() => decline.mutate(person.friendshipId, failed("Couldn't decline the request."))}>
+      <Button variant="ghost" size="sm" aria-label={`Decline ${name}`} disabled={busy} onClick={() => decline.mutate(person.friendshipId, failed("Couldn't decline the request."))}>
         <X size={14} aria-hidden="true" />
         Decline
       </Button>
-      <Button size="sm" aria-label={`Accept ${person.username}`} disabled={busy} onClick={() => accept.mutate(person.friendshipId, failed("Couldn't accept the request."))}>
+      <Button size="sm" aria-label={`Accept ${name}`} disabled={busy} onClick={() => accept.mutate(person.friendshipId, failed("Couldn't accept the request."))}>
         <Check size={14} aria-hidden="true" />
         Accept
       </Button>
@@ -66,9 +67,9 @@ function RequestRow({ person, home }: { person: Friend; home: string | undefined
   );
 }
 
-function PingRow({ ping, actor, channelName, previews, onOpen }: { ping: AppNotification; actor: UserProfile | undefined; channelName: string | undefined; previews: boolean; onOpen: () => void }) {
+function PingRow({ ping, actor, home, channelName, previews, onOpen }: { ping: AppNotification; actor: UserProfile | undefined; home: string | undefined; channelName: string | undefined; previews: boolean; onOpen: () => void }) {
   const markRead = useMarkNotificationRead();
-  const name = actor ? shownName(actor.username) : "Someone";
+  const name = actor ? personName({ username: actor.username, host: actor.origin_server }, home) : "Someone";
   const colour = actor && nameColour(actor);
   const reply = ping.type === "reply";
   const Glyph = reply ? Reply : AtSign;
@@ -122,8 +123,8 @@ function NoticeRow({ notice, actorName, onOpen }: { notice: AppNotification; act
   );
 }
 
-function DmRow({ conversation, count, person, previews, onOpen, onRead }: { conversation: Conversation; count: number; person: UserProfile | undefined; previews: boolean; onOpen: () => void; onRead: () => void }) {
-  const name = shownName(conversation.peerUsername);
+function DmRow({ conversation, home, count, person, previews, onOpen, onRead }: { conversation: Conversation; home: string | undefined; count: number; person: UserProfile | undefined; previews: boolean; onOpen: () => void; onRead: () => void }) {
+  const name = personName({ username: conversation.peerUsername, host: conversation.peerHost }, home);
   return (
     <li className="group/row relative">
       <Button variant="plain" type="button" onClick={onOpen} className={rowButton}>
@@ -178,6 +179,7 @@ export function ForYou({ onNavigate }: { onNavigate: () => void }) {
       key={ping.id}
       ping={ping}
       actor={ping.actorUserId ? people.get(ping.actorUserId) : undefined}
+      home={me?.origin_server}
       channelName={channels?.find((c) => c.channel_id === ping.channelId)?.channel_name}
       previews={options.previews}
       onOpen={() => {
@@ -202,12 +204,12 @@ export function ForYou({ onNavigate }: { onNavigate: () => void }) {
           <DmRow
             key={conversation.id}
             conversation={conversation}
+            home={me?.origin_server}
             count={count}
             person={people.get(conversation.peerUserId)}
             previews={options.previews}
             onOpen={() => {
-              const peer = peerHandle({ username: conversation.peerUsername, host: conversation.peerHost }, me?.origin_server);
-              navigate(`/dashboard/dms/${encodeURIComponent(conversation.id)}?peer=${encodeURIComponent(peer)}`);
+              navigate(conversationPath(conversation, me?.origin_server));
               onNavigate();
             }}
             onRead={() => me && markDmRead(me.user_id, conversation.id)}

@@ -1,6 +1,6 @@
 import { authed } from "../../services/authed";
 import { asPresence } from "../members/presence";
-import type { BlockedUser, Friend, FriendRequests } from "./types";
+import type { BlockedUser, Friend, FriendRequests, RequestOutcome } from "./types";
 
 const FRIENDS = "/api/v1/friends";
 
@@ -11,6 +11,7 @@ interface WireFriend {
   other_origin_server?: string;
   other_avatar_url?: string | null;
   other_status?: string;
+  created_at?: string | null;
 }
 
 interface WireBlock {
@@ -27,6 +28,7 @@ const toFriend = (w: WireFriend): Friend => ({
   host: w.other_origin_server ?? "",
   avatarUrl: w.other_avatar_url ?? null,
   status: asPresence(w.other_status),
+  since: w.created_at ?? null,
 });
 
 export async function listFriends(): Promise<Friend[]> {
@@ -39,12 +41,27 @@ export async function listFriendRequests(): Promise<FriendRequests> {
   return { incoming: (res.incoming ?? []).map(toFriend), outgoing: (res.outgoing ?? []).map(toFriend) };
 }
 
-/** `name` or `name@instance`. Without an instance the request targets this instance. */
-export async function sendFriendRequest(handle: string): Promise<void> {
-  const [username, host] = handle.trim().replace(/^@/, "").split("@");
-  await authed.query("POST", `${FRIENDS}/requests`, {
-    json: { target_username: username, ...(host ? { target_origin_server: host } : {}) },
-  });
+/** Who to ask: someone this server knows, or a handle (`name`, or `name@server` for someone elsewhere). */
+export type RequestTarget = { userId: string } | { handle: string };
+
+/**
+ * Asks someone to be friends. The server answers with whatever there already is between the two of you, so when they
+ * had asked first, that request is accepted instead of leaving both waiting.
+ */
+export async function sendFriendRequest(target: RequestTarget, myId: string | undefined): Promise<RequestOutcome> {
+  let json: Record<string, string>;
+  if ("userId" in target) json = { target_user_id: target.userId };
+  else {
+    const [username = "", host] = target.handle.trim().replace(/^@/, "").split("@");
+    json = { target_username: username, ...(host ? { target_origin_server: host } : {}) };
+  }
+  const { friendship } = await authed.query<{ friendship?: { friendship_id: string; requester_id: string; status: string } }>("POST", `${FRIENDS}/requests`, { json });
+  if (friendship?.status === "accepted") return "already";
+  if (friendship && myId && friendship.requester_id !== myId) {
+    await acceptFriendRequest(friendship.friendship_id);
+    return "accepted";
+  }
+  return "sent";
 }
 
 export const acceptFriendRequest = (friendshipId: string) =>
@@ -66,6 +83,10 @@ export async function listBlocks(): Promise<BlockedUser[]> {
     avatarUrl: b.blocked_avatar_url ?? null,
   }));
 }
+
+/** Stops their friend requests and calls, and hides your profile from them. A request of theirs that is waiting goes. */
+export const blockUser = (userId: string) =>
+  authed.query("POST", `${FRIENDS}/blocks`, { json: { target_user_id: userId } }).then(() => undefined);
 
 export const unblockUser = (userId: string) =>
   authed.query("DELETE", `${FRIENDS}/blocks/${encodeURIComponent(userId)}`).then(() => undefined);

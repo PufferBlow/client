@@ -1,3 +1,4 @@
+import { personName } from "../../lib/personName";
 import { lookOf, type ProfileSettings, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { groupByRole } from "../../features/members/groups";
@@ -21,6 +22,7 @@ export function MemberFace({ member, home, draft, avatarSrc }: { member: UserPro
   // Local people show no host; remote ones always do. It goes under the name, which needs the whole row to be readable.
   const remoteHost = home && member.origin_server && member.origin_server !== home ? member.origin_server : undefined;
   // The dot on the avatar already says who is online, so only what it cannot say is written out.
+  const name = personName({ username: member.username, host: member.origin_server }, home);
   const detail = [member.custom_status, remoteHost && `@${remoteHost}`].filter(Boolean).join(" · ");
 
   return (
@@ -34,7 +36,7 @@ export function MemberFace({ member, home, draft, avatarSrc }: { member: UserPro
           style={{ background: look.nameplate, maskImage: "linear-gradient(90deg, transparent 25%, black)", WebkitMaskImage: "linear-gradient(90deg, transparent 25%, black)" }}
         />
       )}
-      <Avatar name={member.username} src={member.avatar_url} resolvedSrc={avatarSrc} seed={member.user_id} size={32} presence={member.status} frame={look.ringSmall} />
+      <Avatar name={name} src={member.avatar_url} resolvedSrc={avatarSrc} seed={member.user_id} size={32} presence={member.status} frame={look.ringSmall} />
       <span className="block min-w-0 leading-tight">
         <span className="flex items-center gap-1.5">
           <span
@@ -45,7 +47,7 @@ export function MemberFace({ member, home, draft, avatarSrc }: { member: UserPro
               ...(!offline && look.namePaint),
             }}
           >
-            {member.username}
+            {name}
           </span>
           {badge && <RoleBadge badge={badge.badge} size={20} label={badge.name} />}
         </span>
@@ -68,7 +70,7 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
       <Button
         variant="plain"
         type="button"
-        aria-label={`View ${member.username}'s profile`}
+        aria-label={`View ${personName({ username: member.username, host: member.origin_server }, home)}'s profile`}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           profileCard.open(member.user_id, { x: rect.left - 316, y: rect.top });

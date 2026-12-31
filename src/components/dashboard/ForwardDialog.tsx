@@ -1,3 +1,4 @@
+import { elsewhere, personName } from "../../lib/personName";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Hash, Lock, Search, Send, X } from "lucide-react";
 import { Button, Command, CommandInput, CommandItem, CommandList, Dialog, DialogContent, DialogTitle, Input, LoadingState } from "@pufferblow/spines";
@@ -68,13 +69,14 @@ export function ForwardDialog({ message, onClose, onForwarded }: { message: Mess
     const talking = new Set<string>();
     const person = (section: Section, p: { id: string; username: string; host: string; avatarUrl: string | null }): Destination => {
       const peer = peerHandle({ username: p.username, host: p.host }, me?.origin_server);
+      const shown = personName(p, me?.origin_server);
       return {
         id: `dm:${peer}`,
         section,
-        name: p.username,
-        label: p.username,
-        detail: peer.includes("@") ? `@${p.host}` : undefined,
-        icon: <Avatar name={p.username} src={p.avatarUrl} seed={p.id} size={28} />,
+        name: shown,
+        label: shown,
+        detail: elsewhere(p.host, me?.origin_server) ?? undefined,
+        icon: <Avatar name={shown} src={p.avatarUrl} seed={p.id} size={28} />,
         target: { peer },
       };
     };

@@ -9,7 +9,12 @@ export interface Friend {
   host: string;
   avatarUrl: string | null;
   status: PresenceStatus;
+  /** When the request was sent, or null from a server that does not say. */
+  since: string | null;
 }
+
+/** What came of asking: sent, or it turned out they had asked first or were a friend already. */
+export type RequestOutcome = "sent" | "accepted" | "already";
 
 export interface FriendRequests {
   incoming: Friend[];
