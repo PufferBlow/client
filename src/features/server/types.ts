@@ -19,6 +19,8 @@ export interface ServerInfo {
   is_private: boolean;
   /** Who may join: anyone, with an invitation code, or by asking and being approved. Older servers do not say (anyone). */
   join_mode?: JoinMode;
+  /** Signing up needs an email address, and a forgotten password can be reset by email. */
+  sends_email?: boolean;
   max_message_length: number | null;
   /** For all attachments of one message together, in MB. */
   max_total_attachment_size: number | null;

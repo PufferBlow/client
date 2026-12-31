@@ -72,6 +72,8 @@ const WORDS: Record<string, Words> = {
       typeof details.home === "string" ? `joined from ${details.home}` : "joined the server",
   },
   account_deleted: { group: "people", says: "deleted their account", harsh: true },
+  account_recovered: { group: "people", says: "set a new password with a code" },
+  password_reset_code_issued: { group: "people", says: "made a password reset code for {target}" },
   user_report_submitted: { group: "people", says: "reported {target}" },
   message_report_submitted: {
     group: "people",

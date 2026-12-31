@@ -13,6 +13,7 @@ import { isServerOwner } from "../../../features/users/roles";
 import { classifyAuthError } from "../../../utils/authErrors";
 import { actionsFor, type MemberAction } from "./actions";
 import { ModerationDialog, RolesDialog } from "./MemberDialogs";
+import { ResetCodeDialog } from "./ResetCodeDialog";
 import { MemberRow } from "./MemberRow";
 
 const TABS: readonly { id: MemberState; label: string; empty: string }[] = [
@@ -204,7 +205,8 @@ export function MembersSection() {
       {action?.kind === "roles" && (
         <RolesDialog member={action.member} mayGive={(r) => owner || r.privileges_ids.every((id) => mine.includes(id))} onClose={() => setAction(null)} />
       )}
-      {action && action.kind !== "roles" && <ModerationDialog action={action} onClose={() => setAction(null)} />}
+      {action?.kind === "reset-code" && <ResetCodeDialog member={action.member} onClose={() => setAction(null)} />}
+      {action && action.kind !== "roles" && action.kind !== "reset-code" && <ModerationDialog action={{ ...action, kind: action.kind }} onClose={() => setAction(null)} />}
     </>
   );
 }

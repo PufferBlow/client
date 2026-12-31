@@ -11,7 +11,7 @@ import { OWNER_ROLE_ID } from "../../../features/users/roles";
 import { showToast } from "../../../lib/toast";
 import { classifyAuthError } from "../../../utils/authErrors";
 import { RoleMark } from "../roles/parts";
-import type { MemberAction } from "./actions";
+import type { MemberAction, MemberActionKind } from "./actions";
 
 export interface RolesDialogProps {
   member: Member;
@@ -93,7 +93,10 @@ export function RolesDialog({ member, mayGive, onClose }: RolesDialogProps) {
   );
 }
 
-export function ModerationDialog({ action, onClose }: { action: MemberAction; onClose: () => void }) {
+/** What only asks to be confirmed, with a reason or a length; the others have a dialog of their own. */
+type ModerationAction = MemberAction & { kind: Exclude<MemberActionKind, "roles" | "reset-code"> };
+
+export function ModerationDialog({ action, onClose }: { action: ModerationAction; onClose: () => void }) {
   const admin = useModerationAdmin();
   const { member, kind } = action;
   const { run, loading, feedback } = useSave("");
@@ -107,7 +110,6 @@ export function ModerationDialog({ action, onClose }: { action: MemberAction; on
     "clear-timeout": `${member.username}'s timeout has ended.`,
     kick: `${member.username} was removed from the server.`,
     reinstate: `${member.username} can come back in.`,
-    roles: "",
   } as const;
 
   const confirm = async () => {
@@ -135,7 +137,6 @@ export function ModerationDialog({ action, onClose }: { action: MemberAction; on
     "clear-timeout": "End timeout for",
     kick: "Remove",
     reinstate: "Let back in",
-    roles: "",
   } as const;
   const asksWhy = kind === "timeout" || kind === "ban" || kind === "kick";
 

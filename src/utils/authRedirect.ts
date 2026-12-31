@@ -1,5 +1,5 @@
 const DEFAULT_POST_AUTH_REDIRECT = "/dashboard";
-const AUTH_ROUTES = new Set(["/login", "/signup"]);
+const AUTH_ROUTES = new Set(["/login", "/signup", "/recover"]);
 const BASE = "https://pufferblow.local";
 
 /** Only same-origin absolute paths are allowed; anything else is rejected. */
@@ -31,8 +31,8 @@ export function buildAuthRedirectPath(pathname: string, search = "", hash = ""):
   return `/login?${new URLSearchParams({ redirect: target })}`;
 }
 
-/** Link between /login and /signup that keeps the pending redirect. */
-export function buildSiblingAuthLink(authPath: "/login" | "/signup", target: string | null | undefined, adding = false): string {
+/** Link between the signed-out screens that keeps the pending redirect. */
+export function buildSiblingAuthLink(authPath: "/login" | "/signup" | "/recover", target: string | null | undefined, adding = false): string {
   const normalized = normalizeRedirectPath(target);
   const query = new URLSearchParams();
   if (adding) query.set("add", "1");
