@@ -92,3 +92,10 @@ export function getApiUrl(instance: InstanceConfig): string {
 export function getWebSocketUrl(instance: InstanceConfig): string {
   return instance.origin.replace(/^http/, "ws");
 }
+
+/** The instance in use, where there has to be one (any signed-in screen). */
+export function requireInstance(): InstanceConfig {
+  const instance = getStoredInstance();
+  if (!instance) throw new Error("No instance is chosen.");
+  return instance;
+}

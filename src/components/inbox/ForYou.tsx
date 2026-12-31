@@ -1,7 +1,7 @@
 import { Button, LoadingState } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
-import { AtSign, Check, MessageCircle, Reply, UserPlus, X } from "lucide-react";
+import { AtSign, Check, MessageCircle, Reply, ShieldAlert, UserPlus, X } from "lucide-react";
 import { useChannels } from "../../features/channels/hooks";
 import { peerHandle, type Conversation } from "../../features/dms/api";
 import { useConversations } from "../../features/dms/hooks";
@@ -11,6 +11,7 @@ import type { Friend } from "../../features/friends/types";
 import type { LinkedMessage } from "../../features/messages/linkedMessage";
 import type { AppNotification } from "../../features/notifications/api";
 import { PING_TYPES, useMarkNotificationRead, useNotifications } from "../../features/notifications/hooks";
+import { ACCOUNT_NOTICES } from "../../features/notifications/notices";
 import { useInboxOptions } from "../../features/notifications/inboxOptions";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { nameColour } from "../../features/users/nameColour";
@@ -97,6 +98,30 @@ function PingRow({ ping, actor, channelName, previews, onOpen }: { ping: AppNoti
   );
 }
 
+/** Something that happened to your own account. It opens the security settings, where the codes are. */
+function NoticeRow({ notice, actorName, onOpen }: { notice: AppNotification; actorName: string; onOpen: () => void }) {
+  const words = ACCOUNT_NOTICES[notice.type]!;
+  return (
+    <li>
+      <Button variant="plain" type="button" onClick={onOpen} className={rowButton}>
+        <span aria-hidden="true" className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-warning/15 text-warning">
+          <ShieldAlert size={18} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="text-sm font-semibold text-text">{words.says(actorName)}</span>
+            <span className="pb-timestamp ml-auto flex shrink-0 items-center gap-1.5">
+              {formatWhen(notice.createdAt)}
+              {!notice.read && <span aria-label="Unread" role="img" className="size-2 rounded-full bg-text" />}
+            </span>
+          </span>
+          <span className="block text-sm leading-snug text-text-tertiary">{words.more}</span>
+        </span>
+      </Button>
+    </li>
+  );
+}
+
 function DmRow({ conversation, count, person, previews, onOpen, onRead }: { conversation: Conversation; count: number; person: UserProfile | undefined; previews: boolean; onOpen: () => void; onRead: () => void }) {
   const name = shownName(conversation.peerUsername);
   return (
@@ -132,10 +157,23 @@ export function ForYou({ onNavigate }: { onNavigate: () => void }) {
   const people = useMemo(() => new Map((users ?? []).map((u) => [u.user_id, u] as const)), [users]);
 
   const incoming = requests?.incoming ?? [];
-  const pings = (notifications ?? []).filter((n) => PING_TYPES.has(n.type));
+  const pings = (notifications ?? []).filter((n) => PING_TYPES.has(n.type) || n.type in ACCOUNT_NOTICES);
   const earlier = options.earlier ? pings.filter((n) => n.read) : [];
 
-  const pingRow = (ping: AppNotification) => (
+  const pingRow = (ping: AppNotification) => (ping.type in ACCOUNT_NOTICES ? noticeRow(ping) : mentionRow(ping));
+  const noticeRow = (notice: AppNotification) => (
+    <NoticeRow
+      key={notice.id}
+      notice={notice}
+      actorName={(notice.actorUserId && people.get(notice.actorUserId)?.username) || "The server's owner"}
+      onOpen={() => {
+        if (!notice.read) markRead.mutate(notice.id);
+        navigate("/settings/security");
+        onNavigate();
+      }}
+    />
+  );
+  const mentionRow = (ping: AppNotification) => (
     <PingRow
       key={ping.id}
       ping={ping}

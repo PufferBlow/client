@@ -242,7 +242,7 @@ async function startSession(tokens: AuthTokens | null, remember: boolean, instan
 }
 
 export async function login({ username, password, instance, remember }: Credentials): Promise<AuthTokens> {
-  log.info(`signing in as ${username} on ${instance.origin}`);
+  log.info(`signing in on ${instance.origin}`);
   const url = `${getApiUrl(instance)}/api/v1/users/signin`;
   let tokens: AuthTokens;
   try {
@@ -254,23 +254,44 @@ export async function login({ username, password, instance, remember }: Credenti
     log.warn("this instance only accepts sign-in in the URL; update it to keep passwords out of its logs");
     tokens = await api.get<AuthTokens>(url, { query: { username, password } });
   }
-  log.info(`signed in as ${username}`);
-  return startSession(tokens, remember, instance, username);
+  log.info("signed in");
+  return startSession(tokens, remember, instance, await nameOf(username, tokens, instance));
 }
 
-/** A server that approves new people answers a sign-up with this instead of a session: the account waits. */
-export interface SignupPending {
-  status: "pending";
-  message: string;
+/** Accounts are kept under their name, so someone who signed in with an email address is asked for by it. */
+async function nameOf(typed: string, tokens: AuthTokens, instance: InstanceConfig): Promise<string> {
+  if (!typed.includes("@") || !tokens?.auth_token) return typed;
+  const { user_data } = await api.post<{ user_data?: { username?: string } }>(`${getApiUrl(instance)}/api/v1/users/profile`, { json: { auth_token: tokens.auth_token } });
+  return user_data?.username ?? typed;
 }
 
-export async function signup({ username, password, instance, remember, inviteCode, message }: Credentials & { inviteCode?: string; message?: string }): Promise<AuthTokens | SignupPending> {
+/** What a sign-up came to. The codes are shown this once; a server from before they existed sends none. */
+export type SignupOutcome = (
+  /** In, with a session. */
+  | { status: "joined" }
+  /** A moderator has to approve the account first. */
+  | { status: "pending"; message: string }
+  /** The code sent to the address has to be entered before signing in. */
+  | { status: "verify_email" }
+) & { recoveryCodes: string[] };
+
+export interface SignupDetails extends Credentials {
+  inviteCode?: string;
+  message?: string;
+  /** Needed by servers that send email. */
+  email?: string;
+}
+
+export async function signup({ username, password, instance, remember, inviteCode, message, email }: SignupDetails): Promise<SignupOutcome> {
   log.info(`signing up as ${username} on ${instance.origin}`);
-  const answer = await api.post<AuthTokens | SignupPending>(`${getApiUrl(instance)}/api/v1/users/signup`, {
-    json: { username, password, invite_code: inviteCode?.trim() || undefined, message: message?.trim() || undefined },
+  const answer = await api.post<Partial<AuthTokens> & { status?: string; message?: string; recovery_codes?: string[] }>(`${getApiUrl(instance)}/api/v1/users/signup`, {
+    json: { username, password, invite_code: inviteCode?.trim() || undefined, message: message?.trim() || undefined, email: email?.trim() || undefined },
   });
-  if ("status" in answer && answer.status === "pending") return answer;
-  return startSession(answer as AuthTokens, remember, instance, username);
+  const recoveryCodes = answer?.recovery_codes ?? [];
+  if (answer?.status === "pending") return { status: "pending", message: answer.message ?? "", recoveryCodes };
+  if (answer?.status === "verify_email") return { status: "verify_email", recoveryCodes };
+  await startSession(answer as AuthTokens, remember, instance, username);
+  return { status: "joined", recoveryCodes };
 }
 
 /**

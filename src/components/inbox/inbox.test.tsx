@@ -109,6 +109,18 @@ beforeEach(() => {
   for (const spy of [acceptRequest, declineRequest, refetchRequests, markChannelRead, markAllChannelsRead, markNotificationRead, markAllNotificationsRead, muteChannel, markDm]) spy.mockReset();
 });
 
+describe("notices about your account", () => {
+  it("says who made a reset code and opens the security settings", async () => {
+    state.notifications = [mention({ id: "n5", type: "password_reset_issued", channelId: null, messageId: null })];
+    const user = userEvent.setup();
+    renderInbox();
+    await user.click(screen.getByRole("button", { name: "Inbox, 1 unread" }));
+    await user.click(screen.getByRole("button", { name: /grace made a password reset code for you/ }));
+    expect(markNotificationRead).toHaveBeenCalledWith("n5");
+    expect(screen.getByTestId("where")).toHaveTextContent("/settings/security");
+  });
+});
+
 describe("inbox button", () => {
   it("counts unread replies, pings and DMs in the red badge, but not channels that only have new messages", () => {
     state.notifications = [mention(), mention({ id: "n2", type: "reply" }), mention({ id: "n3", read: true })];

@@ -7,6 +7,7 @@ import { AuthLayout } from "./layouts/AuthLayout";
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { AccountPickerPage } from "./pages/auth/AccountPickerPage";
 import { LoginPage } from "./pages/auth/LoginPage";
+import { RecoverPage } from "./pages/auth/RecoverPage";
 import { SignupPage } from "./pages/auth/SignupPage";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage, RouteErrorPage } from "./pages/NotFoundPage";
@@ -37,6 +38,11 @@ export const router = createBrowserRouter([
         path: "signup",
         element: <AuthLayout />,
         children: [{ index: true, element: <SignupPage /> }],
+      },
+      {
+        path: "recover",
+        element: <AuthLayout />,
+        children: [{ index: true, element: <RecoverPage /> }],
       },
       // One shell for every signed-in screen: moving between them keeps the connection, a call, and what is loaded.
       {

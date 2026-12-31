@@ -10,6 +10,7 @@ import { signOutActiveAccount } from "../../services/accounts";
 import { isSessionRemembered } from "../../services/auth";
 import { deleteAccount, resetSessionTokens } from "../../features/users/api";
 import { useMyProfile } from "../../features/users/hooks";
+import { RecoveryCodesCard } from "./RecoveryCodesCard";
 import { listIdentityKeys, removeIdentityKey } from "../../features/calls/api";
 import { classifyAuthError } from "../../utils/authErrors";
 
@@ -226,6 +227,7 @@ function CallKeysCard() {
 export function SecuritySection() {
   return (
     <>
+      <RecoveryCodesCard />
       <CallKeysCard />
       <ResetTokensCard />
       <SignOutCard />

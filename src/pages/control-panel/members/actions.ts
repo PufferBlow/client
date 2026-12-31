@@ -2,7 +2,7 @@ import type { Member } from "../../../features/admin/members";
 import { isServerOwner } from "../../../features/users/roles";
 import type { UserProfile } from "../../../features/users/types";
 
-export type MemberActionKind = "roles" | "timeout" | "ban" | "unban" | "clear-timeout" | "kick" | "reinstate";
+export type MemberActionKind = "roles" | "timeout" | "ban" | "unban" | "clear-timeout" | "kick" | "reinstate" | "reset-code";
 
 export interface MemberAction {
   kind: MemberActionKind;
@@ -17,6 +17,7 @@ export const ACTION_LABELS: Record<MemberActionKind, string> = {
   reinstate: "Let back in…",
   ban: "Ban…",
   unban: "Unban…",
+  "reset-code": "Make a password reset code…",
 };
 
 /** Holding any of these makes someone staff: only the owner removes them (`STAFF_PRIVILEGES` on the instance). */
@@ -38,6 +39,8 @@ export function actionsFor(member: Member, viewer: UserProfile | undefined): Mem
   if (status === "active" && !banned && may("manage_server_privileges")) actions.push("roles");
   if (self) return actions;
   if (status === "active" && !banned && may("mute_users")) actions.push(timedOut ? "clear-timeout" : "timeout");
+  // Someone who joined from another server has no password here, and the owner resets their own on the server itself.
+  if (owner && status === "active" && !banned && member.origin_server === viewer.origin_server) actions.push("reset-code");
   if (status === "active" && !banned && may("kick_users") && (owner || !isStaff(member))) actions.push("kick");
   if (status === "kicked" && !banned && may("kick_users")) actions.push("reinstate");
   if (may("ban_users")) actions.push(banned ? "unban" : "ban");
