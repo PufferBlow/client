@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useHandleInstance } from "../../features/instance/useHandleInstance";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AtSign } from "lucide-react";
 import { Button } from "@pufferblow/spines";
 import { AuthField, FoundBadge, Notice, PasswordField, Switch } from "../../components/auth/AuthFields";
+import { VerifyEmailStep } from "../../components/auth/VerifyEmailStep";
 import { login } from "../../services/auth";
+import type { InstanceConfig } from "../../services/types";
 import { classifyAuthError } from "../../utils/authErrors";
 import { resolveHandle } from "../../utils/authForm";
 import { lastAppLocation } from "../../features/navigation/lastAppLocation";
@@ -22,13 +24,23 @@ export function LoginPage() {
   const redirect = params.get("redirect");
   const adding = params.has("add");
 
-  const [handle, setHandle] = useState("");
+  // Left by the recovery screen: whose password was just changed.
+  const recovered = (useLocation().state as { recovered?: string } | null)?.recovered;
+  const [handle, setHandle] = useState(recovered ?? "");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
+  const [unverified, setUnverified] = useState<{ username: string; instance: InstanceConfig } | null>(null);
 
   const { preview, probe } = useHandleInstance(handle);
+
+  const signIn = async (username: string, instance: InstanceConfig) => {
+    await login({ username, password, instance, remember });
+    // Adding an account swaps who is signed in, so start clean rather than carry the old one's data.
+    if (adding) window.location.assign(resolvePostAuthRedirect(redirect));
+    else navigate(resolvePostAuthRedirect(redirect), { replace: true });
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -45,17 +57,30 @@ export function LoginPage() {
     setErrors({});
     setLoading(true);
     try {
-      await login({ username: target.username, password, instance: target.instance, remember });
-      // Adding an account swaps who is signed in, so start clean rather than carry the old one's data.
-      if (adding) window.location.assign(resolvePostAuthRedirect(redirect));
-      else navigate(resolvePostAuthRedirect(redirect), { replace: true });
+      await signIn(target.username, target.instance);
     } catch (err) {
       const info = classifyAuthError(err, "Sign in failed. Please try again.");
+      if (info.kind === "email_unverified") {
+        setUnverified({ username: target.username, instance: target.instance });
+        return;
+      }
       setErrors(info.field === "instance" ? { handle: info.message } : { form: info.message });
     } finally {
       setLoading(false);
     }
   };
+
+  if (unverified) {
+    return (
+      <VerifyEmailStep
+        instance={unverified.instance}
+        username={unverified.username}
+        password={password}
+        onVerified={() => signIn(unverified.username, unverified.instance)}
+        onBack={() => setUnverified(null)}
+      />
+    );
+  }
 
   return (
     <div className="flex w-full flex-col gap-[18px]">
@@ -71,6 +96,11 @@ export function LoginPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]" noValidate>
+        {recovered && !errors.form && (
+          <p role="status" className="m-0 text-sm text-text-body">
+            Your password was changed. Sign in with the new one.
+          </p>
+        )}
         {errors.form && <Notice>{errors.form}</Notice>}
 
         <AuthField
@@ -82,9 +112,9 @@ export function LoginPage() {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          autoFocus
+          autoFocus={!recovered}
           error={errors.handle}
-          hint={preview ? `On ${preview.server_name}.` : "Your name, then the instance you're on."}
+          hint={preview ? (preview.sends_email ? `On ${preview.server_name}. Your email address works in place of your name.` : `On ${preview.server_name}.`) : "Your name, then the instance you're on."}
           trailing={probe === "idle" ? undefined : <FoundBadge state={probe} />}
         />
 
@@ -94,6 +124,12 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Enter your password"
           autoComplete="current-password"
+          autoFocus={!!recovered}
+          labelAside={
+            <Link to={buildSiblingAuthLink("/recover", redirect, adding)} state={{ handle }} className="text-sm font-semibold text-text-secondary hover:underline">
+              Forgot it?
+            </Link>
+          }
           error={errors.password}
         />
 

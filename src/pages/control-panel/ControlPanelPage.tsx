@@ -10,10 +10,12 @@ import { useMyProfile } from "../../features/users/hooks";
 import { isServerOwner, rolesOf } from "../../features/users/roles";
 import { classifyAuthError } from "../../utils/authErrors";
 import { canManageRequests, canOpenScreen, usePendingJoinRequests } from "../../features/admin/access";
+import { BotsSection } from "./BotsSection";
 import { ChannelsSection } from "./ChannelsSection";
 import { InvitesSection } from "./InvitesSection";
 import { JoinRequestsSection } from "./JoinRequestsSection";
 import { BlocklistSection } from "./BlocklistSection";
+import { CommunitySection } from "./CommunitySection";
 import { EmojiSection } from "./EmojiSection";
 import { HealthSection } from "./health/HealthSection";
 import { PeersSection } from "./PeersSection";
@@ -48,6 +50,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <StorageSection />;
     case "peers":
       return <PeersSection />;
+    case "community":
+      return <CommunitySection />;
     case "blocklist":
       return <BlocklistSection />;
     case "settings":
@@ -58,6 +62,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <RolesSection />;
     case "emoji":
       return <EmojiSection />;
+    case "bots":
+      return <BotsSection />;
     case "reports":
       return <ReportsSection />;
     case "blocked-ips":

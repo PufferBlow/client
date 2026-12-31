@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { addPrivateAnswer } from "../bots/hooks";
 import { callSignals } from "../calls/signals";
 import { categoryKeys } from "../channels/categories";
 import { channelKeys } from "../channels/hooks";
@@ -128,6 +129,10 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
 
     case "dm_settings":
       void queryClient.invalidateQueries({ queryKey: dmSettingsKeys.conversation(event.conversationId) });
+      return;
+
+    case "private_answer":
+      addPrivateAnswer(queryClient, event.answer);
       return;
 
     case "typing":

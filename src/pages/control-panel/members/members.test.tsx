@@ -149,7 +149,7 @@ describe("what can be done to someone", () => {
   it("offers the owner everything, and nothing against the owner", async () => {
     backend();
     const { user } = render();
-    expect(itemsOf(await openMenu(user, "grace"))).toEqual(["Change roles…", "Time out…", "Remove from server…", "Ban…", ...ALWAYS]);
+    expect(itemsOf(await openMenu(user, "grace"))).toEqual(["Change roles…", "Time out…", "Make a password reset code…", "Remove from server…", "Ban…", ...ALWAYS]);
     await user.keyboard("{Escape}");
     expect(itemsOf(await openMenu(user, "ada"))).toEqual(ALWAYS);
   });
@@ -165,6 +165,21 @@ describe("what can be done to someone", () => {
     expect(itemsOf(await openMenu(user, "otto"))).toEqual(["Time out…", "Ban…", "Copy user ID"]);
     expect(screen.queryByRole("combobox", { name: "Role", hidden: true })).not.toBeInTheDocument();
     expect(requestLog(fetchMock)).not.toContain("POST /api/v1/system/roles/list");
+  });
+
+  it("makes a reset code to hand over, but not for someone whose password is on another server", async () => {
+    const away = person("linus", { origin_server: "reef.example" });
+    const fetchMock = backend({
+      "GET /api/v1/server/members": pageWith([ada, grace, away]),
+      "POST /api/v1/users/grace/reset-code": jsonResponse({ reset_code: "WXYZ-1234", expires_at: "2099-01-01T00:00:00Z" }, 201),
+    });
+    const { user } = render();
+    expect(itemsOf(await openMenu(user, "linus"))).not.toContain("Make a password reset code…");
+    await user.keyboard("{Escape}");
+    await user.click((await openMenu(user, "grace")).getByRole("menuitem", { name: "Make a password reset code…" }));
+    expect(requestLog(fetchMock)).not.toContain("POST /api/v1/users/grace/reset-code");
+    await user.click(await screen.findByRole("button", { name: "Make code" }));
+    expect(await screen.findByText("WXYZ-1234")).toBeInTheDocument();
   });
 
   it("gives a role, keeping the ones that are not shown", async () => {

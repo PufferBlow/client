@@ -194,6 +194,9 @@ export interface ServerSettingsChange {
   max_message_length?: number;
   max_image_size?: number;
   max_video_size?: number;
+  max_audio_size?: number;
+  max_document_size?: number;
+  max_total_attachment_size?: number;
   max_sticker_size?: number;
   max_gif_size?: number;
   /** File extensions without the dot, lower case. */

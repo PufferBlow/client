@@ -1,5 +1,6 @@
 import { messageFromView, reactionsFromView } from "../messages/normalize";
 import type { Message, Reaction } from "../messages/types";
+import { answerFrom, commandsFrom, type OptionValue, type PrivateAnswer, type SlashCommand } from "../bots/slash";
 import { CommandError, type CommandClient, type SendOptions } from "./commands";
 
 /** What the message hooks need from the socket. `RealtimeSession` provides it. */
@@ -13,6 +14,12 @@ export interface MessageCommands {
   setReaction(channelId: string, messageId: string, emoji: string, present: boolean): Promise<Reaction[]>;
   /** Tell the others in a channel or DM that you are typing. Resolves false when nobody was told. */
   startTyping(target: TypingTarget): Promise<boolean>;
+  /** The bots' slash commands that can be used in a channel. */
+  listCommands(channelId: string): Promise<SlashCommand[]>;
+  /** Hands a command to its bot. The bot answers with a message, or privately with a `private_answer` event. */
+  invokeCommand(channelId: string, command: Pick<SlashCommand, "botId" | "name">, options: Record<string, OptionValue>): Promise<void>;
+  /** The latest private answers this person had in a channel, oldest first. */
+  privateAnswers(channelId: string): Promise<PrivateAnswer[]>;
 }
 
 /** Where someone is typing: a channel, or a direct-message conversation. */
@@ -83,6 +90,19 @@ export function messageCommands(client: CommandClient): MessageCommands {
         target.conversationId ? { conversation_id: target.conversationId } : { channel_id: target.channelId },
       );
       return result.delivered !== false;
+    },
+
+    async listCommands(channelId) {
+      return commandsFrom((await client.send("commands.list", { channel_id: channelId })).commands);
+    },
+
+    async invokeCommand(channelId, { botId, name }, options) {
+      await client.send("command.invoke", { channel_id: channelId, bot_id: botId, name, options });
+    },
+
+    async privateAnswers(channelId) {
+      const { replies } = await client.send("interaction.replies", { channel_id: channelId, limit: 100 });
+      return Array.isArray(replies) ? replies.flatMap((raw) => answerFrom(raw) ?? []) : [];
     },
   };
 }

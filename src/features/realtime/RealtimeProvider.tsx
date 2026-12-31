@@ -3,6 +3,7 @@ import { useMatch } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAuthToken, refreshSession } from "../../services/auth";
 import { getStoredInstance, getWebSocketUrl } from "../../services/instance";
+import { botKeys } from "../bots/hooks";
 import { channelKeys, useChannels } from "../channels/hooks";
 import { friendKeys } from "../friends/hooks";
 import { messageKeys, overlapsCache, reconcileWindow, type MessageCache } from "../messages/cache";
@@ -69,6 +70,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           void queryClient.invalidateQueries({ queryKey: channelKeys.list });
           void queryClient.invalidateQueries({ queryKey: userKeys.list });
           void queryClient.invalidateQueries({ queryKey: friendKeys.all });
+          void queryClient.invalidateQueries({ queryKey: botKeys.allAnswers });
         },
       }),
     [queryClient],

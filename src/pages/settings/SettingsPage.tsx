@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import { ArrowLeft, Monitor, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, EyeOff, Monitor, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { ErrorState, LoadingState } from "@pufferblow/spines";
 import { useMyProfile } from "../../features/users/hooks";
 import { classifyAuthError } from "../../utils/authErrors";
 import { DesktopSection } from "./DesktopSection";
 import { AccountSection } from "./AccountSection";
+import { PrivacySection } from "./PrivacySection";
 import { ProfileSection } from "./ProfileSection";
 import { SecuritySection } from "./SecuritySection";
 import { lastAppLocation } from "../../features/navigation/lastAppLocation";
@@ -13,6 +14,7 @@ import { lastAppLocation } from "../../features/navigation/lastAppLocation";
 const SECTIONS = [
   { id: "account", label: "My account", icon: UserRound },
   { id: "profile", label: "Profile", icon: Palette },
+  { id: "privacy", label: "Privacy", icon: EyeOff },
   { id: "security", label: "Security", icon: ShieldCheck },
   { id: "desktop", label: "Desktop app", icon: Monitor },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
@@ -89,6 +91,7 @@ export function SettingsPage() {
               {active !== "profile" && (
                 <div className="flex flex-col gap-8">
                   {active === "account" && <AccountSection profile={profile} />}
+                  {active === "privacy" && <PrivacySection />}
                   {active === "security" && <SecuritySection />}
                   {active === "desktop" && <DesktopSection />}
                 </div>

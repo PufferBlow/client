@@ -74,10 +74,10 @@ export function JoinRequestsSection() {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold">{request.handle.split("@")[0]}</span>
-                      {request.kind === "federated" && request.home_host ? <span className="text-xs text-text-muted">@{request.home_host}</span> : null}
+                      {request.kind !== "local" && request.home_host ? <span className="text-xs text-text-muted">@{request.home_host}</span> : null}
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-[320px] text-text-tertiary">{request.message ?? ""}</TableCell>
+                  <TableCell className="max-w-[320px] text-text-tertiary">{request.kind === "follow" ? "Followed the community address" : (request.message ?? "")}</TableCell>
                   <TableCell className="text-text-tertiary">{when(request.created_at)}</TableCell>
                   <TableCell className="text-right">
                     {request.status === "pending" ? (

@@ -14,6 +14,7 @@ import { getActiveAccountId } from "../../services/auth";
 import { changePassword, updateUsername } from "../../features/users/api";
 import { userKeys } from "../../features/users/hooks";
 import type { UserProfile } from "../../features/users/types";
+import { EmailCard } from "./EmailCard";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_PATTERN, USERNAME_RULE } from "../../utils/authErrors";
 
 function UsernameCard({ profile }: { profile: UserProfile }) {
@@ -274,6 +275,7 @@ export function AccountSection({ profile }: { profile: UserProfile }) {
       <DeviceAccountsCard />
       <SoundsCard />
       <UsernameCard profile={profile} />
+      <EmailCard profile={profile} />
       <PasswordCard />
     </>
   );

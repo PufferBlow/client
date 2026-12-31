@@ -1,5 +1,6 @@
 import { messageFromView, normalizeMessage, reactionsFromView, type WireMessage } from "../messages/normalize";
 import type { Message, Reaction } from "../messages/types";
+import { answerFrom, type PrivateAnswer } from "../bots/slash";
 import { asPresence } from "../members/presence";
 import type { CallSignal } from "../calls/types";
 import type { PresenceStatus } from "../users/types";
@@ -25,6 +26,8 @@ export type RealtimeEvent =
   | { kind: "friends"; change: string; by: string }
   /** How long messages stay in a direct-message conversation was changed. */
   | { kind: "dm_settings"; conversationId: string }
+  /** A bot answered a slash command of ours, for us alone. */
+  | { kind: "private_answer"; answer: PrivateAnswer }
   /** Someone is calling, or something happened on a call we are in (see `CallSignal`). */
   | { kind: "call"; signal: CallSignal }
   /** Someone started typing; `scope` is the channel id, or the conversation id for a DM. */
@@ -88,6 +91,11 @@ export function toRealtimeEvent(frame: EventFrame): RealtimeEvent | null {
 
     case "dm.settings.updated":
       return str(data.conversation_id) ? { kind: "dm_settings", conversationId: str(data.conversation_id) } : null;
+
+    case "interaction.replied": {
+      const answer = answerFrom(data);
+      return answer && { kind: "private_answer", answer };
+    }
 
     case "typing.started": {
       const scope = str(data.conversation_id) || channelId;

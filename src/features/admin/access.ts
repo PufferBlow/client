@@ -22,7 +22,8 @@ export interface Invite {
 
 export interface JoinRequest {
   request_id: string;
-  kind: "local" | "federated";
+  /** `follow`: someone on other software who followed the community address. */
+  kind: "local" | "federated" | "follow";
   user_id: string | null;
   handle: string;
   home_host: string | null;
