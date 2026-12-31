@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Network,
   Palette,
+  AtSign,
   Smile,
   ShieldBan,
   Ticket,
@@ -57,6 +58,7 @@ export const SECTIONS = [
     ownTitle: true,
   },
   { id: "peers", label: "Peers", icon: Globe, description: "The instances this one federates with, and the rules for each." },
+  { id: "community", label: "Community address", icon: AtSign, description: "A way in for people who use other software." },
   {
     id: "relays",
     label: "Relays",
@@ -96,7 +98,7 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 export const GROUPS: ReadonlyArray<{ name: string; ids: readonly SectionId[] }> = [
   { name: "Instance", ids: ["overview", "health", "storage", "settings", "appearance"] },
   { name: "Community", ids: ["members", "join-requests", "invites", "channels", "roles", "emoji", "bots"] },
-  { name: "Federation", ids: ["peers", "relays", "blocklist"] },
+  { name: "Federation", ids: ["peers", "community", "relays", "blocklist"] },
   { name: "Safety", ids: ["reports", "blocked-ips", "audit"] },
 ];
 

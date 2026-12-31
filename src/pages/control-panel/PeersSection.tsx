@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button, defaultBannerCss, EmptyState, ErrorState, Input, LoadingState, SpaceIcon, Switch } from "@pufferblow/spines";
 import {
+  blockReasonLabel,
   FEDERATION_MODES,
   PEER_STATUSES,
   type FederationMode,
@@ -13,6 +14,7 @@ import {
 } from "../../features/federation/peers";
 import { ago } from "../../features/health/format";
 import { classifyAuthError } from "../../utils/authErrors";
+import { BlockDialog } from "./BlockDialog";
 import { DeliveriesPanel } from "./DeliveriesPanel";
 
 const STATUS_LABEL: Record<PeerStatus, string> = { federating: "Federating", pending: "Pending", limited: "Limited", blocked: "Blocked" };
@@ -65,6 +67,7 @@ export function PeersSection() {
   const [picked, setPicked] = useState<string | null>(null);
   const [newHost, setNewHost] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [blocking, setBlocking] = useState<string | null>(null);
 
   const peers = data?.peers;
   const rows = useMemo(() => (peers ?? []).filter((p) => !filter || p.status === filter), [peers, filter]);
@@ -192,6 +195,7 @@ export function PeersSection() {
             key={selected.host}
             peer={selected}
             busy={admin.setStatus.isPending || admin.setPolicy.isPending || admin.remove.isPending || admin.checkNow.isPending}
+            onBlock={() => setBlocking(selected.host)}
             onStatus={(status) => void run(admin.setStatus.mutateAsync({ host: selected.host, status }))}
             onPolicy={(key, value) => void run(admin.setPolicy.mutateAsync({ host: selected.host, policy: { [key]: value } }))}
             onCheck={() => void run(admin.checkNow.mutateAsync(selected.host).then((found) => !found && setProblem(`${selected.host} did not say what it is.`)))}
@@ -205,6 +209,10 @@ export function PeersSection() {
       </aside>
 
       <DeliveriesPanel />
+
+      {blocking && (
+        <BlockDialog title={`Block ${blocking}?`} reasons={data.block_reasons} onBlock={(why) => admin.setStatus.mutateAsync({ host: blocking, status: "blocked", ...why })} onClose={() => setBlocking(null)} />
+      )}
     </div>
   );
 }
@@ -212,6 +220,7 @@ export function PeersSection() {
 function PeerDetails({
   peer,
   busy,
+  onBlock,
   onStatus,
   onPolicy,
   onCheck,
@@ -219,6 +228,7 @@ function PeerDetails({
 }: {
   peer: Peer;
   busy: boolean;
+  onBlock: () => void;
   onStatus: (status: PeerStatus) => void;
   onPolicy: (key: PolicyKey, value: boolean) => void;
   onCheck: () => void;
@@ -239,6 +249,13 @@ function PeerDetails({
           <span className="pb-meta text-xs">{known ? `${known}${peer.users !== null ? ` · ${peer.users} users` : ""}` : "Software not known. Use Check now."}</span>
         </div>
         <StatusPill status={peer.status} />
+        {peer.status === "blocked" && !!peer.block_reasons?.length && (
+          <p className="m-0 text-sm leading-snug text-text-body">
+            {peer.block_reasons.map(blockReasonLabel).join(", ")}
+            {peer.blocked_at && <span className="text-text-muted"> · {ago(peer.blocked_at)}</span>}
+            {peer.block_note && <span className="mt-1 block break-words text-text-tertiary">{peer.block_note}</span>}
+          </p>
+        )}
         <div className="h-px bg-border-secondary" />
         <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-3.5">
           {[
@@ -277,7 +294,7 @@ function PeerDetails({
               </Button>
             )}
             {peer.status !== "blocked" && (
-              <Button variant="danger" className="flex-1" disabled={busy} onClick={() => onStatus("blocked")}>
+              <Button variant="danger" className="flex-1" disabled={busy} onClick={onBlock}>
                 Block
               </Button>
             )}
@@ -286,7 +303,8 @@ function PeerDetails({
             <Button variant="ghost" size="sm" className="flex-1" disabled={busy} onClick={onCheck}>
               Check now
             </Button>
-            <Button variant="ghost" size="sm" className="flex-1" disabled={busy} onClick={onRemove}>
+            {/* Forgetting a blocked instance would let it back in without saying so. */}
+            <Button variant="ghost" size="sm" className="flex-1" disabled={busy || peer.status === "blocked"} title={peer.status === "blocked" ? "Unblock it first" : undefined} onClick={onRemove}>
               Remove
             </Button>
           </div>

@@ -15,6 +15,7 @@ import { ChannelsSection } from "./ChannelsSection";
 import { InvitesSection } from "./InvitesSection";
 import { JoinRequestsSection } from "./JoinRequestsSection";
 import { BlocklistSection } from "./BlocklistSection";
+import { CommunitySection } from "./CommunitySection";
 import { EmojiSection } from "./EmojiSection";
 import { HealthSection } from "./health/HealthSection";
 import { PeersSection } from "./PeersSection";
@@ -49,6 +50,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <StorageSection />;
     case "peers":
       return <PeersSection />;
+    case "community":
+      return <CommunitySection />;
     case "blocklist":
       return <BlocklistSection />;
     case "settings":
