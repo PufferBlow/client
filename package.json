@@ -171,5 +171,9 @@
     "email": "ramsy0dev@gmail.com"
   },
   "homepage": "https://github.com/PufferBlow/client",
-  "license": "GPL-3.0"
+  "license": "GPL-3.0",
+  "overrides": {
+    "tar": "^8.2.3",
+    "semver@~7.7.3": "^7.8.6"
+  }
 }
