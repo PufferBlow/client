@@ -2,6 +2,7 @@ import { personName } from "../../lib/personName";
 import { lookOf, type ProfileSettings, RoleBadge, SkeletonRow, Button } from "@pufferblow/spines";
 import { useMemo } from "react";
 import { groupByRole } from "../../features/members/groups";
+import { useMemberBatches } from "../../features/members/useMemberBatches";
 import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { nameColour } from "../../features/users/nameColour";
 import type { UserProfile } from "../../features/users/types";
@@ -83,12 +84,13 @@ function MemberRow({ member, home }: { member: UserProfile; home?: string }) {
   );
 }
 
-function MemberGroup({ label, members, home }: { label: string; members: UserProfile[]; home?: string }) {
+/** `total` is how many there are in all, also the ones further down that are not drawn yet. */
+function MemberGroup({ label, total, members, home }: { label: string; total: number; members: UserProfile[]; home?: string }) {
   if (members.length === 0) return null;
   return (
     <section aria-label={label}>
       <h3 className="pb-section-label m-0 px-1.5 pb-1.5 pt-3">
-        {label} — {members.length}
+        {label} — {total}
       </h3>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {members.map((member) => (
@@ -99,15 +101,28 @@ function MemberGroup({ label, members, home }: { label: string; members: UserPro
   );
 }
 
-/** Everyone on the instance. The backend has no per-channel member list. */
+/**
+ * Everyone on the instance, drawn twenty at a time as the list is scrolled: each row costs a picture and the person's
+ * own styles. The backend has no per-channel member list.
+ */
 export function MemberList() {
   const { data: users, isPending, error } = useUsers();
   const { data: me } = useMyProfile();
 
-  const groups = useMemo(() => groupByRole(users ?? []), [users]);
+  const { groups, people } = useMemo(() => {
+    const grouped = groupByRole(users ?? []);
+    let before = 0;
+    const placed = grouped.map((group) => {
+      const start = before;
+      before += group.members.length;
+      return { ...group, start };
+    });
+    return { groups: placed, people: grouped.flatMap((group) => group.members) };
+  }, [users]);
+  const { count, more, loading, list, end } = useMemberBatches(people);
 
   return (
-    <aside aria-label="Members" className="w-60 shrink-0 overflow-y-auto rounded-lg bg-background-secondary px-2.5 py-3 max-lg:fixed max-lg:inset-y-2 max-lg:right-2 max-lg:z-20 max-lg:shadow-modal">
+    <aside ref={list} aria-label="Members" className="w-60 shrink-0 overflow-y-auto rounded-lg bg-background-secondary px-2.5 py-3 max-lg:fixed max-lg:inset-y-2 max-lg:right-2 max-lg:z-20 max-lg:shadow-modal">
       {isPending ? (
         <div role="status" className="flex flex-col pt-2" aria-busy="true">
           <span className="sr-only">Loading members…</span>
@@ -120,8 +135,20 @@ export function MemberList() {
       ) : (
         <>
           {groups.map((group) => (
-            <MemberGroup key={group.id} label={group.label} members={group.members} home={me?.origin_server} />
+            <MemberGroup key={group.id} label={group.label} total={group.members.length} members={group.members.slice(0, Math.max(0, count - group.start))} home={me?.origin_server} />
           ))}
+          {more && (
+            <div ref={end} className="flex flex-col px-1.5 pt-1">
+              {loading && (
+                <span role="status" className="sr-only">
+                  Loading more members…
+                </span>
+              )}
+              {Array.from({ length: count === 0 ? 6 : 3 }, (_, i) => (
+                <SkeletonRow key={i} index={i} avatar={32} />
+              ))}
+            </div>
+          )}
         </>
       )}
     </aside>
