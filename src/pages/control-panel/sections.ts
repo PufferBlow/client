@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bot,
   Ban,
   Eye,
   Flag,
@@ -47,6 +48,7 @@ export const SECTIONS = [
   { id: "invites", label: "Invitations", icon: Ticket, description: "Codes that let people join." },
   { id: "channels", label: "Channels", icon: Hash, description: "Every text, voice and mixed channel on this server." },
   { id: "emoji", label: "Emoji & stickers", icon: Smile, description: "Custom emoji and stickers people can use on this server." },
+  { id: "bots", label: "Bots", icon: Bot, description: "Programs that read and write here with a token of their own." },
   {
     id: "roles",
     label: "Roles",
@@ -93,7 +95,7 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 /** How the navigation groups the sections, in order. */
 export const GROUPS: ReadonlyArray<{ name: string; ids: readonly SectionId[] }> = [
   { name: "Instance", ids: ["overview", "health", "storage", "settings", "appearance"] },
-  { name: "Community", ids: ["members", "join-requests", "invites", "channels", "roles", "emoji"] },
+  { name: "Community", ids: ["members", "join-requests", "invites", "channels", "roles", "emoji", "bots"] },
   { name: "Federation", ids: ["peers", "relays", "blocklist"] },
   { name: "Safety", ids: ["reports", "blocked-ips", "audit"] },
 ];

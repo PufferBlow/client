@@ -56,6 +56,9 @@ export function continuesGroup(
   return dayKey(before, timeZone) === dayKey(after, timeZone);
 }
 
+/** Whether two times fall on the same calendar day; false when either is not a time. */
+export const sameDay = (a: number, b: number, timeZone?: string): boolean => !Number.isNaN(a) && !Number.isNaN(b) && dayKey(a, timeZone) === dayKey(b, timeZone);
+
 function startsDay(previous: Message | undefined, current: Message, timeZone: string | undefined): boolean {
   const at = Date.parse(current.sentAt);
   if (Number.isNaN(at)) return false;

@@ -3,6 +3,9 @@ import { Bell, BellOff, Timer, Users } from "lucide-react";
 import { useNavigate } from "react-router";
 import { usePinMessage, usePins } from "../../features/channels/pins";
 import { describeWait, countdown, useSlowMode } from "../../features/channels/slowMode";
+import { useChannelCommands, usePrivateAnswers } from "../../features/bots/hooks";
+import { useConnectionStatus } from "../../features/realtime/connection";
+import { useMessageCommands } from "../../features/realtime/commandsContext";
 import { ChannelIcon } from "../channels/ChannelIcon";
 import { useChannels, useMarkChannelRead, useUnreadCounts } from "../../features/channels/hooks";
 import { useChannelPings, useMuteChannel, useMutedChannels } from "../../features/notifications/hooks";
@@ -25,7 +28,7 @@ import { HealthBanner } from "../instance/HealthBanner";
 import { classifyAuthError } from "../../utils/authErrors";
 import { ChannelSearch } from "./ChannelSearch";
 import { PinnedMessages } from "./PinnedMessages";
-import { Composer } from "./Composer";
+import { Composer, type SlashCommands } from "./Composer";
 import { ReportMessageDialog } from "./MessageDialogs";
 import { MessageLog, type MessageLogHandle } from "./MessageLog";
 import { SidebarToggle } from "../../features/navigation/sidebarDrawer";
@@ -125,6 +128,28 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
     setReply(null);
   };
 
+  // Bots' commands and the answers they give one person both go over the live connection.
+  const live = useMessageCommands();
+  const { data: privateAnswers } = usePrivateAnswers(channelId, useConnectionStatus() === "connected");
+  const { data: botCommands, refetch: askForCommands } = useChannelCommands(channelId);
+  const openSlash = useCallback(() => void askForCommands(), [askForCommands]);
+  const slash = useMemo<SlashCommands | undefined>(
+    () =>
+      live
+        ? {
+            commands: botCommands ?? [],
+            onOpen: openSlash,
+            onRun: async (command, values) => {
+              await live.invokeCommand(channelId, command, values);
+              log.current?.toNewest();
+              showToast(`Sent /${command.name} to ${command.botName}.`);
+            },
+            channels: searchChannels,
+          }
+        : undefined,
+    [live, botCommands, openSlash, channelId, searchChannels],
+  );
+
   // Where the reader left off. That needs the server's count and messages, not the copies kept from last time, and
   // has to be known before the channel is marked read, which clears the count.
   const unread = useUnreadCounts();
@@ -221,6 +246,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         ref={log}
         conversationId={channelId}
         messages={messages}
+        privateAnswers={privateAnswers}
         isPending={isPending}
         error={error}
         onRetryLoad={() => void refetch()}
@@ -261,6 +287,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         </p>
       )}
       <Composer
+        slash={slash}
         waiting={slowMode.left > 0}
         channelName={channel.channel_name}
         mentionables={mentionables}

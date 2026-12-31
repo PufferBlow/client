@@ -10,6 +10,7 @@ import { useMyProfile } from "../../features/users/hooks";
 import { isServerOwner, rolesOf } from "../../features/users/roles";
 import { classifyAuthError } from "../../utils/authErrors";
 import { canManageRequests, canOpenScreen, usePendingJoinRequests } from "../../features/admin/access";
+import { BotsSection } from "./BotsSection";
 import { ChannelsSection } from "./ChannelsSection";
 import { InvitesSection } from "./InvitesSection";
 import { JoinRequestsSection } from "./JoinRequestsSection";
@@ -58,6 +59,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <RolesSection />;
     case "emoji":
       return <EmojiSection />;
+    case "bots":
+      return <BotsSection />;
     case "reports":
       return <ReportsSection />;
     case "blocked-ips":
