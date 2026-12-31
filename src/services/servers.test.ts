@@ -62,6 +62,20 @@ describe("joining a server with the account you have", () => {
     expect(listPeople().map((a) => a.username)).toEqual(["ada"]);
   });
 
+  it("names the server the way it names itself, so one on the default port is not given a port", async () => {
+    let audience: unknown;
+    routeFetch({
+      "POST /api/v1/federation/assertions": (_url: URL, init: RequestInit) => {
+        audience = JSON.parse(String(init.body)).audience;
+        return jsonResponse({ assertion: "x.y" });
+      },
+      "POST /api/v1/federation/join": () => jsonResponse(joined),
+      "POST /api/v1/users/joined-servers": { status_code: 201 },
+    });
+    await joinServer(away, { ...info, server_id: "away.example" }, {});
+    expect(audience).toBe("away.example");
+  });
+
   it("keeps a request that is waiting, marked as such, with no session", async () => {
     routeFetch({
       "POST /api/v1/federation/assertions": { assertion: "x.y" },

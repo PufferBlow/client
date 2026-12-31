@@ -94,7 +94,8 @@ function audienceFor(instance: InstanceConfig, info: Pick<ServerInfo, "server_id
   const contacted = withPort(instance.raw, secure);
   const claimed = info?.server_id ? withPort(info.server_id, secure) : contacted;
   if (claimed !== contacted) throw new WrongAddress(info!.server_id);
-  return contacted;
+  // As the server writes its own name: servers have refused one that spells out the default port.
+  return info?.server_id?.trim().toLowerCase() || contacted;
 }
 
 async function assertionFor(home: HomeSession, audience: string): Promise<string> {
