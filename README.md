@@ -11,7 +11,7 @@ The desktop and web app for [Pufferblow](https://github.com/PufferBlow/pufferblo
 
 </div>
 
-![A channel in the client: voice channels and text channels on the left, a conversation with a tide chart in the middle, members grouped by role on the right.](docs/screenshots/chat.webp)
+![A channel in the client: voice channels and text channels on the left, a conversation in the middle, members grouped by role on the right.](docs/screenshots/chat.webp)
 
 Pufferblow is in beta and there is no installer to download yet, so for now you [run the client from source](#run-it).
 
