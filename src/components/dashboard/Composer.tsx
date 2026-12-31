@@ -9,6 +9,8 @@ import { useAutoGrow } from "../../hooks/useAutoGrow";
 import { applyEdit, fits, handleFormatShortcut } from "../../lib/textEditing";
 import { SPOILER_PREFIX, descriptionOf, displayName, fileKind, formatBytes, renamed, withDescription } from "../../lib/files";
 import { AttachmentEditor, type AttachmentDetails } from "./AttachmentEditor";
+import { commandTyped, findSlashQuery, matchCommands, type OptionValue, type SlashCommand } from "../../features/bots/slash";
+import { CommandForm } from "./CommandForm";
 import { findMentionQuery, insertMention, matchMentionables, type Mentionable } from "../../lib/mentions";
 import {
   completeTypedShortcode,
@@ -26,8 +28,22 @@ import { MessageSnippet } from "./MessageQuote";
 import { TypingIndicator } from "./TypingIndicator";
 import { Button, Input, Textarea } from "@pufferblow/spines";
 
-/** One row of the suggestion list: a person to mention or an emoji to insert. */
-type Suggestion = { kind: "mention"; item: Mentionable } | { kind: "emoji"; item: ShortcodeSuggestion };
+/** One row of the suggestion list: a person to mention, an emoji to insert or a bot's command to use. */
+type Suggestion = { kind: "mention"; item: Mentionable } | { kind: "emoji"; item: ShortcodeSuggestion } | { kind: "command"; item: SlashCommand };
+
+const LIST_LABEL = { mention: "People to mention", emoji: "Emoji", command: "Commands" } as const;
+const optionKey = (s: Suggestion) => (s.kind === "mention" ? s.item.id : s.kind === "emoji" ? s.item.name : `${s.item.botId}/${s.item.name}`);
+const optionLabel = (s: Suggestion) => (s.kind === "mention" ? s.item.name : s.kind === "emoji" ? `:${s.item.name}:` : `/${s.item.name}, ${s.item.botName}${s.item.online ? "" : ", offline"}`);
+
+/** The bots' slash commands, where there are any. */
+export interface SlashCommands {
+  commands: readonly SlashCommand[];
+  /** Called when a `/` is typed, so the list is only asked for then. */
+  onOpen: () => void;
+  onRun: (command: SlashCommand, values: Record<string, OptionValue>) => Promise<void>;
+  /** The channels a command's channel option can name. */
+  channels: { id: string; name: string }[];
+}
 
 interface ComposerProps {
   channelName: string;
@@ -47,6 +63,8 @@ interface ComposerProps {
   onSend: (input: { text: string; files: File[] }) => Promise<unknown>;
   /** Sends a sticker as a message of its own. Without this the picker has no Stickers tab. */
   onSendSticker?: (item: CatalogItem) => Promise<unknown>;
+  /** Offered when the message starts with `/`. Omit where bots can't be used. */
+  slash?: SlashCommands;
   /** Nothing can be sent for now (slow mode); what is written stays. */
   waiting?: boolean;
   /** Called as the user types, so the others can be told (the caller throttles). */
@@ -95,6 +113,7 @@ export function Composer({
   mentionables,
   onSend,
   onSendSticker,
+  slash,
   waiting = false,
   onTyping,
   typingNames = [],
@@ -111,7 +130,6 @@ export function Composer({
   const customEmoji = useCustomEmoji();
   /** The popover closes itself on any press outside it, including on this button, so remember it was open to make the button a toggle. */
   const pickerWasOpen = useRef(false);
-  useAutoGrow(textInput, text);
 
   // Typing `@` offers people to mention. The caret decides which `@word` is being typed.
   const [caret, setCaret] = useState(0);
@@ -121,17 +139,44 @@ export function Composer({
   const mention = useMemo(() => (mentionables?.length ? findMentionQuery(text, caret) : null), [mentionables, text, caret]);
   // Typing `:` and two letters offers emoji the same way (a `@word` wins when the caret is in one).
   const shortcode = useMemo(() => (mention ? null : findShortcodeQuery(text, caret)), [mention, text, caret]);
-  const mentionKey = mention ? `@${mention.start}:${mention.query}` : shortcode ? `:${shortcode.start}:${shortcode.query}` : null;
+  // A `/` at the very start offers the bots' commands.
+  const slashQuery = useMemo(() => (slash ? findSlashQuery(text) : null), [slash, text]);
+  const slashOpen = slashQuery !== null;
+  const openSlash = slash?.onOpen;
+  useEffect(() => {
+    if (slashOpen) openSlash?.();
+  }, [slashOpen, openSlash]);
+  const [command, setCommand] = useState<SlashCommand | null>(null);
+  useAutoGrow(textInput, text, command === null);
+  const slashCommands = slash?.commands;
+  const mentionKey = slashQuery !== null ? `/${slashQuery}` : mention ? `@${mention.start}:${mention.query}` : shortcode ? `:${shortcode.start}:${shortcode.query}` : null;
   const suggestions = useMemo<Suggestion[]>(() => {
     if (mentionKey === null || mentionKey === dismissedMention) return [];
+    if (slashQuery !== null) return matchCommands(slashCommands ?? [], slashQuery).map((item) => ({ kind: "command", item }));
     if (mention && mentionables) return matchMentionables(mentionables, mention.query).map((item) => ({ kind: "mention", item }));
     if (shortcode) return matchShortcodes(shortcode.query).map((item) => ({ kind: "emoji", item }));
     return [];
-  }, [mention, shortcode, mentionables, mentionKey, dismissedMention]);
+  }, [mention, shortcode, mentionables, mentionKey, dismissedMention, slashQuery, slashCommands]);
   const suggesting = suggestions.length > 0;
   useEffect(() => setActiveMention(0), [mentionKey]);
 
+  const startCommand = (chosen: SlashCommand) => {
+    if (!chosen.online) {
+      setError(`${chosen.botName} is offline right now.`);
+      return;
+    }
+    setError(null);
+    setText("");
+    setCommand(chosen);
+  };
+
+  const closeCommand = () => {
+    setCommand(null);
+    requestAnimationFrame(() => textInput.current?.focus());
+  };
+
   const pickSuggestion = (choice: Suggestion) => {
+    if (choice.kind === "command") return startCommand(choice.item);
     const next =
       choice.kind === "mention" && mention
         ? insertMention(text, mention, caret, choice.item.name)
@@ -319,15 +364,15 @@ export function Composer({
         <ul
           id="composer-mentions"
           role="listbox"
-          aria-label={suggestions[0]?.kind === "emoji" ? "Emoji" : "People to mention"}
+          aria-label={LIST_LABEL[suggestions[0]!.kind]}
           className="absolute bottom-full left-0 right-0 z-20 m-0 mb-2 max-h-72 list-none overflow-y-auto rounded-lg bg-surface-tertiary p-1.5 shadow-popover"
         >
           {suggestions.map((choice, i) => (
             <li
-              key={choice.kind === "mention" ? choice.item.id : choice.item.name}
+              key={optionKey(choice)}
               id={`composer-mention-${i}`}
               role="option"
-              aria-label={choice.kind === "mention" ? choice.item.name : `:${choice.item.name}:`}
+              aria-label={optionLabel(choice)}
               aria-selected={i === activeMention}
               onMouseDown={(e) => {
                 e.preventDefault(); // keep the caret in the field
@@ -336,7 +381,17 @@ export function Composer({
               onMouseEnter={() => setActiveMention(i)}
               className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm ${i === activeMention ? "bg-text/10 text-text" : "text-text-body"}`}
             >
-              {choice.kind === "emoji" ? (
+              {choice.kind === "command" ? (
+                <>
+                  <Avatar name={choice.item.botName} src={null} seed={choice.item.botId} size={24} />
+                  <span className={`flex min-w-0 flex-1 items-baseline gap-2 ${choice.item.online ? "" : "opacity-60"}`}>
+                    <span className="shrink-0 font-medium">/{choice.item.name}</span>
+                    {choice.item.options.length > 0 && <span className="shrink-0 text-xs text-text-muted">{choice.item.options.map((o) => o.name).join(" ")}</span>}
+                    <span className="min-w-0 truncate text-text-tertiary">{choice.item.description}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-text-muted">{choice.item.online ? choice.item.botName : `${choice.item.botName} is offline`}</span>
+                </>
+              ) : choice.kind === "emoji" ? (
                 <>
                   <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center text-base">
                     <Emoji char={choice.item.emoji} size="1.4em" />
@@ -366,8 +421,23 @@ export function Composer({
           {error}
         </p>
       )}
+      {command && slash && (
+        <CommandForm
+          key={`${command.botId}/${command.name}`}
+          command={command}
+          people={mentionables ?? []}
+          channels={slash.channels}
+          onRun={async (values) => {
+            await slash.onRun(command, values);
+            closeCommand();
+          }}
+          onClose={closeCommand}
+        />
+      )}
+      {/* Kept while a command is filled in, so the files and the reply waiting in it are still there after. */}
       <form
         onSubmit={submit}
+        hidden={command !== null}
         className="rounded-lg bg-surface-secondary text-text-tertiary"
       >
         {replyingTo && (
@@ -453,8 +523,11 @@ export function Composer({
               } else {
                 setText(e.target.value);
                 setCaret(typed);
+                // `/roll ` picks the command as choosing it from the list would.
+                const named = slash && commandTyped(slash.commands, e.target.value);
+                if (named) startCommand(named);
               }
-              if (e.target.value.trim()) onTyping?.();
+              if (e.target.value.trim() && !(slash && e.target.value.startsWith("/"))) onTyping?.();
             }}
             onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
             onKeyDown={handleKeyDown}

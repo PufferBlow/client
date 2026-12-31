@@ -10,6 +10,7 @@ import {
   type MouseEvent,
 } from "react";
 import { Download, FileText, Forward, MoreHorizontal, Music, Pencil, Play, Reply, SmilePlus, X } from "lucide-react";
+import { BotTag } from "../ui/BotTag";
 import { CustomEmoji, Emoji, EmojiText } from "../ui/Emoji";
 import { useCustomEmoji } from "../../features/catalog/customEmojiContext";
 import { LinkEmbed } from "../ui/Embed";
@@ -24,6 +25,7 @@ import { displayName, fileKind, formatBytes, galleryRows, isInstanceUrl, isSpoil
 import { useAutoGrow } from "../../hooks/useAutoGrow";
 import { messageSnippet } from "../../features/messages/replies";
 import type { Message, ReplyPreview } from "../../features/messages/types";
+import { isBotId } from "../../features/bots/slash";
 import { resolveAssetUrl } from "../../services/authed";
 import { getApiUrl, getStoredInstance } from "../../services/instance";
 import { useUploadProgress } from "../../features/transfers/store";
@@ -495,6 +497,8 @@ export const MessageItem = memo(function MessageItem({
   const editing = controlledEditing ?? localEditing;
   const setEditing = (next: boolean) => (controlledEditing === undefined ? setLocalEditing(next) : onEditingChange?.(message.id, next));
   const isOwn = myUserId !== undefined && message.authorId === myUserId;
+  // A bot has no profile to open.
+  const fromBot = isBotId(message.authorId);
   // Not on the server yet (sending) or never got there (failed): it has no real id, so the menu,
   // reply and edit wait. A pending message can still be reacted to (sent once it arrives).
   const isLocal = message.status !== undefined;
@@ -559,7 +563,9 @@ export const MessageItem = memo(function MessageItem({
       {message.replyTo && <ReplyLine reply={message.replyTo} onJumpTo={onJumpTo} />}
       {/* Same gutter width for every row so content never shifts horizontally. */}
       <div className="w-10 shrink-0">
-        {isGroupStart ? (
+        {isGroupStart && fromBot ? (
+          <Avatar name={message.authorName} src={authorAvatar} seed={message.authorId} size={40} />
+        ) : isGroupStart ? (
           <Button variant="plain" type="button" onClick={showCard} aria-label={`View ${message.authorName}'s profile`} className="block cursor-pointer rounded-full border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-focus">
             <Avatar name={message.authorName} src={authorAvatar} seed={message.authorId} size={40} frame={authorLook?.frame} />
           </Button>
@@ -575,9 +581,16 @@ export const MessageItem = memo(function MessageItem({
       <div className="min-w-0 flex-1">
         {isGroupStart && (
           <header className="flex flex-wrap items-baseline gap-2">
+            {fromBot ? (
+              <>
+                <span className="pb-username">{message.authorName}</span>
+                <BotTag />
+              </>
+            ) : (
             <Button variant="plain" type="button" onClick={showCard} className="pb-username cursor-pointer border-0 bg-transparent p-0 text-left outline-none hover:underline focus-visible:underline" style={nameStyle}>
               {message.authorName}
             </Button>
+            )}
             {authorRole && <RoleBadge badge={authorRole.badge} size={16} label={authorRole.name} />}
             {remoteHost && <span className="pb-timestamp max-w-60 truncate" title={`@${remoteHost}`}>@{remoteHost}</span>}
             <time dateTime={message.sentAt} title={formatFullTime(message.sentAt)} className="pb-timestamp">

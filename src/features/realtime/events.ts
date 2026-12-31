@@ -1,5 +1,6 @@
 import { messageFromView, normalizeMessage, reactionsFromView, type WireMessage } from "../messages/normalize";
 import type { Message, Reaction } from "../messages/types";
+import { answerFrom, type PrivateAnswer } from "../bots/slash";
 import { asPresence } from "../members/presence";
 import type { CallSignal } from "../calls/types";
 import type { PresenceStatus } from "../users/types";
@@ -21,6 +22,8 @@ export type RealtimeEvent =
   | { kind: "pins"; channelId: string }
   | { kind: "notification" }
   | { kind: "join_requests" }
+  /** A bot answered a slash command of ours, for us alone. */
+  | { kind: "private_answer"; answer: PrivateAnswer }
   /** Someone is calling, or something happened on a call we are in (see `CallSignal`). */
   | { kind: "call"; signal: CallSignal }
   /** Someone started typing; `scope` is the channel id, or the conversation id for a DM. */
@@ -78,6 +81,11 @@ export function toRealtimeEvent(frame: EventFrame): RealtimeEvent | null {
     case "join_request.created":
     case "join_request.decided":
       return { kind: "join_requests" };
+
+    case "interaction.replied": {
+      const answer = answerFrom(data);
+      return answer && { kind: "private_answer", answer };
+    }
 
     case "typing.started": {
       const scope = str(data.conversation_id) || channelId;

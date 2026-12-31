@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { addPrivateAnswer } from "../bots/hooks";
 import { callSignals } from "../calls/signals";
 import { categoryKeys } from "../channels/categories";
 import { channelKeys } from "../channels/hooks";
@@ -114,6 +115,10 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
     case "join_requests":
       // Someone asked to join, or a request was decided: the waiting list and its count are stale.
       void queryClient.invalidateQueries({ queryKey: ["admin", "join-requests"] });
+      return;
+
+    case "private_answer":
+      addPrivateAnswer(queryClient, event.answer);
       return;
 
     case "typing":

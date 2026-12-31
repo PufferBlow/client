@@ -1,6 +1,8 @@
 import { forwardRef, Fragment, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { callLogOf } from "../../features/calls/log";
+import type { PrivateAnswer } from "../../features/bots/slash";
+import { withAnswers } from "../../features/bots/timeline";
 import type { Message } from "../../features/messages/types";
 import { groupMessages } from "../../features/messages/grouping";
 import { useChatScroll } from "../../features/messages/useChatScroll";
@@ -18,11 +20,14 @@ import { DeleteMessageDialog } from "./MessageDialogs";
 import { CallLogRow } from "./CallLogRow";
 import { LogDivider } from "./LogDivider";
 import { MessageItem, type MenuPoint } from "./MessageItem";
+import { PrivateAnswerRow } from "./PrivateAnswerRow";
 import { CHANNEL_PERMISSIONS, messageMenuEntries, type MessagePermissions } from "./messageMenu";
 
 export interface MessageLogHandle {
   /** Bring a message into view and flash it (it has to be loaded): scrolling to it, or at once with `instant`. */
   jumpTo: (id: string, options?: { instant?: boolean }) => void;
+  /** Go to the newest message and follow what comes next. */
+  toNewest: () => void;
 }
 
 interface MessageLogProps {
@@ -30,6 +35,8 @@ interface MessageLogProps {
   conversationId: string;
   /** Oldest first. */
   messages: Message[];
+  /** What bots answered to this person alone, shown between the messages. */
+  privateAnswers?: readonly PrivateAnswer[];
   isPending: boolean;
   error: unknown;
   onRetryLoad: () => void;
@@ -62,6 +69,8 @@ interface MessageLogProps {
   showToast: (text: string, tone?: "info" | "error") => void;
 }
 
+const NO_ANSWERS: readonly PrivateAnswer[] = [];
+
 /**
  * A chat log, shared by channels and DMs: the grouped messages with their hover toolbar,
  * right-click menu, reaction picker and delete confirmation, plus scrolling (follows new
@@ -72,6 +81,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   {
     conversationId,
     messages,
+    privateAnswers = NO_ANSWERS,
     isPending,
     error,
     onRetryLoad,
@@ -105,7 +115,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [forwardId, setForwardId] = useState<string | null>(null);
 
-  const rows = useMemo(() => groupMessages(messages), [messages]);
+  const rows = useMemo(() => withAnswers(groupMessages(messages), privateAnswers, hasOlder), [messages, privateAnswers, hasOlder]);
 
   const byId = (id: string | null) => (id === null ? undefined : messages.find((m) => m.id === id));
   const menuMessage = byId(menu?.id ?? null);
@@ -154,7 +164,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
   };
 
   const scroll = useChatScroll({ conversationId, messages, myUserId: me?.user_id, hasOlder, loadingOlder, loadOlder });
-  const { scrollerRef, release } = scroll;
+  const { scrollerRef, release, jumpToBottom } = scroll;
 
   const jumpTo = useCallback(
     (id: string, { instant = false }: { instant?: boolean } = {}) => {
@@ -175,7 +185,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
     },
     [showToast, scrollerRef, release, onFindOlder],
   );
-  useImperativeHandle(ref, () => ({ jumpTo }), [jumpTo]);
+  useImperativeHandle(ref, () => ({ jumpTo, toNewest: jumpToBottom }), [jumpTo, jumpToBottom]);
 
   /** The menu of one message; `at` is where its emoji picker opens. */
   const entriesFor = (message: Message, at: MenuPoint) =>
@@ -218,7 +228,7 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
             <LoadingState message="Loading messages…" shape="messages" />
           ) : error && messages.length === 0 ? (
             <ErrorState title="Couldn't load messages" message={classifyAuthError(error, "Try again.").message} onRetry={onRetryLoad} />
-          ) : messages.length === 0 ? (
+          ) : rows.length === 0 ? (
             empty
           ) : (
             <div ref={scroll.contentRef} className="mt-auto">
@@ -237,7 +247,15 @@ export const MessageLog = forwardRef<MessageLogHandle, MessageLogProps>(function
               ) : (
                 intro
               )}
-              {rows.map(({ message, startsGroup, startsDay }) => {
+              {rows.map((row) => {
+                if (row.kind === "answer")
+                  return (
+                    <Fragment key={row.answer.id}>
+                      {row.startsDay && <LogDivider date={row.answer.createdAt} unread={false} />}
+                      <PrivateAnswerRow answer={row.answer} />
+                    </Fragment>
+                  );
+                const { message, startsGroup, startsDay } = row;
                 const isFirstUnread = message.id === firstUnreadId;
                 const divider = (startsDay || isFirstUnread) && <LogDivider date={startsDay ? message.sentAt : undefined} unread={isFirstUnread} />;
                 // A call's line is drawn as what happened, not as something a person said.
