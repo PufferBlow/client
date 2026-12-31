@@ -40,6 +40,8 @@ export function actionsFor(member: Member, viewer: UserProfile | undefined): Mem
   if (status === "active" && !banned && may("mute_users")) actions.push(timedOut ? "clear-timeout" : "timeout");
   if (status === "active" && !banned && may("kick_users") && (owner || !isStaff(member))) actions.push("kick");
   if (status === "kicked" && !banned && may("kick_users")) actions.push("reinstate");
+  // Joined by following the community: they have no account here to give roles to or time out.
+  if (status === "federated" && !banned && may("kick_users")) actions.push("kick");
   if (may("ban_users")) actions.push(banned ? "unban" : "ban");
   return actions;
 }

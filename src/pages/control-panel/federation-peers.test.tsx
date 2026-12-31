@@ -26,6 +26,7 @@ const STATUS_DEFAULTS = {
   blocked: { media: false, voice: false, discover: false },
 };
 
+const REASONS = ["spam", "harassment", "other"];
 const peer = (host: string, status: PeerStatus, over: Partial<Peer> = {}): Peer => ({
   host,
   status,
@@ -56,15 +57,16 @@ function backend(initial: Peer[] = [peer("mesh.garden", "federating", { follows:
     "POST /api/v1/channels/list/": { channels: [] },
     "GET /api/v1/users/list": { users: [owner] },
     "GET /api/v1/federation/deliveries": { counts: {}, deliveries: [] },
-    "GET /api/v1/federation/peers": () => jsonResponse({ mode: state.mode, modes: ["open", "allowlist", "closed"], counts: counts(), peers: state.peers }),
+    "GET /api/v1/federation/peers": () => jsonResponse({ mode: state.mode, modes: ["open", "allowlist", "closed"], counts: counts(), block_reasons: REASONS, peers: state.peers }),
     "PUT /api/v1/federation/mode": (_url: URL, init: RequestInit) => {
       state.mode = bodyOf(init).mode as FederationMode;
       return jsonResponse({ mode: state.mode });
     },
     "POST /api/v1/federation/peers": (_url: URL, init: RequestInit) => {
-      const { host, status } = bodyOf(init) as { host: string; status: PeerStatus };
+      const { host, status, reasons } = bodyOf(init) as { host: string; status: PeerStatus; reasons?: string[] };
+      if (status === "blocked" && !reasons?.length) return noReason();
       if (find(host)) return jsonResponse({ error_code: "resource.conflict", message: `${host} is already a peer.` }, 409);
-      state.peers = [...state.peers, peer(host, status)];
+      state.peers = [...state.peers, peer(host, status, { block_reasons: reasons })];
       return jsonResponse({ peer: find(host) }, 201);
     },
     "PUT /api/v1/federation/peers/mesh.garden/status": (url: URL, init: RequestInit) => setStatus(hostOf(url), init),
@@ -81,7 +83,8 @@ function backend(initial: Peer[] = [peer("mesh.garden", "federating", { follows:
     },
     "POST /api/v1/federation/peers/mesh.garden/refresh": () => jsonResponse({ found: true, peer: find("mesh.garden") }),
     "POST /api/v1/federation/peers/import": (_url: URL, init: RequestInit) => {
-      const hosts = bodyOf(init).hosts as string[];
+      const { hosts, reasons } = bodyOf(init) as { hosts: string[]; reasons?: string[] };
+      if (!reasons?.length) return noReason();
       const added = hosts.filter((h) => /^[a-z.]+\.[a-z]+$/.test(h) && !find(h));
       state.peers = [...state.peers, ...added.map((h) => peer(h, "blocked"))];
       return jsonResponse({ added, skipped: hosts.filter((h) => find(h) && !added.includes(h)), invalid: hosts.filter((h) => !/^[a-z.]+\.[a-z]+$/.test(h)) });
@@ -90,13 +93,24 @@ function backend(initial: Peer[] = [peer("mesh.garden", "federating", { follows:
 
   function setStatus(host: string, init: RequestInit) {
     const target = find(host)!;
-    target.status = bodyOf(init).status as PeerStatus;
+    const { status, reasons, note } = bodyOf(init) as { status: PeerStatus; reasons?: string[]; note?: string };
+    if (status === "blocked" && !reasons?.length) return noReason();
+    Object.assign(target, { status, block_reasons: status === "blocked" ? reasons : null, block_note: note ?? null });
     target.policy = STATUS_DEFAULTS[target.status];
     return jsonResponse({ peer: target });
   }
 
   return { state, fetchMock };
 }
+
+const noReason = () => jsonResponse({ error_code: "validation.field_range", message: "Say why." }, 422);
+/** Gives a reason in the dialog that asks for one. */
+const sayWhy = async (user: ReturnType<typeof renderPanel>["user"], reason = "Spam") => {
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("button", { name: "Block" })).toBeDisabled();
+  await user.click(dialog.getByRole("checkbox", { name: reason }));
+  await user.click(dialog.getByRole("button", { name: "Block" }));
+};
 
 const renderPanel = (section: string) => renderWithProviders(<ControlPanelPage />, { route: `/control-panel/${section}`, path: "/control-panel/:section?" });
 const peersRegion = async () => within(await screen.findByRole("region", { name: "Peers" }));
@@ -161,7 +175,10 @@ describe("the Peers page", () => {
     await user.click(await section.findByRole("button", { name: /mesh\.garden/ }));
 
     await user.click(details().getByRole("button", { name: "Block" }));
+    await sayWhy(user);
 
+    expect(details().getByRole("button", { name: "Remove" })).toBeDisabled();
+    expect(details().getByText("Spam")).toBeInTheDocument();
     expect(await section.findByRole("button", { name: "Blocked: 2" })).toBeInTheDocument();
     expect(state.peers.find((p) => p.host === "mesh.garden")!.status).toBe("blocked");
     expect(details().getByRole("switch", { name: "Media" })).toBeDisabled();
@@ -331,10 +348,12 @@ describe("the Blocklist page", () => {
 
     await user.type(await section.findByLabelText("Instance to block"), "spam.example");
     await user.click(section.getByRole("button", { name: "Block" }));
+    await sayWhy(user);
     expect(await section.findByText("spam.example")).toBeInTheDocument();
 
     await user.type(section.getByLabelText("Instance to block"), "mesh.garden");
     await user.click(section.getByRole("button", { name: "Block" }));
+    await sayWhy(user);
     expect(await section.findByText("mesh.garden")).toBeInTheDocument();
     expect(state.peers.find((p) => p.host === "mesh.garden")!.status).toBe("blocked");
   });
@@ -346,6 +365,7 @@ describe("the Blocklist page", () => {
 
     await user.type(await section.findByLabelText("Instance to block"), "HTTPS://Mesh.Garden/about");
     await user.click(section.getByRole("button", { name: "Block" }));
+    await sayWhy(user);
     expect(await section.findByText("mesh.garden")).toBeInTheDocument();
     expect(section.queryByRole("alert")).not.toBeInTheDocument();
     expect(state.peers.find((p) => p.host === "mesh.garden")!.status).toBe("blocked");
@@ -359,10 +379,24 @@ describe("the Blocklist page", () => {
     await user.type(aside.getByLabelText("Hosts to block"), "a.example, b.example noise.example{Enter}bad");
     expect(aside.getByText(/4 hosts to block/)).toBeInTheDocument();
     await user.click(aside.getByRole("button", { name: "Import" }));
+    await sayWhy(user);
 
     expect(await aside.findByRole("status")).toHaveTextContent(/Blocked 2, skipped 1 already known, 1 not valid \(bad\)/);
     expect(state.peers.filter((p) => p.status === "blocked").map((p) => p.host)).toEqual(expect.arrayContaining(["a.example", "b.example"]));
   });
+});
+
+it("wants a note with a block for something else", async () => {
+  const { state } = backend();
+  const { user } = renderPanel("blocklist");
+  await user.type(await screen.findByLabelText("Instance to block"), "mesh.garden{Enter}");
+  const dialog = within(await screen.findByRole("dialog", { name: "Block mesh.garden?" }));
+  await user.click(dialog.getByRole("checkbox", { name: "Something else" }));
+  expect(dialog.getByRole("button", { name: "Block" })).toBeDisabled();
+  await user.type(dialog.getByRole("textbox"), "Sells our posts");
+  await user.click(dialog.getByRole("button", { name: "Block" }));
+  expect(await screen.findByText("Something else · Sells our posts")).toBeInTheDocument();
+  expect(state.peers.find((p) => p.host === "mesh.garden")).toMatchObject({ status: "blocked", block_note: "Sells our posts" });
 });
 
 describe("peerHost", () => {

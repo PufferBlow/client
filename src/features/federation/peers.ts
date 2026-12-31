@@ -10,6 +10,27 @@ export type PolicyKey = "media" | "voice" | "discover";
 export const PEER_STATUSES: readonly PeerStatus[] = ["federating", "pending", "limited", "blocked"];
 export const FEDERATION_MODES: readonly FederationMode[] = ["open", "allowlist", "closed"];
 
+/** Why an instance is blocked: a fixed list, so that block lists can be compared. The server says which it takes. */
+const BLOCK_REASONS: Readonly<Record<string, string>> = {
+  spam: "Spam",
+  harassment: "Harassment",
+  hate_speech: "Hate speech",
+  illegal_content: "Illegal content",
+  malware_or_phishing: "Malware or phishing",
+  impersonation: "Impersonation",
+  ban_evasion: "Getting around a ban",
+  suspicious_activity: "Suspicious activity",
+  other: "Something else",
+};
+export const blockReasonLabel = (reason: string): string => BLOCK_REASONS[reason] ?? reason.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+export const BLOCK_NOTE_MAX = 500;
+
+/** What goes with a block. The note is for the owner's own eyes, and has to explain `other`. */
+export interface BlockWhy {
+  reasons: string[];
+  note?: string;
+}
+
 export interface Peer {
   host: string;
   status: PeerStatus;
@@ -23,12 +44,18 @@ export interface Peer {
   last_delivery_at: string | null;
   last_delivery_ok: boolean | null;
   latency_ms: number | null;
+  /** Set while it is blocked; a server from before reasons leaves them out. */
+  block_reasons?: string[] | null;
+  block_note?: string | null;
+  blocked_at?: string | null;
 }
 
 export interface PeerList {
   mode: FederationMode;
   counts: Record<PeerStatus, number>;
   peers: Peer[];
+  /** The reasons a block can be given. Empty on a server that does not ask for one. */
+  block_reasons: string[];
 }
 
 export interface ImportResult {
@@ -45,6 +72,7 @@ export async function listPeers(): Promise<PeerList> {
     mode: body.mode ?? "open",
     counts: { federating: 0, pending: 0, limited: 0, blocked: 0, ...body.counts },
     peers: body.peers ?? [],
+    block_reasons: body.block_reasons ?? [],
   };
 }
 
@@ -62,11 +90,11 @@ export function usePeerAdmin() {
 
   const setMode = useMutation({ mutationFn: (mode: FederationMode) => authed.body("PUT", `${FEDERATION}/mode`, { mode }), onSuccess: refresh });
   const add = useMutation({
-    mutationFn: ({ host, status }: { host: string; status: PeerStatus }) => authed.body("POST", `${FEDERATION}/peers`, { host, status }),
+    mutationFn: (input: { host: string; status: PeerStatus } & Partial<BlockWhy>) => authed.body("POST", `${FEDERATION}/peers`, input),
     onSuccess: refresh,
   });
   const setStatus = useMutation({
-    mutationFn: ({ host, status }: { host: string; status: PeerStatus }) => authed.body("PUT", `${FEDERATION}/peers/${hostPath(host)}/status`, { status }),
+    mutationFn: ({ host, ...change }: { host: string; status: PeerStatus } & Partial<BlockWhy>) => authed.body("PUT", `${FEDERATION}/peers/${hostPath(host)}/status`, change),
     onSuccess: refresh,
   });
   const setPolicy = useMutation({
@@ -80,7 +108,7 @@ export function usePeerAdmin() {
     onSuccess: refresh,
   });
   const importHosts = useMutation({
-    mutationFn: (args: { hosts: string[]; status: PeerStatus }) => authed.body<ImportResult>("POST", `${FEDERATION}/peers/import`, args),
+    mutationFn: (args: { hosts: string[]; status: PeerStatus } & Partial<BlockWhy>) => authed.body<ImportResult>("POST", `${FEDERATION}/peers/import`, args),
     onSuccess: refresh,
   });
 

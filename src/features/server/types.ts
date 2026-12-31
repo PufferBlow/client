@@ -34,6 +34,9 @@ export interface ServerInfo {
   /** Upload limits, in MB. */
   max_image_size?: number | null;
   max_video_size?: number | null;
+  max_audio_size?: number | null;
+  /** Documents and everything else. */
+  max_file_size?: number | null;
   max_sticker_size?: number | null;
   max_gif_size?: number | null;
 }

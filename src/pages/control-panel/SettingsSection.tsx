@@ -133,23 +133,33 @@ function GeneralPanel({ info, draft, onDraft }: { info: ServerInfo; draft: Draft
 
 // ---- limits and file types
 
-const LIMITS: ReadonlyArray<{ key: "max_message_length" | "max_image_size" | "max_video_size" | "max_sticker_size" | "max_gif_size"; label: string; unit: string }> = [
+type LimitKey = "max_message_length" | "max_image_size" | "max_video_size" | "max_audio_size" | "max_document_size" | "max_sticker_size" | "max_gif_size" | "max_total_attachment_size";
+
+const LIMITS: ReadonlyArray<{ key: LimitKey; label: string; unit: string }> = [
   { key: "max_message_length", label: "Message length", unit: "characters" },
   { key: "max_image_size", label: "Image size", unit: "MB" },
   { key: "max_video_size", label: "Video size", unit: "MB" },
+  { key: "max_audio_size", label: "Audio size", unit: "MB" },
+  { key: "max_document_size", label: "Document size", unit: "MB, for documents and other files" },
   { key: "max_sticker_size", label: "Sticker size", unit: "MB" },
   { key: "max_gif_size", label: "GIF size", unit: "MB" },
+  { key: "max_total_attachment_size", label: "All files of one message", unit: "MB together" },
 ];
+
+/** What a limit is now. The server takes the one for documents as `max_document_size` and reports it as `max_file_size`. */
+const limitOf = (info: ServerInfo, key: LimitKey) => (key === "max_document_size" ? info.max_file_size : info[key]);
 
 function LimitsPanel({ info }: { info: ServerInfo }) {
   const admin = useServerSettingsAdmin();
   const { run, loading, feedback } = useSave("Limits saved.");
-  const initial = (key: (typeof LIMITS)[number]["key"]) => String(info[key] ?? "");
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(LIMITS.map((l) => [l.key, initial(l.key)])));
+  // An older server doesn't say what it can't change.
+  const limits = LIMITS.filter(({ key }) => limitOf(info, key) !== undefined);
+  const initial = (key: LimitKey) => String(limitOf(info, key) ?? "");
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(limits.map((l) => [l.key, initial(l.key)])));
 
   const change: Record<string, number> = {};
   let invalid = false;
-  for (const { key } of LIMITS) {
+  for (const { key } of limits) {
     const text = values[key] ?? "";
     if (text === initial(key)) continue;
     const n = toNumber(text);
@@ -168,7 +178,7 @@ function LimitsPanel({ info }: { info: ServerInfo }) {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {LIMITS.map(({ key, label, unit }) => (
+          {limits.map(({ key, label, unit }) => (
             <Field key={key} label={label} hint={unit}>
               <Input
                 aria-label={label}
@@ -280,6 +290,9 @@ export function SettingsSection() {
     data.max_message_length,
     data.max_image_size,
     data.max_video_size,
+    data.max_audio_size,
+    data.max_file_size,
+    data.max_total_attachment_size,
     data.max_sticker_size,
     data.max_gif_size,
     data.allowed_image_types,

@@ -214,6 +214,23 @@ describe("settings", () => {
     });
   });
 
+  it("changes the limits for audio, documents and a whole message", async () => {
+    const user = userEvent.setup();
+    const info = { server_info: { ...serverInfo.server_info, max_audio_size: 10, max_file_size: 10 } };
+    const fetchMock = backend({ "GET /api/v1/system/server-info": info, "PUT /api/v1/system/server-info": { status_code: 200 } });
+    renderPanel("settings");
+
+    for (const [label, value] of [["Audio size", "20"], ["Document size", "30"], ["All files of one message", "60"]] as const) {
+      const field = await screen.findByLabelText(label);
+      await user.clear(field);
+      await user.type(field, value);
+    }
+    await user.click(screen.getByRole("button", { name: "Save limits" }));
+    await screen.findByText("Limits saved.");
+    // The server names the one for documents differently when it reports it.
+    expect(bodyOf(fetchMock, "PUT /api/v1/system/server-info")).toMatchObject({ max_audio_size: 20, max_document_size: 30, max_total_attachment_size: 60 });
+  });
+
   it("saves the welcome message with the rest of General", async () => {
     const user = userEvent.setup();
     const fetchMock = backend({ "PUT /api/v1/system/server-info": { status_code: 200 } });

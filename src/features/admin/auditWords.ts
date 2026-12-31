@@ -1,5 +1,6 @@
 import type { AuditChange, AuditLogEntry } from "./auditLog";
 import { formatBytes } from "../../lib/files";
+import { blockReasonLabel } from "../federation/peers";
 import { durationLabel } from "./moderation";
 import { permissionName } from "./permissions";
 
@@ -166,6 +167,14 @@ const WORDS: Record<string, Words> = {
   sticker_updated: { group: "emoji", says: emoji("changed") },
   sticker_deleted: { group: "emoji", says: emoji("deleted"), harsh: true },
 
+  community_changed: {
+    group: "federation",
+    says: ({ changes }) => {
+      const enabled = changes.find((c) => c.field === "enabled");
+      if (enabled) return `turned the community address ${enabled.after ? "on" : "off"}`;
+      return changes.length > 0 ? "renamed the community address" : "saved the community address";
+    },
+  },
   federation_mode_changed: { group: "federation", says: "changed who this server federates with" },
   peer_added: { group: "federation", says: "added {target}" },
   peer_status_changed: {
@@ -220,6 +229,9 @@ const FIELDS: Record<string, string> = {
   storage_limit_gb: "Storage limit",
   max_image_size: "Largest image",
   max_video_size: "Largest video",
+  max_audio_size: "Largest audio file",
+  max_document_size: "Largest document",
+  max_total_attachment_size: "All files of one message",
   max_sticker_size: "Largest sticker",
   max_gif_size: "Largest GIF",
   allowed_images_extensions: "Image types",
@@ -278,11 +290,21 @@ export const itemLabel = (field: string, item: string): string =>
   field === "privileges" ? permissionName(item) : item;
 
 /** Changes worth a line: one that only repeats what the sentence says is left out. */
-export const changesShown = (entry: AuditLogEntry): AuditChange[] =>
-  entry.action === "peer_status_changed" ? [] : entry.changes;
+export const changesShown = ({ action, changes }: AuditLogEntry): AuditChange[] => {
+  if (action === "peer_status_changed") return [];
+  return action === "community_changed" ? changes.filter((c) => c.field !== "enabled") : changes;
+};
+
+/** Why an instance was blocked, as written with the block. */
+function blockReasons({ action, details, changes }: AuditLogEntry): string[] {
+  const change = changes.find((c) => c.field === "block_reasons");
+  const given = action === "peer_status_changed" ? details.status === "blocked" && (change?.after ?? change?.added) : details.reasons;
+  return Array.isArray(given) ? given.map((reason) => blockReasonLabel(String(reason))) : [];
+}
 
 /** What else the entry says, in words: why, for how long, where. */
-export function notesOf({ action, details: d }: AuditLogEntry): string[] {
+export function notesOf(entry: AuditLogEntry): string[] {
+  const { action, details: d } = entry;
   const notes: string[] = [];
   if (action === "invite_created" || action === "invite_revoked") {
     if (d.note) notes.push(String(d.note));
@@ -300,6 +322,7 @@ export function notesOf({ action, details: d }: AuditLogEntry): string[] {
     notes.push(`${plural(count(d.holders), "person", "people")} had it`);
   if (action === "peer_added" && d.status && d.status !== "federating")
     notes.push(`As ${PEER_IMPORT[String(d.status)] ?? String(d.status)}`);
+  if (/^peers?_/.test(action)) notes.push(...blockReasons(entry));
   if (action === "file_deleted" && d.file) notes.push(String(d.file));
   if (count(d.freed_bytes) > 0) notes.push(`${formatBytes(count(d.freed_bytes))} freed`);
   if (action.endsWith("_report_submitted") && d.category) notes.push(String(d.category));

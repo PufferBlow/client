@@ -60,7 +60,7 @@ export interface MemberRowProps {
 export function MemberRow({ member, state, self, home, actions, onAction, mayReadLog }: MemberRowProps) {
   const profileCard = useProfileCard();
   const { moderation_state: standing } = member;
-  const note = [self && "You", home && member.origin_server && member.origin_server !== home && `@${member.origin_server}`].filter(Boolean).join(" · ");
+  const note = [self && "You", home && member.origin_server && member.origin_server !== home && `@${member.origin_server}`, member.membership_status === "federated" && "Joined by following"].filter(Boolean).join(" · ");
   const copyId = async () => {
     if (await copyToClipboard(member.user_id)) showToast("User ID copied.");
     else showToast("Couldn't copy the ID.", "error");
