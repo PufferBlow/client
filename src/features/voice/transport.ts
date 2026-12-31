@@ -1,6 +1,12 @@
+import { createLogger } from "../../lib/logger";
 import type { FrameEncryption } from "../calls/frameEncryption";
 import { parseSignal, signal, type SignalFrame } from "./signaling";
 import { newParticipant, type IceServer, type VoiceParticipant, type VoiceSessionGrant, type VoiceStatus } from "./types";
+
+const log = createLogger("voice");
+
+/** Which ways round a firewall there are ("stun", "turn"), without the addresses or the sign-in for them. */
+const kindsOf = (servers: IceServer[]) => [...new Set(servers.flatMap(({ urls }) => urls).map((url) => url.split(":")[0]))];
 
 /** Everything the browser provides, so the transport can be driven by fakes in tests. */
 export interface VoiceDeps {
@@ -86,10 +92,12 @@ export class VoiceTransport {
 
   async connect(): Promise<void> {
     this.events.onStatus("connecting");
+    log.info("joining a call", { session: this.grant.sessionId, iceServers: kindsOf(this.grant.iceServers), audioKbps: this.grant.audioKbps, encrypted: this.deps.encryption !== undefined });
 
     try {
       this.microphone = await this.deps.getMicrophone();
     } catch (error) {
+      log.warn("couldn't open the microphone", error);
       throw this.fail(new VoiceError("microphone", microphoneMessage(error)));
     }
     if (this.closed) {
@@ -117,6 +125,7 @@ export class VoiceTransport {
       this.playRemote(event);
     };
     peer.onconnectionstatechange = () => {
+      log.info(`audio connection: ${peer.connectionState}`, { ice: peer.iceConnectionState });
       if (peer.connectionState === "failed") this.fail(new VoiceError("connection", "The audio connection failed."));
     };
 
@@ -135,9 +144,11 @@ export class VoiceTransport {
       this.abortOpen = () => reject(new VoiceError("connection", "Cancelled."));
       socket.onopen = () => {
         opened = true;
+        log.debug("reached the voice server");
         resolve();
       };
-      socket.onclose = () => {
+      socket.onclose = (event?: CloseEvent) => {
+        log.warn(`the voice server ${opened ? "closed the connection" : "could not be reached"} (code ${event?.code ?? "unknown"})`);
         if (!opened) reject(new VoiceError("connection", "Couldn't reach the voice server."));
         else if (!this.closed) this.fail(new VoiceError("connection", "The connection to the voice server was lost."));
       };
@@ -160,6 +171,7 @@ export class VoiceTransport {
   disconnect(): void {
     if (this.closed) return;
     this.closed = true;
+    log.info("leaving the call");
     this.send(signal.leave());
     this.abortOpen?.();
     this.teardown();
@@ -218,6 +230,7 @@ export class VoiceTransport {
         if (!this.participants.has(this.self.userId)) {
           this.participants.set(this.self.userId, { ...newParticipant(this.self.userId, this.self.username), isMuted: this.muted, isDeafened: this.deafened });
         }
+        log.info(`in the call, ${this.participants.size} people`);
         this.emitParticipants();
         this.startPing();
         this.events.onStatus("connected");
@@ -360,6 +373,7 @@ export class VoiceTransport {
   private fail(error: VoiceError): VoiceError {
     if (!this.failedAlready && !this.closed) {
       this.failedAlready = true;
+      log.error(`the call failed (${error.kind}): ${error.message}`);
       this.closed = true;
       this.teardown();
       this.events.onStatus("failed", error.message);

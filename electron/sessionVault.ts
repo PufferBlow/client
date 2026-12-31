@@ -11,6 +11,10 @@
  * switches between them with `activate`; `refresh`, `revoke` and `clear` act on the active one.
  */
 
+import { createMainLogger } from "./log";
+
+const log = createMainLogger("vault");
+
 export interface VaultDeps {
   /** False when the OS offers no keychain (e.g. Linux without a secret service). */
   encryptionAvailable(): boolean;
@@ -124,8 +128,9 @@ export class SessionVault {
     if (!entry) return;
     try {
       await this.post(entry.apiUrl, "/api/v1/auth/revoke", entry.refreshToken);
-    } catch {
+    } catch (error) {
       // Signing out never depends on the instance answering.
+      log.warn("signed out here, but the instance couldn't be told", error);
     }
   }
 
@@ -146,19 +151,27 @@ export class SessionVault {
   private async doRefresh(account: string): Promise<RefreshResult> {
     this.load();
     const entry = this.entries.get(account);
-    if (!entry) return { outcome: "rejected" };
+    if (!entry) {
+      log.warn("nothing to renew: no session is stored for the active account");
+      return { outcome: "rejected" };
+    }
 
     let response: Awaited<ReturnType<VaultDeps["fetch"]>>;
     try {
       response = await this.post(entry.apiUrl, "/api/v1/auth/refresh", entry.refreshToken);
-    } catch {
+    } catch (error) {
+      log.warn("couldn't renew the session: no answer from the instance", error);
       return { outcome: "unreachable" };
     }
+    if (!response.ok) log.warn(`couldn't renew the session: the instance answered ${response.status}`);
     if (response.status >= 500) return { outcome: "unreachable" };
     if (!response.ok) return { outcome: "rejected" };
 
     const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.auth_token !== "string" || !body.auth_token) return { outcome: "rejected" };
+    if (!body || typeof body.auth_token !== "string" || !body.auth_token) {
+      log.error("couldn't renew the session: the instance's answer had no token in it");
+      return { outcome: "rejected" };
+    }
 
     // Signed out (or signed in again) while this was in flight: don't bring the old session back.
     if (this.entries.get(account) !== entry) return { outcome: "rejected" };
@@ -189,7 +202,8 @@ export class SessionVault {
     try {
       if (remembered.length === 0) this.deps.remove();
       else this.deps.write(this.deps.encrypt(JSON.stringify({ version: 2, active: this.active, entries: remembered })));
-    } catch {
+    } catch (error) {
+      log.error("couldn't save the sessions; they will be gone after a restart", error);
       // The disk is the page's last resort; an unwritable file only costs "stay signed in".
     }
   }
@@ -211,7 +225,8 @@ export class SessionVault {
       }
       if (isAccount(parsed.active) && this.entries.has(parsed.active)) this.active = parsed.active;
       else if (!this.entries.has(this.active)) this.active = this.entries.keys().next().value ?? DEFAULT_ACCOUNT;
-    } catch {
+    } catch (error) {
+      log.error("the saved sessions are unreadable, starting signed out", error);
       this.entries.clear(); // unreadable (another user's keychain, corruption): start signed out
     }
   }

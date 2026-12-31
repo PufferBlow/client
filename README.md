@@ -75,6 +75,14 @@ Sign in with your handle, which is your name and your server's address: `ada@cha
 
 If the browser can't reach the server, add the client's address to `cors_origins` in the server's `config.toml`.
 
+### Logs
+
+The desktop app keeps a log of what it did and what went wrong: starting, signing in, failed requests, the live connection, calls and crashes. Open it from **Settings → Desktop app → Logs** or the tray icon's menu. On Windows it is in `%APPDATA%\pufferblow-client\logs`. **Detailed logs**, on the same screen, also records every request and live update.
+
+`npm run dev:desktop` always logs in detail and prints the same lines in the terminal. In a browser, the log is in the developer tools' console; run `localStorage.pb_log_level = "debug"` there and reload to see everything.
+
+Messages, passwords, recovery codes and sign-in tokens are left out. When you add a log line, use `createLogger` (`src/lib/logger.ts`) or `createMainLogger` (`electron/log.ts`), which both mask private data, and still don't pass them what someone wrote.
+
 ## Build it
 
 **Web.** `npm run build` writes a static site to `dist/`. Serve it from any web host that:

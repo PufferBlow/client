@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { api } from "../services/api";
-import { createLogger, getLogLevel, redact, redactText, setLogLevel } from "./logger";
+import { createLogger, getLogLevel, setLogLevel } from "./logger";
+import { redact, redactText, toLogText } from "./redact";
 
 describe("redaction", () => {
   it("masks tokens and passwords in URLs and text", () => {
     expect(redactText("http://h/ws?auth_token=abc123&protocol=1")).toBe("http://h/ws?auth_token=***&protocol=1");
-    expect(redactText("/signin?username=ann&password=hunter2")).toBe("/signin?username=ann&password=***");
+    expect(redactText("/signin?username=ann&password=hunter2")).toBe("/signin?username=***&password=***");
     expect(redactText("refresh_token: xyz")).toContain("***");
     expect(redactText("nothing secret here")).toBe("nothing secret here");
   });
@@ -24,7 +25,50 @@ describe("redaction", () => {
   });
 });
 
+describe("what stays out of the log", () => {
+  it("masks what was searched for, but keeps numbers, yes or no, and ids", () => {
+    const id = "0b9c2f6e-1d7a-4a53-9f0e-5a2f6d9c1b11";
+    expect(redactText(`/search?q=my%20secret&page=2&dm=true&channel=${id}`)).toBe(`/search?q=***&page=2&dm=true&channel=${id}`);
+  });
+
+  it("masks a token in a header, a subprotocol or on its own", () => {
+    expect(redactText("Authorization Bearer abc.def-1")).toBe("Authorization Bearer ***");
+    expect(redactText("protocols pufferblow.v1, bearer.abc.def")).toBe("protocols pufferblow.v1, bearer.***");
+    expect(redactText("got eyJhbGciOi.eyJzdWIi.c2ln back")).toBe("got *** back");
+    expect(redactText("wss://sfu/rtc/v1/ws?join_token=abc")).toBe("wss://sfu/rtc/v1/ws?join_token=***");
+  });
+
+  it("masks messages, codes and call details, but not whether a token exists", () => {
+    const data = { content: "hi", email: "a@b.c", recovery_codes: ["1"], invite_code: "x", sdp: "v=0", hasToken: true, code: "auth.invalid" };
+    expect(redact(data)).toEqual({ content: "***", email: "***", recovery_codes: "***", invite_code: "***", sdp: "***", hasToken: true, code: "auth.invalid" });
+  });
+
+  it("does not quote what an unreadable answer said", () => {
+    let error: unknown;
+    try {
+      JSON.parse('"my diary" and more');
+    } catch (caught) {
+      error = caught;
+    }
+    expect(toLogText("failed", [error], true)).not.toContain("diary");
+  });
+
+  it("writes data as JSON, and where an error came from on lines of its own", () => {
+    const text = toLogText("failed", [{ ms: 5, token: "SECRET" }, new TypeError("no")], true);
+    expect(text.split("\n")[0]).toBe('failed {"ms":5,"token":"***"} | TypeError: no');
+    expect(text.split("\n")[1]).toMatch(/^at /);
+  });
+});
+
 describe("logger", () => {
+  it("hands every event to the desktop app's log file, whatever the console shows", () => {
+    const write = vi.fn();
+    window.electron = { logs: { write } } as never;
+    createLogger("net").debug("GET /x?token=SECRET", { ms: 3 });
+    delete window.electron;
+    expect(write).toHaveBeenCalledWith("debug", "net", 'GET /x?token=*** {"ms":3}');
+  });
+
   // `restoreMocks` undoes spies after every test, so they are made fresh for each one.
   let spies: Record<"debug" | "info" | "warn" | "error", MockInstance>;
 

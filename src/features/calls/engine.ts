@@ -1,3 +1,4 @@
+import { createLogger } from "../../lib/logger";
 import { VoiceTransport, type VoiceDeps } from "../voice/transport";
 import type { VoiceSessionGrant } from "../voice/types";
 import { signBinding, verifyBinding, type BindingContext, type BindingRole } from "./crypto/binding";
@@ -7,6 +8,8 @@ import { safetyNumber } from "./crypto/safety";
 import { acceptKey, assess, type PinStore, type TrustDecision } from "./crypto/trust";
 import type { FrameEncryption } from "./frameEncryption";
 import type { CallState, IceServer } from "./types";
+
+const log = createLogger("call");
 
 /** What the browser provides, so a call can be driven by fakes in tests. */
 export interface CallDeps {
@@ -134,6 +137,7 @@ export class CallEngine {
     try {
       this.microphone = await deps.getMicrophone();
     } catch (error) {
+      log.warn("couldn't open the microphone", error);
       throw this.fail(microphoneMessage(error));
     }
     if (this.closed) {
@@ -174,6 +178,7 @@ export class CallEngine {
     };
     peer.onconnectionstatechange = () => {
       if (this.closed || this.mode !== "direct") return;
+      log.info(`direct connection: ${peer.connectionState}`, { ice: peer.iceConnectionState });
       if (peer.connectionState === "connected") {
         if (this.connectTimer) clearTimeout(this.connectTimer);
         this.connectTimer = null;
@@ -290,6 +295,7 @@ export class CallEngine {
     const decision = await assess(this.setup.pins, this.setup.peer.userId, e2ee.key_id, e2ee.public_key);
     if (!decision) throw new Error("The other side's key does not match its id. The call was refused.");
 
+    log.info(`the other side's key is ${decision.trust}`);
     if (decision.trust === "changed") {
       this.held = { type, payload, decision };
       this.setup.onState({ encryption: { status: "key_changed", keyId: decision.keyId } });
@@ -344,6 +350,7 @@ export class CallEngine {
   /** The direct path is not going to work. Carry on through the media server, if that can be done without giving up encryption. */
   private async directFailed(reason: string): Promise<void> {
     if (this.closed || this.mode === "relay") return;
+    log.warn(`no direct connection, trying the media server: ${reason}`);
     try {
       await this.enterRelay();
     } catch (error) {
@@ -359,6 +366,7 @@ export class CallEngine {
       throw new Error("The audio could not connect directly, and this browser cannot encrypt a relayed call, so the call was ended.");
     }
     this.mode = "relay";
+    log.info("moving the call to the media server");
     this.relayEncryption = encryption;
     if (this.connectTimer) clearTimeout(this.connectTimer);
     this.connectTimer = null;
@@ -462,6 +470,7 @@ export class CallEngine {
   private fail(message: string): Error {
     if (!this.closed) {
       this.closed = true;
+      log.error(`the call failed: ${message}`, { callId: this.setup.callId, role: this.setup.role, route: this.mode });
       this.teardown();
       this.setup.onState({ phase: "failed", error: message });
     }

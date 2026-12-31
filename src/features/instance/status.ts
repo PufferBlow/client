@@ -2,7 +2,10 @@ import { useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../services/api";
 import { renewSession } from "../../services/auth";
+import { createLogger } from "../../lib/logger";
 import { instanceAnswers } from "./probe";
+
+const log = createLogger("instance");
 
 /**
  * Whether the signed-in instance is usable as a whole, as opposed to one request failing:
@@ -22,6 +25,7 @@ export function getInstanceStatus(): InstanceStatus {
 
 export function setInstanceStatus(next: InstanceStatus): void {
   if (next === status) return;
+  (next === "ok" ? log.info : log.warn)(`the instance went from ${status} to ${next}`);
   status = next;
   listeners.forEach((listener) => listener());
 }

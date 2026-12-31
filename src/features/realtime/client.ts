@@ -37,6 +37,17 @@ export function splitCredential(url: string): { url: string; protocols: string[]
   }
 }
 
+/** What kind of frame it was, without what it carried. */
+function describeFrame(data: unknown): Record<string, unknown> {
+  if (typeof data !== "string") return { kind: typeof data };
+  try {
+    const { type, version, name } = (JSON.parse(data) ?? {}) as Record<string, unknown>;
+    return { type, version, name };
+  } catch {
+    return { kind: "not JSON", length: data.length };
+  }
+}
+
 const PING_INTERVAL_MS = 30_000;
 // The server answers a ping as soon as it reads it; allow for a slow network, not a slow server.
 const PONG_TIMEOUT_MS = 10_000;
@@ -136,9 +147,9 @@ export class RealtimeClient {
     socket.onmessage = (message: MessageEvent) => {
       this.clearPongTimer(); // any traffic proves the link is alive
       const frame = parseServerFrame(message.data);
-      if (!frame) log.warn("dropped an undecodable frame");
+      if (!frame) log.warn("dropped a frame this version can't read", describeFrame(message.data));
       else if (frame.type !== "pong") {
-        log.debug(`← ${frame.type}`);
+        log.debug(`← ${frame.type === "event" ? frame.name : frame.type}`);
         this.options.onFrame(frame);
       }
     };
