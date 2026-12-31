@@ -10,9 +10,10 @@ function bridge(initial: UpdateState) {
   const api = {
     desktop: {
       get: vi.fn(async () => ({ closeToTray: true, version: "1.0.0" })),
-      set: vi.fn(async (patch: { closeToTray: boolean }) => patch),
+      set: vi.fn(async (patch: { closeToTray?: boolean; detailedLogs?: boolean }) => patch),
       onChange: vi.fn(() => () => {}),
     },
+    logs: { write: vi.fn(), openFolder: vi.fn(async () => {}), save: vi.fn(async () => true) },
     updates: {
       state: vi.fn(async () => initial),
       check: vi.fn(async () => {}),
@@ -53,6 +54,21 @@ describe("the desktop app's settings", () => {
     push({ status: "ready", version: "1.1.0" });
     await userEvent.click(await screen.findByRole("button", { name: "Restart to update" }));
     expect(api.updates.install).toHaveBeenCalled();
+  });
+
+  it("turns detailed logs on, opens the log folder, and says how saving a copy went", async () => {
+    const { api } = bridge({ status: "idle" });
+    render(<DesktopSection />);
+    await userEvent.click(await screen.findByRole("switch", { name: "Detailed logs" }));
+    expect(api.desktop.set).toHaveBeenCalledWith({ detailedLogs: true });
+    await userEvent.click(screen.getByRole("button", { name: "Open log folder" }));
+    expect(api.logs.openFolder).toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save a copy…" }));
+    expect(await screen.findByText("Logs saved.")).toBeInTheDocument();
+    api.logs.save.mockRejectedValueOnce(new Error("EACCES"));
+    await userEvent.click(screen.getByRole("button", { name: "Save a copy…" }));
+    expect(await screen.findByText(/Couldn't save the logs/)).toBeInTheDocument();
   });
 
   it("offers the title bar button only once an update is ready", async () => {

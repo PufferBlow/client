@@ -4,9 +4,11 @@ export interface DesktopSettings {
   closeToTray: boolean;
   /** Start Pufferblow when the person signs in to their computer. */
   openAtLogin: boolean;
+  /** Also log every request and live update, not only what went wrong and what the app did. */
+  detailedLogs: boolean;
 }
 
-export const DEFAULT_SETTINGS: DesktopSettings = { closeToTray: true, openAtLogin: false };
+export const DEFAULT_SETTINGS: DesktopSettings = { closeToTray: true, openAtLogin: false, detailedLogs: false };
 
 /** The entries of `value` that are settings of the right type. */
 function knownSettings(value: unknown): Partial<DesktopSettings> {

@@ -43,6 +43,8 @@ export class RealtimeSession {
   private subscribed: Set<string> | null = null;
   private readonly queued = new Set<string>();
   private draining = false;
+  /** Events already logged as unusable; one line each is enough. */
+  private readonly unusable = new Set<string>();
 
   constructor(private readonly options: SessionOptions) {
     this.transport = new RealtimeClient({
@@ -89,7 +91,7 @@ export class RealtimeSession {
       this.subscribed.add(id);
       void subscribeChannel(this.commandClient, id)
         .then((result) => this.tracker.setBaseline(id, result.seq, result.epoch))
-        .catch(() => this.subscribed?.delete(id)); // not allowed or dropped: try again on the next sync
+        .catch(() => this.subscribed?.delete(id)); // logged by the command; not allowed or dropped: try again on the next sync
     }
   }
 
@@ -135,6 +137,7 @@ export class RealtimeSession {
   private handleFrame(frame: ServerFrame): void {
     switch (frame.type) {
       case "hello": {
+        log.info("the instance said hello", { session: frame.sessionId, protocols: frame.supported });
         const epochChanged = this.tracker.observeEpoch(frame.epoch);
         if (this.helloSeen || epochChanged) {
           // Whatever happened while the socket was down is gone: refetch the rest and resync messages.
@@ -164,9 +167,16 @@ export class RealtimeSession {
               }
             }
             this.options.onEvent(event);
+          } else if (!this.unusable.has(frame.name)) {
+            this.unusable.add(frame.name);
+            // The names of its fields say what changed on the server, and nothing about what was sent.
+            log.warn(`ignored a ${frame.name} event: this version doesn't know it, or something is missing from it`, { fields: Object.keys(frame.data) });
           }
         }
-        if (verdict.resync && frame.channelId) this.resync(frame.channelId);
+        if (verdict.resync && frame.channelId) {
+          log.info(`missed something in ${frame.channelId}, catching up`);
+          this.resync(frame.channelId);
+        }
         return;
       }
 

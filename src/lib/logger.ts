@@ -1,9 +1,14 @@
+import { redact, redactText, toLogText } from "./redact";
+
 /**
  * The client's logger: one line per event as `time LEVEL [scope] message`, then any structured
- * data as separate console arguments so DevTools can expand it. Secrets never reach the console:
- * tokens and passwords are masked in strings (URLs) and in object fields.
+ * data as separate console arguments so DevTools can expand it. Private things never get there:
+ * see `redact.ts`.
  *
- * The level defaults to `debug` in development, `warn` in a production build and `silent` under
+ * In the desktop app every event also goes to the main process, which keeps the log file
+ * (`electron/log.ts`) and decides by its own level what is written.
+ *
+ * The console's level defaults to `debug` in development, `warn` in a production build and `silent` under
  * tests. Override it from DevTools with `localStorage.pb_log_level = "debug"` (then reload), or
  * call `setLogLevel("debug")` from code.
  */
@@ -40,28 +45,6 @@ export function setLogLevel(level: LogLevel): void {
 
 export const getLogLevel = (): LogLevel => threshold;
 
-const SECRET_FIELD = /token|password|secret|authorization|cookie/i;
-const SECRET_PARAM = /([?&;\s"']*(?:auth_token|refresh_token|access_token|token|password)["']?\s*[=:]\s*)[^&\s"',}]+/gi;
-const MASK = "***";
-
-/** Masks `token=…`/`password=…` style values inside a string, e.g. a request URL. */
-export function redactText(text: string): string {
-  return text.replace(SECRET_PARAM, `$1${MASK}`);
-}
-
-/** A copy of `value` safe to print: secret-looking fields masked, long strings and deep nesting cut short. */
-export function redact(value: unknown, depth = 0): unknown {
-  if (typeof value === "string") return redactText(value.length > 500 ? `${value.slice(0, 500)}…` : value);
-  if (value instanceof Error) return { name: value.name, message: redactText(value.message) };
-  if (value === null || typeof value !== "object") return value;
-  if (value instanceof FormData) return "[FormData]";
-  if (depth >= 4) return Array.isArray(value) ? "[Array]" : "[Object]";
-  if (Array.isArray(value)) return value.slice(0, 20).map((item) => redact(item, depth + 1));
-  const out: Record<string, unknown> = {};
-  for (const [key, field] of Object.entries(value)) out[key] = SECRET_FIELD.test(key) ? MASK : redact(field, depth + 1);
-  return out;
-}
-
 const STYLE = {
   time: "color:#8a8a8a",
   debug: "color:#8a8a8a;font-weight:bold",
@@ -96,6 +79,11 @@ export interface Logger {
 /** A logger for one area of the app, e.g. `createLogger("net")`. */
 export function createLogger(scope: string): Logger {
   const emit = (level: Exclude<LogLevel, "silent">, message: string, data: unknown[]) => {
+    try {
+      window.electron?.logs?.write(level, scope, toLogText(message, data, level === "error"));
+    } catch {
+      // Logging must never be what breaks the app.
+    }
     if (ORDER[level] < ORDER[threshold]) return;
     const method = level === "debug" ? "debug" : level;
     console[method](

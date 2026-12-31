@@ -1,4 +1,7 @@
+import { createLogger } from "../../lib/logger";
 import { buildCommand, type AckFrame, type ErrorCode, type ErrorFrame, type ServerFrame } from "./protocol";
+
+const log = createLogger("ws:command");
 
 /** A command the server refused, or that never got an answer. */
 export class CommandError extends Error {
@@ -25,6 +28,8 @@ export interface SendOptions {
 }
 
 interface Pending {
+  name: string;
+  sentAt: number;
   resolve: (ack: AckFrame) => void;
   reject: (error: CommandError) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -51,14 +56,16 @@ export class CommandClient {
     const id = this.nextId();
     return new Promise<AckFrame>((resolve, reject) => {
       if (!this.transport.send(JSON.stringify(buildCommand(id, name, data)))) {
+        log.warn(`${name} not sent: not connected`);
         reject(new CommandError("NOT_CONNECTED", "Not connected to the server.", true));
         return;
       }
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        log.warn(`${id} ${name} got no answer`);
         reject(new CommandError("TIMEOUT", "The server did not answer in time.", true));
       }, options.timeoutMs ?? this.defaultTimeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { name, sentAt: performance.now(), resolve, reject, timer });
     });
   }
 
@@ -69,13 +76,23 @@ export class CommandClient {
 
   /** Feed every inbound frame here. Returns true when it answered one of our commands. */
   handleFrame(frame: ServerFrame): boolean {
-    if (frame.type === "ack") return this.settle(frame.id, (p) => p.resolve(frame));
-    if (frame.type === "error" && frame.id !== null) return this.settle(frame.id, (p) => p.reject(toError(frame)));
+    if (frame.type === "ack") {
+      return this.settle(frame.id, (p) => {
+        log.debug(`${frame.id} ${p.name} done in ${Math.round(performance.now() - p.sentAt)}ms`);
+        p.resolve(frame);
+      });
+    }
+    if (frame.type === "error") {
+      const name = (frame.id !== null && this.pending.get(frame.id)?.name) || "a command";
+      log.warn(`${frame.id ?? "?"} ${name} was refused: ${frame.code}`, { message: frame.message });
+      if (frame.id !== null) return this.settle(frame.id, (p) => p.reject(toError(frame)));
+    }
     return false;
   }
 
   /** The socket dropped: nothing in flight can be answered any more. */
   rejectAll(): void {
+    if (this.pending.size > 0) log.warn(`the connection dropped with ${this.pending.size} commands unanswered`, [...this.pending.values()].map((p) => p.name));
     for (const [id, pending] of this.pending) {
       clearTimeout(pending.timer);
       pending.reject(new CommandError("DISCONNECTED", "The connection dropped before the server answered.", true));

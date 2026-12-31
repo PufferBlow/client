@@ -116,10 +116,12 @@ export interface DownloadOptions {
  * are fetched first, read as a stream so the caller can show how far along it is.
  */
 export async function downloadFile(url: string, filename: string, { onProgress, signal }: DownloadOptions = {}): Promise<void> {
-  log.debug(`downloading ${filename}`, { url });
+  // Not its name or address: the name is the sender's own words, and the address opens the file.
+  const kind = /\.\w{1,8}$/.exec(filename)?.[0] ?? "unnamed";
+  log.debug(`downloading a ${kind} file`);
   const response = await fetch(url, { signal });
   if (!response.ok) {
-    log.warn(`download of ${filename} failed with ${response.status}`, { url });
+    log.warn(`download of a ${kind} file failed with ${response.status}`);
     throw new Error(`Download failed (${response.status}).`);
   }
   const total = Number(response.headers.get("content-length")) || 0;
@@ -140,7 +142,7 @@ export async function downloadFile(url: string, filename: string, { onProgress, 
   } else {
     blob = await response.blob();
   }
-  log.info(`downloaded ${filename} (${formatBytes(blob.size)})`);
+  log.info(`downloaded a ${kind} file (${formatBytes(blob.size)})`);
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;

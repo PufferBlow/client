@@ -1,8 +1,11 @@
-import { createLogger, redactText } from "../lib/logger";
+import { createLogger } from "../lib/logger";
+import { redactText } from "../lib/redact";
 
 const log = createLogger("net");
 
 const DEFAULT_TIMEOUT = 15_000;
+/** An answer slower than this is worth a line of its own. */
+const SLOW_MS = 3_000;
 let nextRequestId = 1;
 
 export class ApiError extends Error {
@@ -12,6 +15,8 @@ export class ApiError extends Error {
     message: string,
     public details: Record<string, unknown> = {},
     public retryAfterSeconds: number | null = null,
+    /** The instance's own name for the request: its log has the same one. */
+    public requestId: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -45,6 +50,7 @@ interface ErrorEnvelope {
   detail?: unknown;
   details?: Record<string, unknown>;
   retry_after_seconds?: number | null;
+  request_id?: string | null;
 }
 
 function toApiError(status: number, payload: unknown): ApiError {
@@ -57,6 +63,7 @@ function toApiError(status: number, payload: unknown): ApiError {
     message,
     body.details ?? {},
     body.retry_after_seconds ?? null,
+    typeof body.request_id === "string" ? body.request_id : null,
   );
 }
 
@@ -153,13 +160,18 @@ async function request<T>(method: Method, url: string, options: RequestOptions =
     const { status, ok, payload } = sent;
 
     if (!ok) throw toApiError(status, payload);
-    log.debug(`#${id} ← ${status} ${method} ${target} in ${elapsed()}`);
+    const slow = !form && performance.now() - startedAt > SLOW_MS;
+    (slow ? log.warn : log.debug)(`#${id} ← ${status} ${method} ${target} in ${elapsed()}${slow ? " (slow)" : ""}`);
     return payload as T;
   } catch (error) {
     if (error instanceof ApiError) {
       // A 4xx is the server answering "no" (often routine, e.g. a wrong password); a 5xx is its fault.
       const report = error.status >= 500 ? log.error : log.warn;
-      report(`#${id} ← ${error.status} ${method} ${target} in ${elapsed()}: ${error.code}`, { message: error.message, details: error.details });
+      report(`#${id} ← ${error.status} ${method} ${target} in ${elapsed()}: ${error.code}`, {
+        message: error.message,
+        details: error.details,
+        ...(error.requestId && { requestId: error.requestId }),
+      });
       throw error;
     }
     if (error instanceof DOMException && error.name === "AbortError") {
@@ -167,7 +179,7 @@ async function request<T>(method: Method, url: string, options: RequestOptions =
       (cancelled ? log.debug : log.warn)(`#${id} ✕ ${method} ${target} ${cancelled ? "cancelled" : `timed out after ${timeout}ms`}`);
       throw new ApiError(0, cancelled ? "aborted" : "timeout", cancelled ? "Request cancelled" : "Request timed out");
     }
-    log.error(`#${id} ✕ ${method} ${target} failed after ${elapsed()}: network error`, error);
+    log.error(`#${id} ✕ ${method} ${target} failed after ${elapsed()}: network error`, { reason: error instanceof Error ? error.message : String(error) });
     throw new ApiError(0, "network", error instanceof Error ? error.message : "Network error");
   } finally {
     clearTimeout(timer);

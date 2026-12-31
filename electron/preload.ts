@@ -40,6 +40,13 @@ const api = {
       return () => ipcRenderer.removeListener("desktop:navigate", listener);
     },
   },
+  /** The log file, kept by the main process (`electron/log.ts`); it leaves out what is below its own level. */
+  logs: {
+    write: (level: string, scope: string, text: string) => ipcRenderer.send("logs:write", level, scope, text),
+    openFolder: (): Promise<void> => ipcRenderer.invoke("logs:open"),
+    /** Asks where to save one file with all the logs. False when that was cancelled. */
+    save: (): Promise<boolean> => ipcRenderer.invoke("logs:save"),
+  },
   /** Updates download in the background; `install` restarts into a downloaded one. */
   updates: {
     state: (): Promise<UpdateState> => ipcRenderer.invoke("updates:state"),

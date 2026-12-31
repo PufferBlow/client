@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createLogger } from "../../lib/logger";
 import { getStoredInstance } from "../../services/instance";
 import { useUsers, useMyProfile } from "../users/hooks";
 import { useVoice } from "../voice/voiceContext";
@@ -14,6 +15,8 @@ import { playSound } from "../sounds/sounds";
 import { notifyIncomingCall, startCalling, startRinging } from "./ring";
 import { callSignals } from "./signals";
 import { IDLE_CALL, type CallState, type IceServer } from "./types";
+
+const log = createLogger("call");
 
 /** A call nobody picks up is given up on after this long. */
 const RING_MS = 45_000;
@@ -225,8 +228,11 @@ export function CallProvider({ children, deps = browserCallDeps, keyStore, pinSt
     const before = lastPhase.current;
     lastPhase.current = state.phase;
     if (before === state.phase) return;
+    log.info(`${state.direction ?? "a"} call: ${before} to ${state.phase}`, { callId: state.callId, route: state.route });
     if (state.phase === "connected") playSound("accept");
     else if ((state.phase === "ended" || state.phase === "failed") && before !== "ended" && before !== "failed") playSound("end");
+    // Only the phase is news; the rest is there to say which call it was.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase]);
 
   // ── what the other side does ──────────────────────────────

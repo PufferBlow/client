@@ -1,13 +1,15 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, protocol, safeStorage, screen, shell, Tray } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, protocol, safeStorage, screen, shell, Tray } from "electron";
 import { autoUpdater } from "electron-updater";
 import { readFileSync, rmSync, statSync, writeFileSync } from "fs";
 import { join } from "path";
 import { pathToFileURL } from "url";
+import { logAppEvents, logStart, logWindowEvents, notePageLogs } from "./appEvents";
 import { appMenuTemplate } from "./appMenu";
 import { APP_SCHEME, APP_URL, resolveAppFile } from "./appProtocol";
 import { contextMenuTemplate } from "./contextMenu";
 import { LINK_SCHEME, linkInArguments, routeForLink } from "./deepLink";
 import { DesktopSettingsStore } from "./desktopSettings";
+import { createMainLogger, LogFile, setLogFile } from "./log";
 import { SessionVault } from "./sessionVault";
 import { UpdateManager, type UpdateState, type Updater } from "./updates";
 import { MIN_HEIGHT, MIN_WIDTH, parseWindowState } from "./windowState";
@@ -27,7 +29,24 @@ let quitting = false;
 // A second launch (the desktop shortcut, a link) shows the window that is already running instead of starting another.
 const firstInstance = app.requestSingleInstanceLock();
 if (!firstInstance) app.quit();
+
+const log = createMainLogger("app");
+/** A run from source logs everything, and prints it in the terminal it was started from. */
+const logFile = new LogFile({
+  directory: app.getPath("logs"),
+  home: app.getPath("home"),
+  level: app.isPackaged ? "info" : "debug",
+  echo: app.isPackaged ? undefined : (line) => process.stdout.write(line),
+});
+// The terminal can go away before the app does.
+process.stdout.on("error", () => undefined);
+if (firstInstance) {
+  setLogFile(logFile);
+  logAppEvents();
+}
+
 app.on("second-instance", (_event, argv) => {
+  log.info("started again; showing the window that is already open");
   showWindow();
   openLink(linkInArguments(argv));
 });
@@ -46,6 +65,7 @@ let pendingRoute: string | null = null;
 
 function openLink(link: string | undefined) {
   const route = link ? routeForLink(link) : null;
+  if (link) log.info(route ? "opened by a link" : "ignored a link that isn't a place in the app");
   if (!route) return;
   if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send("desktop:navigate", route);
   else pendingRoute = route;
@@ -167,6 +187,7 @@ function createWindow() {
     mainWindow?.show();
   });
   rememberWindowState(mainWindow);
+  logWindowEvents(mainWindow);
 
   // The close button hides the window and leaves the app in the tray, like Discord; Quit in the tray menu ends it.
   mainWindow.on("close", (event) => {
@@ -254,8 +275,28 @@ function trayMenu(): Electron.Menu {
       },
     },
     { type: "separator" },
+    { label: "Open log folder", click: () => void openLogFolder() },
     { label: "Quit Pufferblow", click: () => app.quit() },
   ]);
+}
+
+/** Detailed logs are a choice in the settings; a run from source always has them. */
+function applyLogLevel() {
+  logFile.level = settings.get().detailedLogs || !app.isPackaged ? "debug" : "info";
+}
+
+async function openLogFolder(): Promise<void> {
+  const problem = await shell.openPath(logFile.directory);
+  if (problem) log.warn(`couldn't open the log folder: ${problem}`);
+}
+
+/** Asks where to put one file with every log still kept. False when the person changed their mind. */
+async function saveLogs(): Promise<boolean> {
+  const options = { defaultPath: join(app.getPath("downloads"), `pufferblow-logs-${new Date().toISOString().slice(0, 10)}.txt`) };
+  const { canceled, filePath } = await (mainWindow ? dialog.showSaveDialog(mainWindow, options) : dialog.showSaveDialog(options));
+  if (canceled || !filePath) return false;
+  writeFileSync(filePath, logFile.read());
+  return true;
 }
 
 function createTray() {
@@ -270,6 +311,7 @@ function createTray() {
 
 function createUpdates() {
   const packaged = app.isPackaged;
+  autoUpdater.logger = createMainLogger("updates");
   updates = new UpdateManager({
     updater: autoUpdater as unknown as Updater,
     enabled: packaged,
@@ -318,6 +360,7 @@ function serveApp() {
 
 app.whenReady().then(() => {
   if (!firstInstance) return;
+  logStart();
   serveApp();
   const settingsFile = join(app.getPath("userData"), "desktop.json");
   settings = new DesktopSettingsStore({
@@ -330,6 +373,7 @@ app.whenReady().then(() => {
     },
     write: (text) => writeFileSync(settingsFile, text),
   });
+  applyLogLevel();
   createUpdates();
   registerLinks();
   Menu.setApplicationMenu(
@@ -362,6 +406,7 @@ app.whenReady().then(() => {
   ipcMain.handle("desktop:set", (_event, patch: unknown) => {
     const next = settings.set(patch);
     applyLoginItem(next.openAtLogin);
+    applyLogLevel();
     tray?.setContextMenu(trayMenu());
     return next;
   });
@@ -381,6 +426,12 @@ app.whenReady().then(() => {
     const image = unread > 0 && typeof picture === "string" && picture.startsWith("data:image/png") ? nativeImage.createFromDataURL(picture) : null;
     mainWindow?.setOverlayIcon(image, image ? `${unread} unread` : "");
   });
+  ipcMain.on("logs:write", (_event, level: unknown, scope: unknown, text: unknown) => {
+    notePageLogs();
+    logFile.write(level, scope, text);
+  });
+  ipcMain.handle("logs:open", () => openLogFolder());
+  ipcMain.handle("logs:save", () => saveLogs());
   ipcMain.handle("updates:state", () => updates.current());
   ipcMain.handle("updates:check", () => updates.check());
   ipcMain.handle("updates:install", () => updates.install());
