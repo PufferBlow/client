@@ -1,3 +1,4 @@
+import { useChannelTags, withTagWords } from "../../lib/channelTags";
 import { personName } from "../../lib/personName";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
@@ -37,6 +38,7 @@ export function useDesktopPresence(): void {
   const { data: channels } = useChannels();
   const { data: users } = useUsers();
   const { data: me } = useMyProfile();
+  const { read: readTag } = useChannelTags();
   const { countFor, total } = useDmUnread(conversations ?? []);
 
   useEffect(() => {
@@ -66,9 +68,9 @@ export function useDesktopPresence(): void {
       const channel = channels?.find((c) => c.channel_id === n.channelId)?.channel_name;
       const what = n.type === "reply" ? "replied to you" : "mentioned you";
       const path = `/dashboard/channels/${encodeURIComponent(n.channelId)}`;
-      announce(`${who} ${what}${channel ? ` in #${channel}` : ""}`, n.preview?.text ?? "", n.id, () => navigate(path));
+      announce(`${who} ${what}${channel ? ` in #${channel}` : ""}`, withTagWords(n.preview?.text ?? "", readTag), n.id, () => navigate(path));
     }
-  }, [desktop, notifications, users, channels, me?.origin_server, navigate]);
+  }, [desktop, notifications, users, channels, me?.origin_server, navigate, readTag]);
 
   const seenDms = useRef<Map<string, number> | null>(null);
   useEffect(() => {

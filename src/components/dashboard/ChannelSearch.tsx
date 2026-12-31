@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AtSign, Hash, Loader2, Paperclip, Search, SlidersHorizontal, User, X } from "lucide-react";
 import { MIN_SEARCH_LENGTH, useMessageSearch } from "../../features/messages/hooks";
+import { useReadTags } from "../../features/channels/useReadTags";
+import { withTagWords } from "../../lib/channelTags";
 import type { Message } from "../../features/messages/types";
 import {
   AUTHOR_OPTIONS,
@@ -151,6 +153,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
   const searchIn = channel?.id ?? channelId;
   const search = useMessageSearch(searchIn, parsed.text, dm && searchIn === channelId, filters, ready);
   const results = search.data?.messages ?? [];
+  const readTag = useReadTags(results.map((m) => m.text).join("\n"));
 
   // What to offer while typing: the values of a filter whose key is there, or the menu of filters.
   const word = currentWord(text);
@@ -349,7 +352,7 @@ export function ChannelSearch({ channelId, label, dm = false, people = [], chann
                           <span className="truncate text-sm font-bold">{authorOf(m)}</span>
                           <span className="shrink-0 text-xs text-text-muted">{formatWhen(m.sentAt)}</span>
                         </span>
-                        <span className="line-clamp-2 block break-words text-sm text-text-secondary">{highlight(m.text, parsed.text)}</span>
+                        <span className="line-clamp-2 block break-words text-sm text-text-secondary">{highlight(withTagWords(m.text, readTag), parsed.text)}</span>
                       </span>
                     </Button>
                   </li>

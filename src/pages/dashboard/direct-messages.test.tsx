@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { HomeSidebar } from "../../components/dashboard/HomeSidebar";
+import { ChannelTagsProvider } from "../../features/channels/ChannelTagsProvider";
 import { requestLog, routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
 import { DirectMessageView } from "./DirectMessageView";
@@ -69,6 +70,47 @@ describe("a direct message", () => {
 
     await waitFor(() => expect(requestLog(fetchMock)).toContain("PATCH /api/v1/dms/conversations/d1/settings"));
     expect(await screen.findByRole("button", { name: "Messages are kept forever", hidden: true })).toBeInTheDocument();
+  });
+});
+
+describe("tagging in a direct message", () => {
+  const CHANNEL = { channel_name: "general", channel_type: "text", is_private: false };
+  const open = async (message: string) => {
+    const fetchMock = backend({
+      "GET /api/v1/dms/messages": { conversation_id: "d1", messages: [{ message_id: "m1", conversation_id: "d1", sender_user_id: "u9", username: KEPT, message, sent_at: "2030-01-01T12:00:00Z" }] },
+      "POST /api/v1/channels/list/": { channels: [{ ...CHANNEL, channel_id: "c1" }, { ...CHANNEL, channel_id: "c2", channel_name: "staff", is_private: true }] },
+      "GET /api/v1/channels/shared": { channels: [{ ...CHANNEL, channel_id: "c1" }] },
+      "POST /api/v1/dms/send": { result: { conversation_id: "d1", message_id: "m2" } },
+    });
+    const { user } = renderWithProviders(
+      <ChannelTagsProvider>
+        <DirectMessageView />
+      </ChannelTagsProvider>,
+      { route: `/dashboard/dms/d1?peer=${KEPT}`, path: "/dashboard/dms/:conversationId" },
+    );
+    return { user, fetchMock, field: await screen.findByLabelText<HTMLTextAreaElement>("Message @ada") };
+  };
+
+  it("offers the channels you can both see, and sends which server they are on but not their name", async () => {
+    const { user, fetchMock, field } = await open("hi");
+    await screen.findByText("hi");
+    // Whom you are writing to is nobody's business until you tag something.
+    expect(requestsTo(fetchMock, "/api/v1/channels/shared")).toHaveLength(0);
+
+    await user.type(field, "see #");
+    expect((await screen.findAllByRole("option")).map((o) => o.getAttribute("aria-label"))).toEqual(["#general@x"]);
+    expect(new URL(String(requestsTo(fetchMock, "/api/v1/channels/shared")[0]![0])).searchParams.get("person")).toBe("ada@reef.example");
+    await user.keyboard("{Enter}{Enter}");
+
+    await waitFor(() => expect(requestsTo(fetchMock, "/api/v1/dms/send")).toHaveLength(1));
+    expect(String(requestsTo(fetchMock, "/api/v1/dms/send")[0]![1]?.body)).toContain("see <#c1@x>");
+  });
+
+  it("names a tagged channel only when the reader can see it", async () => {
+    await open("<#c1@x> <#gone@x> <#c1@else.example>");
+    expect(await screen.findByRole("button", { name: "Go to #general on S" })).toBeInTheDocument();
+    expect(await screen.findAllByText(/No access/)).toHaveLength(2);
+    expect(screen.getByText(/else\.example/)).toBeInTheDocument();
   });
 });
 

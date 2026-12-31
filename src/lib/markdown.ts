@@ -5,6 +5,7 @@
  * inject markup. Anything that doesn't parse as formatting stays as the literal text.
  */
 
+import { channelTagAt, tagWords, type ChannelTag, type ChannelTags } from "./channelTags";
 import { mentionAt } from "./mentions";
 import { shortcodeAt } from "./shortcodes";
 
@@ -13,6 +14,8 @@ export type Inline =
   | { type: "code"; value: string }
   /** `@name`; whether it is a real person is for the renderer to decide. */
   | { type: "mention"; name: string }
+  /** `<#id>`; what it is called, and whether the reader may know, is for the renderer to find out. */
+  | { type: "channel"; tag: ChannelTag }
   | { type: "strong" | "em" | "underline" | "strike" | "spoiler"; children: Inline[] }
   /** `embed` is true for a bare URL; masked `[text](url)` and `<url>` links never embed. */
   | { type: "link"; href: string; children: Inline[]; embed: boolean };
@@ -176,7 +179,18 @@ export function parseInline(text: string, options: { links?: boolean } = {}, dep
       continue;
     }
 
-    if (ch === "@") {
+    // Both are things to press, so neither is one inside a link.
+    if (ch === "<" && links) {
+      const found = channelTagAt(text, i);
+      if (found) {
+        pushText();
+        out.push({ type: "channel", tag: found.tag });
+        i += found.length;
+        continue;
+      }
+    }
+
+    if (ch === "@" && links) {
       const name = mentionAt(text, i);
       if (name) {
         pushText();
@@ -362,7 +376,7 @@ export function embeddableUrls(blocks: Block[], limit = 3): string[] {
       if (found.length >= limit) return;
       if (node.type === "link") {
         if (node.embed && !found.includes(node.href)) found.push(node.href);
-      } else if (node.type !== "text" && node.type !== "code" && node.type !== "mention" && node.type !== "spoiler") {
+      } else if (node.type !== "text" && node.type !== "code" && node.type !== "mention" && node.type !== "channel" && node.type !== "spoiler") {
         visitInline(node.children);
       }
     }
@@ -380,14 +394,16 @@ export function embeddableUrls(blocks: Block[], limit = 3): string[] {
 
 /**
  * The message as one line of plain text, for previews (replies, notifications). Formatting is
- * dropped, and spoilers stay hidden as a bar of blocks so a preview can't give one away.
+ * dropped, and spoilers stay hidden as a bar of blocks so a preview can't give one away. `read` finds the
+ * names of tagged channels.
  */
-export function toPlainText(text: string): string {
+export function toPlainText(text: string, read: ChannelTags["read"] = () => ({ status: "unknown" })): string {
   const inline = (nodes: Inline[]): string =>
     nodes
       .map((node) => {
         if (node.type === "text" || node.type === "code") return node.value;
         if (node.type === "mention") return `@${node.name}`;
+        if (node.type === "channel") return tagWords(node.tag, read);
         if (node.type === "spoiler") return "█".repeat(Math.min(10, Math.max(4, inline(node.children).length)));
         return inline(node.children);
       })
@@ -398,5 +414,6 @@ export function toPlainText(text: string): string {
     if (node.type === "list") return node.items.map(inline).join(" ");
     return inline(node.children);
   };
-  return parseMarkdown(text).map(block).join(" ").replace(/\s+/g, " ").trim();
+  // The server cuts long previews, which can leave the start of a tag at the end.
+  return parseMarkdown(text.replace(/<#[A-Za-z0-9-]*(?:@[A-Za-z0-9.:-]*)?(?:…|\.{3})?$/, "#…")).map(block).join(" ").replace(/\s+/g, " ").trim();
 }

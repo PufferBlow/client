@@ -2,6 +2,7 @@ import { CustomEmojiProvider } from "../features/catalog/CustomEmojiProvider";
 import { Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { InstanceOfflineBanner } from "../components/instance/InstanceOfflineBanner";
+import { ChannelTagsProvider } from "../features/channels/ChannelTagsProvider";
 import { channelKeys } from "../features/channels/hooks";
 import { QuickSwitcher } from "../features/desktop/QuickSwitcher";
 import { useShortcuts } from "../features/desktop/useShortcuts";
@@ -57,6 +58,7 @@ export function DashboardLayout() {
       <VoiceProvider>
         <CallProvider>
           <CustomEmojiProvider>
+            <ChannelTagsProvider>
             <ProfileCardProvider>
               <SidebarDrawerProvider>
                 <div className="relative flex h-full min-w-0 flex-1">
@@ -89,6 +91,7 @@ export function DashboardLayout() {
                 </div>
               </SidebarDrawerProvider>
             </ProfileCardProvider>
+            </ChannelTagsProvider>
           </CustomEmojiProvider>
         </CallProvider>
       </VoiceProvider>

@@ -4,13 +4,14 @@ import { attachmentLabel, messageSnippet } from "../../features/messages/replies
 import type { Message } from "../../features/messages/types";
 import { fileKind, isSpoilerName } from "../../lib/files";
 import { MentionDirectoryContext } from "../../lib/mentions";
+import { useReadTags } from "../../features/channels/useReadTags";
 import { resolveAssetUrl } from "../../services/authed";
 import { EmojiText } from "../ui/Emoji";
 import { Avatar } from "./Avatar";
 
 /** What a message says in one line: the start of its text, or what it carries when it has none. */
 export function MessageSnippet({ text, attachment }: { text: string; attachment?: string }) {
-  const snippet = messageSnippet(text);
+  const snippet = messageSnippet(text, useReadTags(text));
   if (snippet) return <EmojiText text={snippet} size="1.1em" />;
   return (
     <span className="inline-flex max-w-full items-center gap-1 align-bottom">

@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { Message } from "../../features/messages/types";
 import { canMentionEveryone } from "../../features/users/roles";
+import { ChannelTagsContext, taggable } from "../../lib/channelTags";
 import { MentionDirectoryContext, type MentionDirectory } from "../../lib/mentions";
+import { ProfileCardContext } from "../profile/profileCardContext";
 import { MessageItem } from "./MessageItem";
 
 const message = (text: string, authorId = "u-other"): Message => ({
@@ -19,7 +22,7 @@ const message = (text: string, authorId = "u-other"): Message => ({
   editedAt: null,
 });
 
-const directory: MentionDirectory = { me: new Set(["ada"]), known: new Map([["ada", "ada"], ["linus", "linus"], ["fedi_lena_eed6e28d7e", "lena"], ["lena@reef.example", "lena"]]) };
+const directory: MentionDirectory = { me: new Set(["ada"]), known: new Map([["ada", { id: "me", name: "ada" }], ["linus", { id: "u-linus", name: "linus" }], ["fedi_lena_eed6e28d7e", { id: "u-lena", name: "lena" }], ["lena@reef.example", { id: "u-lena", name: "lena" }], ["far", { name: "far" }]]) };
 
 const renderMessage = (text: string, authorId?: string) =>
   render(
@@ -44,6 +47,26 @@ describe("mentions in a message", () => {
   it("highlight @everyone", () => {
     renderMessage("@everyone standup");
     expect(screen.getByText("@everyone")).toHaveClass("bg-text");
+  });
+
+  it("open the person's card when pressed, and can't be selected as text", async () => {
+    const open = vi.fn();
+    render(
+      <ProfileCardContext.Provider value={{ open, openFull: vi.fn(), close: vi.fn() }}>
+        <MentionDirectoryContext.Provider value={directory}>
+          <MessageItem message={message("@everyone meet @lena@reef.example and @far")} myUserId="me" onEdit={vi.fn()} onToggleReaction={vi.fn()} />
+        </MentionDirectoryContext.Provider>
+      </ProfileCardContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "@lena" }));
+    expect(open).toHaveBeenCalledWith("u-lena", expect.anything());
+    // Nobody in particular, and someone without a profile here: nothing to open.
+    for (const name of ["@everyone", "@far"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByText(name));
+    }
+    expect(open).toHaveBeenCalledTimes(1);
+    for (const name of ["@lena", "@everyone", "@far"]) expect(screen.getByText(name)).toHaveClass("select-none");
   });
 
   it("pick out the whole row when you are mentioned", () => {
@@ -78,5 +101,23 @@ describe("an author's picture in a message", () => {
       </MentionDirectoryContext.Provider>,
     );
     expect(container.querySelector("img")?.getAttribute("src")).toContain("pb-avatar-wink-sky.svg");
+  });
+});
+
+describe("editing a message that tags a channel", () => {
+  it("shows the name, and saves the id", async () => {
+    const onEdit = vi.fn().mockResolvedValue(undefined);
+    const [general, staff] = ["general", "staff"].map((name) => taggable({ channel_id: `id-${name}`, channel_name: name, channel_type: "text", is_private: false }));
+    render(
+      <ChannelTagsContext.Provider value={{ read: ({ id }) => (id === general!.id ? { status: "seen", channel: general! } : { status: "hidden" }), want: vi.fn(), open: vi.fn() }}>
+        <MentionDirectoryContext.Provider value={{ ...directory, taggable: [general!, staff!] }}>
+          <MessageItem message={message("see <#id-general> and <#id-hidden>", "me")} myUserId="me" editing onEditingChange={vi.fn()} onEdit={onEdit} onToggleReaction={vi.fn()} />
+        </MentionDirectoryContext.Provider>
+      </ChannelTagsContext.Provider>,
+    );
+    const field = screen.getByLabelText("Edit message");
+    expect(field).toHaveValue("see #general and <#id-hidden>");
+    await userEvent.type(field, " #staff{Enter}");
+    expect(onEdit).toHaveBeenCalledWith("m1", "see <#id-general> and <#id-hidden> <#id-staff>");
   });
 });

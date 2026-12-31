@@ -22,6 +22,7 @@ import { useMyProfile, useUsers } from "../../features/users/hooks";
 import { Button } from "@pufferblow/spines";
 import { chatLook } from "../../features/users/nameColour";
 import { canMentionEveryone, isServerOwner, shownBadge } from "../../features/users/roles";
+import { taggable } from "../../lib/channelTags";
 import { EVERYONE, MentionDirectoryContext, type Mentionable, type MentionDirectory } from "../../lib/mentions";
 import { isKeptName, ownHandles, personHandle, personName } from "../../lib/personName";
 import { showToast } from "../../lib/toast";
@@ -64,6 +65,8 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
   const searchPeople = useMemo(() => (users ?? []).map((u) => searchPerson(u, home)), [users, home]);
   const searchChannels = useMemo(() => (allChannels ?? []).filter(hasText).map((c) => ({ id: c.channel_id, name: c.channel_name })), [allChannels]);
 
+  const tags = useMemo(() => (allChannels ?? []).filter(hasText).map((c) => taggable(c)), [allChannels]);
+
   // Who can be mentioned here, and who the log should recognise as a mention.
   const mentionables = useMemo<Mentionable[]>(() => {
     const people = (users ?? []).map(({ user_id: id, username, origin_server: host, avatar_url: avatarUrl }) => {
@@ -79,9 +82,10 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
       known: new Map(
         (users ?? []).flatMap((u) => {
           const person = { username: u.username, host: u.origin_server };
-          return [u.username, personHandle(person, home)].map((handle) => [handle.toLowerCase(), personName(person, home)] as const);
+          return [u.username, personHandle(person, home)].map((handle) => [handle.toLowerCase(), { id: u.user_id, name: personName(person, home) }] as const);
         }),
       ),
+      taggable: tags,
       hosts: new Map((users ?? []).flatMap((u) => (u.origin_server ? [[u.user_id, u.origin_server] as const] : []))),
       home,
       roles: new Map((users ?? []).flatMap((u) => {
@@ -91,7 +95,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
       avatars: new Map((users ?? []).map((u) => [u.user_id, u.avatar_url ?? null] as const)),
       looks: new Map((users ?? []).map((u) => [u.user_id, chatLook(u)] as const)),
     }),
-    [users, me, home],
+    [users, me, home, tags],
   );
   // People from another server write under the name kept for them here; show the one they go by.
   const names = useMemo(
@@ -319,6 +323,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         waiting={slowMode.left > 0}
         channelName={channel.channel_name}
         mentionables={mentionables}
+        taggable={tags}
         maxLength={server?.max_message_length ?? undefined}
         maxAttachmentMB={server?.max_total_attachment_size ?? undefined}
         replyingTo={

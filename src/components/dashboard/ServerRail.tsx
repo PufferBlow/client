@@ -1,5 +1,4 @@
-import { homeOf, listAccounts, listMemberships } from "../../services/accounts";
-import { getActiveAccountId } from "../../services/auth";
+import { serversBeside } from "../../features/channels/otherServers";
 import { NavLink, useMatch } from "react-router";
 import { useState } from "react";
 import { Plus, SlidersHorizontal, Volume2 } from "lucide-react";
@@ -76,11 +75,7 @@ export function ServerRail({ clearUserPanel = true }: { clearUserPanel?: boolean
   const { data: channels } = useChannels();
   const voiceChannel = voice.status === "connected" ? (channels?.find((c) => c.channel_id === voice.channelId)?.channel_name ?? "a voice channel") : null;
   // The servers in the person's own order. One instance is joined at a time today, so there is one to place.
-  // The servers beside the open one: your own (when a joined one is open) and the ones joined with your account.
-  const activeId = getActiveAccountId();
-  const active = listAccounts().find((a) => a.id === activeId);
-  const home = active ? homeOf(active) : undefined;
-  const others = [...(active?.membership && home ? [home] : []), ...listMemberships(home?.id ?? "__none__").filter((a) => a.id !== activeId)];
+  const others = serversBeside();
   const { ordered, itemProps } = useSortable(["current", ...others.map((a) => a.id)], "pb_server_order");
   const mayOpenPanel = isOwner || canOpenControlPanel(me?.resolved_privileges);
   const waiting = usePendingJoinRequests(isOwner || canManageRequests(me?.resolved_privileges)).data ?? 0;

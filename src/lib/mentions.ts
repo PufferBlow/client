@@ -1,5 +1,6 @@
 import { type RoleBadgeData } from "@pufferblow/spines";
 import { createContext, type CSSProperties } from "react";
+import type { Taggable } from "./channelTags";
 
 /**
  * `@name` mentions. A mention starts with `@` at the start of the text or after whitespace and
@@ -32,12 +33,22 @@ export function mentionsUser(text: string, handles: ReadonlySet<string>): boolea
   return false;
 }
 
+/** Someone a mention can name. */
+export interface MentionedPerson {
+  /** Whose profile a click opens. Left out for someone this server has no profile of. */
+  id?: string;
+  /** The name they go by. */
+  name: string;
+}
+
 /** What the viewer knows about mentions, so only real people (and `@everyone`) are highlighted. */
 export interface MentionDirectory {
   /** Every way to mention the viewer (lowercase), whose mentions stand out. */
   me?: ReadonlySet<string>;
-  /** The people a mention can name: each way to write it (lowercase), and the name they go by. */
-  known: ReadonlyMap<string, string>;
+  /** The people a mention can name: by each way to write it (lowercase). */
+  known: ReadonlyMap<string, MentionedPerson>;
+  /** The channels a message here can tag, so one being edited can too. */
+  taggable?: readonly Taggable[];
   /** The instance each person (by user id) belongs to, so remote authors can carry their host. */
   hosts?: ReadonlyMap<string, string>;
   /** The viewer's own instance: authors from anywhere else are remote. */
@@ -94,9 +105,9 @@ export function matchMentionables(candidates: Mentionable[], query: string, limi
   return [...starts.sort(byName), ...contains.sort(byName)].slice(0, limit);
 }
 
-/** `text` with the `@word` being typed replaced by `@name `, and where the caret goes after it. */
-export function insertMention(text: string, query: MentionQuery, caret: number, name: string): { text: string; caret: number } {
-  const insert = `@${name} `;
+/** `text` with the `@word` (or `#word`) being typed replaced by `@name `, and where the caret goes after it. */
+export function insertMention(text: string, query: MentionQuery, caret: number, name: string, sign: "@" | "#" = "@"): { text: string; caret: number } {
+  const insert = `${sign}${name} `;
   const after = text.slice(caret);
   // A space is already there after the caret: don't add a second.
   const tail = after.startsWith(" ") ? after.slice(1) : after;

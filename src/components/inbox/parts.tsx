@@ -1,6 +1,7 @@
 import { Button, fishUrl, patternUrl, type Expression } from "@pufferblow/spines";
 import type { ReactNode } from "react";
 import { Paperclip } from "lucide-react";
+import { useReadTags } from "../../features/channels/useReadTags";
 import { toPlainText } from "../../lib/markdown";
 import { Avatar } from "../dashboard/Avatar";
 import { EmojiText } from "../ui/Emoji";
@@ -51,7 +52,7 @@ export function ActorAvatar({ name, src, seed, bristle, colour, glyph }: { name:
 
 /** The start of what a message says; what it was when it has no words. */
 export function MessageText({ text, hasAttachments = false, deleted = false, read = false }: { text: string; hasAttachments?: boolean; deleted?: boolean; read?: boolean }) {
-  const plain = toPlainText(text).replace(/\s+/g, " ").trim();
+  const plain = toPlainText(text, useReadTags(text)).replace(/\s+/g, " ").trim();
   if (deleted) return <span className="block text-sm italic text-text-muted">The message was deleted.</span>;
   if (!plain && !hasAttachments) return null;
   return (
