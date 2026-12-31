@@ -36,7 +36,7 @@ const pageWith = (members: Member[], more: Record<string, unknown> = {}) => ({
   counts: { active: members.length, timed_out: 0, banned: 0, removed: 0 },
   page: 1,
   pages: 1,
-  per_page: 50,
+  per_page: 20,
   ...more,
 });
 
@@ -73,22 +73,24 @@ const ALWAYS = ["See in the audit log", "Copy user ID"];
 
 describe("the member list", () => {
   it("shows the page the instance gave, and how much there is in all", async () => {
-    const fetchMock = backend({ "GET /api/v1/server/members": pageWith([ada, grace], { counts: { active: 19916, timed_out: 7, banned: 41, removed: 45 }, pages: 399 }) });
+    const fetchMock = backend({ "GET /api/v1/server/members": pageWith([ada, grace], { counts: { active: 19916, timed_out: 7, banned: 41, removed: 45 }, pages: 996 }) });
     render();
     const table = await screen.findByRole("table");
     expect(within(table).getByText("Owner")).toBeInTheDocument();
     expect(within(table).getByText("Online")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Banned\s*41/ })).toBeInTheDocument();
-    expect(screen.getByText("1–50 of 19,916")).toBeInTheDocument();
+    expect(screen.getByText("1–20 of 19,916")).toBeInTheDocument();
     expect(requestLog(fetchMock)).not.toContain("GET /api/v1/users/list");
+    const request = fetchMock.mock.calls.map(([input]) => new URL(String(input))).find((u) => u.pathname === "/api/v1/server/members")!;
+    expect(request.searchParams.get("per_page")).toBe("20");
   });
 
   it("asks for another page, and a new search starts from the first", async () => {
-    const answer = (url: URL) => jsonResponse(pageWith([grace], { counts: { active: 200, timed_out: 0, banned: 0, removed: 0 }, page: Number(url.searchParams.get("page")), pages: 4 }));
+    const answer = (url: URL) => jsonResponse(pageWith([grace], { counts: { active: 200, timed_out: 0, banned: 0, removed: 0 }, page: Number(url.searchParams.get("page")), pages: 10 }));
     const fetchMock = backend({ "GET /api/v1/server/members": answer });
     const { user } = render();
     await user.click(await screen.findByRole("button", { name: "Page 3" }));
-    expect(await screen.findByText("101–150 of 200")).toBeInTheDocument();
+    expect(await screen.findByText("41–60 of 200")).toBeInTheDocument();
     expect(asked(fetchMock)).toEqual({ state: "active", sort: "name", page: "3" });
 
     await user.type(screen.getByRole("searchbox", { name: "Search members" }), "gra");
@@ -239,7 +241,7 @@ describe("helpers", () => {
   it("pages, sorts and counts like the instance does", () => {
     const many = Array.from({ length: 120 }, (_, i) => person(`fish${String(i).padStart(3, "0")}`, { created_at: new Date(Date.UTC(2030, 0, 1, 0, i)).toISOString() }));
     const last = pageOf(many, { ...query, page: 99 });
-    expect([last.page, last.pages, last.members.length]).toEqual([3, 3, 20]);
+    expect([last.page, last.pages, last.members.length]).toEqual([6, 6, 20]);
     expect(pageOf(many, { ...query, sort: "newest" }).members[0]!.username).toBe("fish119");
     const mixed = [
       person("a", { membership_status: "kicked" }),

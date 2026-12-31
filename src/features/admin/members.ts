@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ROWS_PER_PAGE } from "../../lib/paging";
 import { ApiError } from "../../services/api";
 import { authed } from "../../services/authed";
 import { asPresence, isOnline } from "../members/presence";
@@ -46,8 +47,6 @@ export interface MemberPage {
   per_page: number;
 }
 
-export const PER_PAGE = 50;
-
 export const memberKeys = { all: ["admin", "members"] as const };
 
 const byName = (a: Member, b: Member) => a.username.localeCompare(b.username);
@@ -71,10 +70,10 @@ export function pageOf(members: readonly Member[], { q, role, state, sort, page 
   const matching = members.filter((m) => m.username.toLowerCase().includes(text) && (!role || role === EVERYONE_ROLE_ID || (m.roles_ids ?? []).includes(role)));
   const count = (wanted: MemberState) => matching.filter((m) => inState(m, wanted)).length;
   const counts = { active: count("active"), timed_out: count("timed_out"), banned: count("banned"), removed: count("removed") };
-  const pages = Math.max(1, Math.ceil(counts[state] / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(counts[state] / ROWS_PER_PAGE));
   const at = Math.min(Math.max(1, page), pages);
   const shown = matching.filter((m) => inState(m, state)).sort(ORDER[sort]);
-  return { members: shown.slice((at - 1) * PER_PAGE, at * PER_PAGE), counts, page: at, pages, per_page: PER_PAGE };
+  return { members: shown.slice((at - 1) * ROWS_PER_PAGE, at * ROWS_PER_PAGE), counts, page: at, pages, per_page: ROWS_PER_PAGE };
 }
 
 async function listEveryone(): Promise<Member[]> {
@@ -102,7 +101,7 @@ export async function listMembers(query: MemberQuery): Promise<MemberPage> {
   try {
     const { q, role, state, sort, page } = query;
     const found = await authed.query<MemberPage>("GET", "/api/v1/server/members", {
-      query: { q: q.trim() || undefined, role: role || undefined, state, sort, page, per_page: PER_PAGE },
+      query: { q: q.trim() || undefined, role: role || undefined, state, sort, page, per_page: ROWS_PER_PAGE },
     });
     return { ...found, members: found.members.map((m) => ({ ...m, status: asPresence(m.status) })) };
   } catch (error) {

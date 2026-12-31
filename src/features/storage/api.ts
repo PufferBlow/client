@@ -1,8 +1,8 @@
+import { ROWS_PER_PAGE } from "../../lib/paging";
 import { authed } from "../../services/authed";
 import type { FilePage, FileQuery, StorageOverview } from "./types";
 
 const STORAGE = "/api/v1/storage";
-export const PER_PAGE = 50;
 
 export async function getStorageOverview(): Promise<StorageOverview> {
   const { storage } = await authed.query<{ storage: StorageOverview }>("GET", `${STORAGE}/overview`);
@@ -12,7 +12,7 @@ export async function getStorageOverview(): Promise<StorageOverview> {
 
 export function listStoredFiles({ q, kind, state, uploader, sort, page }: FileQuery): Promise<FilePage> {
   return authed.query<FilePage>("GET", `${STORAGE}/library`, {
-    query: { sort, page, per_page: PER_PAGE, ...(q ? { q } : {}), ...(kind ? { kind } : {}), ...(state ? { state } : {}), ...(uploader ? { uploader } : {}) },
+    query: { sort, page, per_page: ROWS_PER_PAGE, ...(q ? { q } : {}), ...(kind ? { kind } : {}), ...(state ? { state } : {}), ...(uploader ? { uploader } : {}) },
   });
 }
 

@@ -1,4 +1,5 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ROWS_PER_PAGE } from "../../lib/paging";
 import { ApiError } from "../../services/api";
 import { authed } from "../../services/authed";
 import { listAudit } from "./api";
@@ -81,8 +82,11 @@ function targetOf({ metadata: m }: AuditEntry): AuditParty | null {
   return null;
 }
 
-/** An instance without the paged log has one list of the newest entries: it is narrowed here instead, and has no second page. */
-async function olderInstancePage({ group, person, from, to }: AuditFilters): Promise<AuditPage> {
+/**
+ * An instance without the paged log has one list of the newest entries: it is narrowed and paged here instead, so the cursor is how many
+ * entries came before.
+ */
+async function olderInstancePage({ group, person, from, to }: AuditFilters, skipped: number): Promise<AuditPage> {
   const since = from ? dayStart(from) : undefined;
   const until = to ? dayStart(to, 1) : undefined;
   const entries = (await listAudit())
@@ -106,8 +110,8 @@ async function olderInstancePage({ group, person, from, to }: AuditFilters): Pro
     );
   const found = entries.flatMap((e) => [e.actor, e.target]).find((p) => p?.id === person);
   return {
-    entries,
-    next_cursor: null,
+    entries: entries.slice(skipped, skipped + ROWS_PER_PAGE),
+    next_cursor: entries.length > skipped + ROWS_PER_PAGE ? skipped + ROWS_PER_PAGE : null,
     person:
       person && found ? { user_id: person, username: found.name ?? "", avatar_url: null } : null,
   };
@@ -122,31 +126,25 @@ async function loadPage(filters: AuditFilters, before: number | null): Promise<A
         since: filters.from ? dayStart(filters.from)?.toISOString() : undefined,
         until: filters.to ? dayStart(filters.to, 1)?.toISOString() : undefined,
         before,
+        limit: ROWS_PER_PAGE,
       },
     });
   } catch (error) {
     if (!isMissingRoute(error)) throw error;
-    return olderInstancePage(filters);
+    return olderInstancePage(filters, before ?? 0);
   }
 }
 
-/** The audit log, newest first, a page at a time. */
-export function useAuditLog(filters: AuditFilters) {
-  const query = useInfiniteQuery({
-    queryKey: [...adminKeys.audit, "log", filters] as const,
-    queryFn: ({ pageParam }) => loadPage(filters, pageParam),
-    initialPageParam: null as number | null,
-    getNextPageParam: (last) => last.next_cursor,
+/** One page of the audit log, newest first: the entries older than `before`, the `next_cursor` of the page above. */
+export function useAuditLog(filters: AuditFilters, before: number | null) {
+  return useQuery({
+    queryKey: [...adminKeys.audit, "log", filters, before] as const,
+    queryFn: () => loadPage(filters, before),
     placeholderData: keepPreviousData,
     // Most of what lands here is done on other screens, and by other people.
     refetchOnMount: "always",
     retry: false,
   });
-  return {
-    ...query,
-    entries: query.data?.pages.flatMap((page) => page.entries),
-    person: query.data?.pages[0]?.person ?? null,
-  };
 }
 
 /** People to narrow the log to: whose name holds `search` or, while it is empty, whoever acted last. */

@@ -268,7 +268,7 @@ describe("ServerView", () => {
     expect(screen.queryByRole("button", { name: /load older messages/i })).not.toBeInTheDocument();
   });
 
-  it("shows a remote member's host under the name, not beside it", async () => {
+  it("leaves out where a member from another server is from", async () => {
     localStorage.setItem("pb_members_open", "1");
     backend({ "GET /api/v1/users/list": { users: [user("me", "ada", "online"), { ...user("u2", "grace", "online"), origin_server: "far.example:7575" }] } });
     renderServer();
@@ -276,7 +276,7 @@ describe("ServerView", () => {
     const members = await screen.findByRole("complementary", { name: "Members" });
     const name = await within(members).findByText("grace");
     expect(name.parentElement).toHaveTextContent(/^grace$/);
-    expect(within(members).getByText("@far.example:7575")).toBeInTheDocument();
+    expect(within(members).queryByText(/far\.example/)).not.toBeInTheDocument();
     expect(within(members).queryByText(/localhost/)).not.toBeInTheDocument();
   });
 

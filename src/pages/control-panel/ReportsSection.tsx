@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paged } from "../../components/ui/Paged";
 import { Panel, Tag } from "../../components/control-panel/Panel";
 import { FeedbackLine } from "../../components/settings/SettingsParts";
 import { Chip } from "../../components/settings/Pickers";
@@ -90,11 +91,15 @@ export function ReportsSection() {
       shown.length === 0 ? (
         <EmptyState title={filter === "pending" ? "Nothing waiting" : "No reports"} description={filter === "pending" ? "Reports from members will show up here." : undefined} />
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {shown.map((report) => (
-            <ReportRow key={report.id} report={report} />
-          ))}
-        </ul>
+        <Paged label="Report pages" items={shown} of={filter}>
+          {(rows) => (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {rows.map((report) => (
+                <ReportRow key={report.id} report={report} />
+              ))}
+            </ul>
+          )}
+        </Paged>
       );
   }
 

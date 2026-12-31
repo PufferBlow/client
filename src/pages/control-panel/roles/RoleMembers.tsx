@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button, Input } from "@pufferblow/spines";
+import { Paged } from "../../../components/ui/Paged";
 import { Avatar } from "../../../components/dashboard/Avatar";
 import { useRoleAdmin } from "../../../features/admin/hooks";
 import type { Role } from "../../../features/admin/api";
 import { isServerOwner } from "../../../features/users/roles";
 import type { UserProfile } from "../../../features/users/types";
+import { ROWS_PER_PAGE } from "../../../lib/paging";
 import { showToast } from "../../../lib/toast";
 import { classifyAuthError } from "../../../utils/authErrors";
 import { members } from "./draft";
 
 /** More than this and searching is quicker than scrolling. */
-const SHOWN = 30;
+const SHOWN = ROWS_PER_PAGE;
 
 function Person({ person, children }: { person: UserProfile; children: React.ReactNode }) {
   return (
@@ -94,25 +96,29 @@ export function RoleMembers({ role, people, readOnly, viewerIsOwner }: RoleMembe
       )}
 
       {holders.length > 0 ? (
-        <ul aria-label="People with this role" className="m-0 flex list-none flex-col rounded-lg bg-background-secondary px-5 py-2">
-          {holders.map((person) => (
-            <Person key={person.user_id} person={person}>
-              {mayChange(person) && (
-                <Button
-                  size="sm"
-                  variant="plain"
-                  aria-label={`Remove ${person.username}`}
-                  disabled={assign.isPending}
-                  className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-3 text-sm font-semibold text-text-body hover:bg-surface-tertiary hover:text-text disabled:opacity-50"
-                  onClick={() => void change(person, (person.roles_ids ?? []).filter((id) => id !== role.role_id), `${person.username} no longer has ${role.role_name}.`)}
-                >
-                  <X size={16} aria-hidden="true" />
-                  Remove
-                </Button>
-              )}
-            </Person>
-          ))}
-        </ul>
+        <Paged label="Role member pages" items={holders}>
+          {(rows) => (
+            <ul aria-label="People with this role" className="m-0 flex list-none flex-col rounded-lg bg-background-secondary px-5 py-2">
+              {rows.map((person) => (
+                <Person key={person.user_id} person={person}>
+                  {mayChange(person) && (
+                    <Button
+                      size="sm"
+                      variant="plain"
+                      aria-label={`Remove ${person.username}`}
+                      disabled={assign.isPending}
+                      className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-3 text-sm font-semibold text-text-body hover:bg-surface-tertiary hover:text-text disabled:opacity-50"
+                      onClick={() => void change(person, (person.roles_ids ?? []).filter((id) => id !== role.role_id), `${person.username} no longer has ${role.role_name}.`)}
+                    >
+                      <X size={16} aria-hidden="true" />
+                      Remove
+                    </Button>
+                  )}
+                </Person>
+              ))}
+            </ul>
+          )}
+        </Paged>
       ) : (
         <p className="m-0 rounded-lg bg-background-secondary px-6 py-10 text-center text-sm text-text-tertiary">Nobody has this role yet.</p>
       )}
