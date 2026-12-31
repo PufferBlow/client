@@ -38,6 +38,14 @@ describe("mention suggestions in the composer", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
+  it("write the address of someone from another server, and offer them by name", async () => {
+    const { user, field } = setup([...people, { id: "u4", name: "lena", handle: "lena@reef.example", avatarUrl: null }]);
+    await user.type(field, "@le");
+    expect(screen.getByRole("option", { name: "lena@reef.example" })).toHaveTextContent("lena@reef.example");
+    await user.keyboard("{Enter}");
+    expect(field).toHaveValue("@lena@reef.example ");
+  });
+
   it("insert with Tab", async () => {
     const { user, field } = setup();
     await user.type(field, "@ad");

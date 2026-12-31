@@ -11,6 +11,13 @@ describe("mentionAt", () => {
     expect(mentionAt("hi @a_b-c.d", 3)).toBe("a_b-c.d");
   });
 
+  it("reads the whole address of someone from another server", () => {
+    expect(mentionAt("hi @ada@reef.example.", 3)).toBe("ada@reef.example");
+    expect(mentionAt("@ada@localhost:7575, hi", 0)).toBe("ada@localhost:7575");
+    expect(mentionAt("@ada@ hm", 0)).toBe("ada");
+    expect(mentionsUser("hi @ada@reef.example", new Set(["ada"]))).toBe(false);
+  });
+
   it("is not fooled by email addresses or a bare @", () => {
     expect(mentionAt("ann@example.com", 3)).toBeNull();
     expect(mentionAt("hi @ there", 3)).toBeNull();
@@ -20,9 +27,9 @@ describe("mentionAt", () => {
 
 describe("mentionsUser", () => {
   it("finds a mention of someone by name, ignoring case", () => {
-    expect(mentionsUser("hey @Grace, look", "grace")).toBe(true);
-    expect(mentionsUser("hey @graceful", "grace")).toBe(false);
-    expect(mentionsUser("mail grace@home.example", "grace")).toBe(false);
+    expect(mentionsUser("hey @Grace, look", new Set(["grace"]))).toBe(true);
+    expect(mentionsUser("hey @graceful", new Set(["grace"]))).toBe(false);
+    expect(mentionsUser("mail grace@home.example", new Set(["grace"]))).toBe(false);
   });
 });
 

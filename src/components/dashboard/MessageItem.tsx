@@ -512,7 +512,7 @@ export const MessageItem = memo(function MessageItem({
     const rect = e.currentTarget.getBoundingClientRect();
     profileCard.open(message.authorId, { x: rect.right + 8, y: rect.top });
   };
-  const { me: myName, hosts, home, looks, roles, avatars } = useContext(MentionDirectoryContext);
+  const { me: myHandles, hosts, home, looks, roles, avatars } = useContext(MentionDirectoryContext);
   const authorRole = roles?.get(message.authorId);
   const authorLook = looks?.get(message.authorId);
   const authorAvatar = avatars?.has(message.authorId) ? avatars.get(message.authorId) : message.authorAvatarUrl;
@@ -526,7 +526,7 @@ export const MessageItem = memo(function MessageItem({
   // Local authors show no host; remote ones always do.
   const authorHost = hosts?.get(message.authorId);
   const remoteHost = authorHost !== undefined && home !== undefined && authorHost !== home ? authorHost : undefined;
-  const mentionsMe = myName !== undefined && message.authorId !== myUserId && mentionsUser(message.text, myName);
+  const mentionsMe = myHandles !== undefined && message.authorId !== myUserId && mentionsUser(message.text, myHandles);
   const repliesToMe =
     myUserId !== undefined && message.replyTo !== undefined && !message.replyTo.deleted && message.replyTo.authorId === myUserId && message.authorId !== myUserId;
   const editedMarker = !isGroupStart && message.editCount > 0 && <EditedTag at={message.editedAt} className="ml-1.5" />;

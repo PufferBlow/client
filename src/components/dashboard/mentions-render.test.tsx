@@ -19,7 +19,7 @@ const message = (text: string, authorId = "u-other"): Message => ({
   editedAt: null,
 });
 
-const directory: MentionDirectory = { me: "ada", known: new Set(["ada", "linus"]) };
+const directory: MentionDirectory = { me: new Set(["ada"]), known: new Map([["ada", "ada"], ["linus", "linus"], ["fedi_lena_eed6e28d7e", "lena"], ["lena@reef.example", "lena"]]) };
 
 const renderMessage = (text: string, authorId?: string) =>
   render(
@@ -33,6 +33,12 @@ describe("mentions in a message", () => {
     renderMessage("hey @linus and @nobody");
     expect(screen.getByText("@linus")).toHaveClass("bg-text/10");
     expect(screen.getByText(/@nobody/)).not.toHaveClass("bg-text/10");
+  });
+
+  it("call someone from another server by their name, however the mention was written", () => {
+    renderMessage("@lena@reef.example and @fedi_lena_eed6e28d7e, not @lena@else.example");
+    expect(screen.getAllByText("@lena")).toHaveLength(2);
+    expect(screen.getByText(/@lena@else\.example/)).toBeInTheDocument();
   });
 
   it("highlight @everyone", () => {

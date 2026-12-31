@@ -11,6 +11,7 @@ import {
   useSendDirectMessage,
   useToggleDirectReaction,
 } from "../../features/dms/hooks";
+import { useRelation, useUnblockUser } from "../../features/friends/hooks";
 import { readDmUnread } from "../../features/dms/unread";
 import { firstMessageAfter } from "../../features/messages/firstUnread";
 import { useFindMessage, useLinkedMessage } from "../../features/messages/linkedMessage";
@@ -25,6 +26,7 @@ import { classifyAuthError } from "../../utils/authErrors";
 import { Avatar } from "./Avatar";
 import { CallPanel } from "./CallPanel";
 import { ChannelSearch } from "./ChannelSearch";
+import { searchPerson } from "./searchPerson";
 import { Composer } from "./Composer";
 import { MessageLog, type MessageLogHandle } from "./MessageLog";
 import { PinnedMessages } from "./PinnedMessages";
@@ -88,6 +90,8 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
   const name = personName({ username, host: peerHost }, home);
   const host = elsewhere(peerHost, home);
   const gone = isDeletedAccount(username);
+  const { blocked } = useRelation(peerUserId);
+  const unblock = useUnblockUser();
   // Messages from another server are signed with the name kept here; show the one they go by, as everywhere else.
   const messages = useMemo(() => {
     if (!peerUserId || name === username) return loaded;
@@ -153,16 +157,16 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
   // The person may live on another instance and so be missing from the member list: then the conversation says enough.
   const directory = useMemo<MentionDirectory>(() => {
     const them = person ?? (peerUserId ? { user_id: peerUserId, username: name, origin_server: conversation?.peerHost ?? "", avatar_url: conversation?.peerAvatarUrl ?? null, profile_settings: null } : undefined);
-    return { known: new Set(), looks: new Map([me, them].flatMap((u) => (u ? [[u.user_id, chatLook(u)] as const] : []))) };
+    return { known: new Map(), looks: new Map([me, them].flatMap((u) => (u ? [[u.user_id, chatLook(u)] as const] : []))) };
   }, [person, peerUserId, name, me, conversation?.peerHost, conversation?.peerAvatarUrl]);
 
   // The two of you are who `from:` and `mentions:` can name here.
   const searchPeople = useMemo(
     () => [
-      ...(me ? [{ id: me.user_id, name: me.username, avatarUrl: me.avatar_url }] : []),
-      ...(peerUserId ? [{ id: peerUserId, name, avatarUrl: conversation?.peerAvatarUrl ?? null }] : []),
+      ...(me ? [searchPerson(me, home)] : []),
+      ...(peerUserId ? [searchPerson({ user_id: peerUserId, username, origin_server: peerHost, avatar_url: conversation?.peerAvatarUrl ?? null }, home)] : []),
     ],
-    [me, peerUserId, name, conversation?.peerAvatarUrl],
+    [me, home, peerUserId, username, peerHost, conversation?.peerAvatarUrl],
   );
 
   const avatarUrl = person?.avatar_url ?? conversation?.peerAvatarUrl ?? null;
@@ -206,7 +210,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {keepFor !== undefined && <DisappearingMessages conversationId={conversationId} keepFor={keepFor} name={name} remote={host !== null} />}
-          {peerUserId && !gone && (
+          {peerUserId && !gone && !blocked && (
             <Button variant="plain"
               type="button"
               aria-label={`Call ${name}`}
@@ -278,6 +282,14 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
         showToast={showToast}
       />
 
+      {blocked && peerUserId ? (
+        <div className="mx-3.5 mb-3.5 flex min-h-12 shrink-0 items-center gap-3 rounded-lg bg-surface-secondary px-4 py-2 text-sm text-text-tertiary">
+          <span className="min-w-0 flex-1">You blocked {name}, so neither of you can write here.</span>
+          <Button variant="secondary" size="sm" loading={unblock.isPending} onClick={() => unblock.mutate(peerUserId, { onError: (err) => showToast(classifyAuthError(err, "Couldn't unblock them.").message, "error") })}>
+            Unblock
+          </Button>
+        </div>
+      ) : (
       <Composer
         channelName={name}
         target={`@${name}`}
@@ -294,6 +306,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
         onTyping={typing.notify}
         typingNames={typingNames}
       />
+      )}
 
     </section>
     {profileOpen && profile && <PeerPanel profile={profile} listed={person !== undefined} />}

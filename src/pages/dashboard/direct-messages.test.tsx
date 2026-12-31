@@ -72,6 +72,20 @@ describe("a direct message", () => {
   });
 });
 
+describe("a conversation with someone you blocked", () => {
+  it("says so where you would write, and unblocks them", async () => {
+    const blocked = { blocks: [{ blocked_id: "u9", blocked_username: KEPT, blocked_origin_server: "reef.example" }] };
+    const fetchMock = backend({ "GET /api/v1/friends/blocks": blocked, "DELETE /api/v1/friends/blocks/u9": { removed: true } });
+    const { user } = renderWithProviders(<DirectMessageView />, { route: `/dashboard/dms/d1?peer=${KEPT}`, path: "/dashboard/dms/:conversationId" });
+
+    expect(await screen.findByText("You blocked ada, so neither of you can write here.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Message/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Call ada" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Unblock" }));
+    await waitFor(() => expect(requestLog(fetchMock)).toContain("DELETE /api/v1/friends/blocks/u9"));
+  });
+});
+
 describe("the conversation list", () => {
   it("closes a conversation and pins another from its menu", async () => {
     backend();

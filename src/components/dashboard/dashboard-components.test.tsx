@@ -639,7 +639,7 @@ describe("puff reactions in a message", () => {
 describe("role badge beside an author", () => {
   it("shows the badge of the author's role, and nothing for an ordinary member", () => {
     const withRole = (
-      <MentionDirectoryContext.Provider value={{ known: new Set(), roles: new Map([["u-other", { name: "Admin", badge: { tier: "staff", tone: "coral", glyph: "key" } }]]) }}>
+      <MentionDirectoryContext.Provider value={{ known: new Map(), roles: new Map([["u-other", { name: "Admin", badge: { tier: "staff", tone: "coral", glyph: "key" } }]]) }}>
         <MessageItem message={message()} isGroupStart myUserId="me" onEdit={vi.fn().mockResolvedValue(undefined)} onToggleReaction={vi.fn()} />
       </MentionDirectoryContext.Provider>
     );
