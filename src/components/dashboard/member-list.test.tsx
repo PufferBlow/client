@@ -45,8 +45,9 @@ const person = (i: number, avatar_url: string | null) => ({
   resolved_roles: [],
   avatar_url,
 });
-const backend = (count: number, avatar: (i: number) => string | null = () => null) => {
-  const users = Array.from({ length: count }, (_, i) => person(i, avatar(i)));
+const helper = { roles_ids: ["user", "helper"], resolved_roles: [{ role_id: "helper", role_name: "Helper" }] };
+const backend = (count: number, avatar: (i: number) => string | null = () => null, helpers = 0) => {
+  const users = Array.from({ length: count }, (_, i) => ({ ...person(i, avatar(i)), ...(i < helpers && helper) }));
   routeFetch({ "GET /api/v1/users/list": { users }, "POST /api/v1/users/profile": { user_data: users[0] } });
 };
 const rows = () => screen.queryAllByRole("button", { name: /^View / }).length;
@@ -83,5 +84,27 @@ describe("the member list beside the chat", () => {
     renderWithProviders(<MemberList />);
     await screen.findByText("Loading more members…");
     await waitFor(() => expect(rows()).toBe(3), { timeout: 3000 });
+  });
+
+  it("folds a role's group, loads the people after it instead, and remembers", async () => {
+    backend(50, () => null, 25);
+    const { user, unmount } = renderWithProviders(<MemberList />);
+    await waitFor(() => expect(rows()).toBe(20));
+    expect(screen.queryByRole("button", { name: /^Members/ })).not.toBeInTheDocument();
+    const heading = screen.getByRole("button", { name: "Helper — 25" });
+    expect(heading).toHaveAttribute("aria-expanded", "true");
+    await user.click(heading);
+    expect(heading).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("fish00")).not.toBeInTheDocument();
+    expect(screen.getByText("fish25")).toBeInTheDocument();
+    expect(rows()).toBe(20);
+
+    unmount();
+    renderWithProviders(<MemberList />);
+    await waitFor(() => expect(rows()).toBe(20));
+    const again = screen.getByRole("button", { name: "Helper — 25" });
+    expect(again).toHaveAttribute("aria-expanded", "false");
+    await user.click(again);
+    expect(screen.getByText("fish00")).toBeInTheDocument();
   });
 });
