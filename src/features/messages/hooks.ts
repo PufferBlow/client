@@ -9,7 +9,6 @@ import { getServerInfo } from "../server/api";
 import { serverKeys } from "../server/hooks";
 import { useMessageCommands } from "../realtime/commandsContext";
 import { finishPictures } from "../pictures/convert";
-import { serverKeys } from "../server/hooks";
 import type { ServerInfo } from "../server/types";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
