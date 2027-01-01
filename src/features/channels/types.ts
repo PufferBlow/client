@@ -22,6 +22,8 @@ export interface Channel {
   allowed_users?: string[] | null;
   /** Text and mixed: seconds a member waits between messages, 0 for no wait. Older instances send none of these three. */
   slow_mode_seconds?: number;
+  /** Text and mixed: whether stickers from other servers can be sent. Instances that can't take any send nothing. */
+  outside_stickers?: boolean;
   /** Voice and mixed: how many people fit in the call, 0 for no limit. */
   user_limit?: number;
   /** Voice and mixed: the call's sound quality; null for the instance's. */

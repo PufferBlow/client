@@ -182,14 +182,15 @@ function FileRow({ href, name, size, kind }: { href: string | undefined; name: s
   );
 }
 
-function AttachmentView({ url, filename, type, size }: Attachment) {
+function AttachmentView({ url, filename, type, size, display_name, server }: Attachment) {
   const href = resolveAssetUrl(url);
   const name = displayName(filename);
   const spoiler = isSpoilerName(filename);
   const [revealed, setRevealed] = useState(false);
 
   if (type === "sticker" && href) {
-    return <img src={href} alt={displayName(filename)} draggable={false} className="mt-2 block size-36 max-w-full object-contain" />;
+    const title = display_name || displayName(filename);
+    return <img src={href} alt={title} title={server ? `${title}, from ${server}` : title} draggable={false} className="mt-2 block size-36 max-w-full object-contain" />;
   }
 
   let body;

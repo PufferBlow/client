@@ -6,6 +6,9 @@ export interface Attachment {
   size?: number;
   /** What the file shows (alt text), when the sender wrote one. */
   description?: string;
+  /** A sticker's name, and the server it came from when that is not the one it was sent on. */
+  display_name?: string | null;
+  server?: string | null;
 }
 
 /** What a reply shows of the message it answers. */

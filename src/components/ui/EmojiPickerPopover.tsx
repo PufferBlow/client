@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@pufferblow/spines";
 import type { CatalogItem } from "../../features/catalog/api";
+import type { StickerOrigin } from "../../features/catalog/outside";
 import EmojiPicker from "./EmojiPicker";
 import { StickerPicker } from "./StickerPicker";
 
@@ -20,12 +21,14 @@ interface Props {
   /** One of the server's own emoji was chosen. Without this they are not offered. */
   onCustom?: (item: CatalogItem) => void;
   /** A sticker was chosen. Without this the Stickers tab is not offered. */
-  onSticker?: (item: CatalogItem) => void;
+  onSticker?: (item: CatalogItem, from?: StickerOrigin) => void;
+  /** The channel stickers are sent in, to offer those of the person's other servers too. Without it, only this server's. */
+  stickerChannel?: string;
   onClose: () => void;
 }
 
 /** The emoji picker floating at a point, dismissed like a menu (outside click, Escape, resize). */
-export function EmojiPickerPopover({ x, y, side = "bottom", align = "start", onSelect, onCustom, onSticker, onClose }: Props) {
+export function EmojiPickerPopover({ x, y, side = "bottom", align = "start", onSelect, onCustom, onSticker, stickerChannel, onClose }: Props) {
   const [tab, setTab] = useState<Tab>("emoji");
   const onCloseRef = useRef(onClose);
   useLayoutEffect(() => {
@@ -72,7 +75,7 @@ export function EmojiPickerPopover({ x, y, side = "bottom", align = "start", onS
             </TabsList>
           )}
           <TabsContent value={tab} className="min-h-0 flex-1">
-            {tab === "stickers" && onSticker ? <StickerPicker onPick={onSticker} /> : <EmojiPicker onSelect={(emoji) => onSelect(emoji.native)} onCustom={onCustom} />}
+            {tab === "stickers" && onSticker ? <StickerPicker onPick={onSticker} channelId={stickerChannel} /> : <EmojiPicker onSelect={(emoji) => onSelect(emoji.native)} onCustom={onCustom} />}
           </TabsContent>
         </Tabs>
       </PopoverContent>

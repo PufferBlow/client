@@ -185,7 +185,7 @@ describe("the picker", () => {
     expect(screen.queryByRole("button", { name: ":party_parrot:" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Big hello" }));
-    expect(onSticker).toHaveBeenCalledWith(expect.objectContaining({ sticker_id: "s9" }));
+    expect(onSticker).toHaveBeenCalledWith(expect.objectContaining({ sticker_id: "s9" }), undefined);
     await user.type(screen.getByLabelText("Search stickers"), "zzz");
     expect(screen.getByText(/No sticker called/)).toBeInTheDocument();
   });
