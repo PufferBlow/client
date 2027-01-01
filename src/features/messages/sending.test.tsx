@@ -8,6 +8,7 @@ import { applyEvent } from "../realtime/applyEvent";
 import { CommandError } from "../realtime/commands";
 import { MessageCommandsContext } from "../realtime/commandsContext";
 import type { MessageCommands } from "../realtime/messageCommands";
+import { serverKeys } from "../server/hooks";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
 import { flattenMessages, messageKeys, type MessageCache } from "./cache";
@@ -167,6 +168,32 @@ describe("sending over the protocol", () => {
     expect(commands.createMessage).not.toHaveBeenCalled();
     expect(calledUrl(fetchMock, 0).pathname).toBe("/api/v1/channels/c1/send_message");
     expect(rows().map((m) => m.id)).toEqual(["m_file"]);
+  });
+
+  it("converts pictures first, also when nothing is on screen, if the server keeps them", async () => {
+    const { mockFetch, signIn } = await import("../../test/helpers");
+    signIn();
+    client.removeQueries({ queryKey: messageKeys.channel("c1") });
+    client.setQueryData(serverKeys.info, { takes_finished_avif: true });
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage?: (event: { data: unknown }) => void;
+        terminate() {}
+        postMessage() {
+          queueMicrotask(() => this.onmessage?.({ data: { avif: new ArrayBuffer(10) } }));
+        }
+      },
+    );
+    const fetchMock = mockFetch(
+      jsonResponse({ message_data: { message_id: "m_file", channel_id: "c1", sender_user_id: "me", username: "ada", message: "", sent_at: "2030-01-01T10:00:00Z" } }),
+    );
+    const { result } = renderHook(() => useSendMessage("c1"), { wrapper });
+
+    await act(() => result.current.send({ text: "", files: [new File([new Uint8Array(20_000)], "a.jpg", { type: "image/jpeg" })] }));
+
+    const sent = (fetchMock.mock.calls[0]![1]!.body as FormData).get("attachments") as File;
+    expect(sent).toMatchObject({ name: "a.jpg", type: "image/avif", size: 10 });
   });
 
   it("waits for the ack and throws when there is nothing on screen to show a pending row in", async () => {

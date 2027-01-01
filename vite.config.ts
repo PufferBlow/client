@@ -14,6 +14,9 @@ export default defineConfig({
     // would fail ("invalid hook call").
     dedupe: ["react", "react-dom", "lucide-react"],
   },
+  // The encoder finds its .wasm file next to itself, which pre-bundling it for the dev server would break.
+  optimizeDeps: { exclude: ["@jsquash/avif"] },
+  worker: { format: "es" },
   server: {
     port: 5173,
     strictPort: true,

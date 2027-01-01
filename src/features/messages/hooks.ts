@@ -5,6 +5,9 @@ import { hasServerFilters, type ServerFilters } from "../../lib/searchFilters";
 import { loadMessages, reportMessage, searchMessages, sendMessage } from "./api";
 import { describeFailure } from "./failure";
 import { useMessageCommands } from "../realtime/commandsContext";
+import { finishPictures } from "../pictures/convert";
+import { serverKeys } from "../server/hooks";
+import type { ServerInfo } from "../server/types";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
 import {
@@ -89,11 +92,11 @@ export function useSendMessage(channelId: string) {
   const update = useMessageCache(channelId);
 
   const post = useCallback(
-    (input: { text: string; files: File[]; nonce: string; replyToMessageId?: string; onUploadProgress?: (loaded: number, total: number) => void }) =>
+    async (input: { text: string; files: File[]; nonce: string; replyToMessageId?: string; onUploadProgress?: (loaded: number, total: number) => void }) =>
       input.files.length || !commands
-        ? sendMessage(channelId, input)
+        ? sendMessage(channelId, { ...input, files: await finishPictures(input.files, queryClient.getQueryData<ServerInfo>(serverKeys.info)) })
         : commands.createMessage({ channelId, content: input.text, nonce: input.nonce, replyToMessageId: input.replyToMessageId }),
-    [commands, channelId],
+    [commands, channelId, queryClient],
   );
 
   // Reactions added while the message was pending, sent now that it has its real id. The row keeps
