@@ -1,6 +1,6 @@
 import { queryOptions, useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { homeOf, listAccounts, listMemberships, type Account } from "../../services/accounts";
+import { homeOf, listAccounts, listMemberships, renewedToken, type Account } from "../../services/accounts";
 import { api } from "../../services/api";
 import { getActiveAccountId } from "../../services/auth";
 import { getApiUrl } from "../../services/instance";
@@ -19,11 +19,11 @@ export function serversBeside(): Account[] {
 export type ReachableServer = Account & { snapshot: NonNullable<Account["snapshot"]> };
 
 /** Only the ones you are let into, and still signed in to. */
-const reachable = (): ReachableServer[] => serversBeside().filter((a): a is ReachableServer => a.snapshot !== null && a.membership?.status !== "pending");
+export const reachable = (): ReachableServer[] => serversBeside().filter((a): a is ReachableServer => a.snapshot !== null && a.membership?.status !== "pending");
 
-/** What another server lists for you. Its session is used as it is: only opening that server renews it. */
+/** What another server lists for you. */
 export async function channelsOf(server: ReachableServer): Promise<Channel[]> {
-  const { channels } = await api.post<{ channels?: Channel[] }>(`${getApiUrl(server.instance)}/api/v1/channels/list/`, { json: { auth_token: server.snapshot.authToken } });
+  const { channels } = await api.post<{ channels?: Channel[] }>(`${getApiUrl(server.instance)}/api/v1/channels/list/`, { json: { auth_token: await renewedToken(server) } });
   return channels ?? [];
 }
 
@@ -34,7 +34,7 @@ export interface OtherServer {
   name: string;
 }
 
-const previewOptions = (server: ReachableServer) =>
+export const previewOptions = (server: ReachableServer) =>
   queryOptions({
     // Shared with the server list, which shows the same names.
     queryKey: ["instance-preview", server.instance.origin],

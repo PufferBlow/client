@@ -398,7 +398,7 @@ app.whenReady().then(() => {
   ipcMain.handle("session:activate", (_event, account: unknown) => vault.activate(account));
   ipcMain.handle("session:rename", (_event, from: unknown, to: unknown) => vault.rename(from, to));
   ipcMain.handle("session:forget", (_event, account: unknown) => vault.forget(account));
-  ipcMain.handle("session:refresh", () => vault.refresh());
+  ipcMain.handle("session:refresh", (_event, account: unknown) => vault.refresh(account));
   ipcMain.handle("session:revoke", () => vault.revoke());
   ipcMain.handle("session:clear", () => vault.clear());
 

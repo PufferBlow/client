@@ -334,10 +334,11 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         onShowReplied={(id) => log.current?.jumpTo(id)}
         onCancelReply={cancelReply}
         onSend={handleSend}
-        onSendSticker={async (item) => {
+        channelId={channelId}
+        onSendSticker={async (item, from) => {
           if (slowMode.left > 0) return showToast(`Slow mode is on. You can send again in ${countdown(slowMode.left)}.`, "error");
           slowMode.sent();
-          await sendSticker(item.sticker_id, replyTarget ? toReplyPreview(replyTarget) : undefined);
+          await sendSticker(item.sticker_id, replyTarget ? toReplyPreview(replyTarget) : undefined, from);
           setReply(null);
         }}
         onTyping={typing.notify}

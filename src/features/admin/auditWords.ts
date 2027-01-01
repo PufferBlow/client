@@ -222,6 +222,7 @@ const FIELDS: Record<string, string> = {
   is_active: "Shown in the picker",
   is_private: "Private",
   slow_mode_seconds: "Slow mode",
+  outside_stickers: "Stickers from other servers",
   user_limit: "People at once",
   badge_tone: "Badge colour",
   badge_glyph: "Badge icon",

@@ -137,6 +137,17 @@ describe("SessionVault", () => {
       expect(onDisk().entries.find((e: { account: string }) => e.account === "ada@two.example").refreshToken).toBe("r-two-2");
     });
 
+    it("renews another account without making it the active one", async () => {
+      const { vault, fetch, onDisk } = setup();
+      vault.store("https://two.example", "r-two", true, "ada@two.example");
+      vault.store("https://one.example", "r-one", true, "ada@one.example");
+      fetch.mockResolvedValue(answer(200, { auth_token: "a", refresh_token: "r-two-2" }));
+      await expect(vault.refresh("ada@two.example")).resolves.toMatchObject({ outcome: "renewed" });
+      expect(fetch.mock.calls[0]![0]).toBe("https://two.example/api/v1/auth/refresh");
+      expect(onDisk().active).toBe("ada@one.example");
+      await expect(vault.refresh("someone@else")).resolves.toEqual({ outcome: "rejected" });
+    });
+
     it("clears only the active account", () => {
       const { vault, onDisk } = setup();
       vault.store("https://one.example", "r-one", true, "a@one");

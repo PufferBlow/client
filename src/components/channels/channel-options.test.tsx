@@ -147,6 +147,17 @@ describe("the settings follow the channel's type", () => {
     expect(await screen.findByText("Created Den.")).toBeInTheDocument();
   });
 
+  it("can keep other servers' stickers out of a channel, on a server that takes them at all", async () => {
+    const taking = channels.map((c) => ({ ...c, outside_stickers: true }));
+    const { fetchMock, user } = await open(ADMIN, { "PUT /api/v1/channels/t/update": { channel_data: taking[0] } }, taking);
+    rightClick("general");
+    pick("Channel settings");
+    await user.click(screen.getByRole("switch", { name: "Stickers from other servers" }));
+    expect(screen.getByText("Only this server's own stickers can be sent here.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(bodyOf(fetchMock, "PUT /api/v1/channels/t/update")).toEqual({ outside_stickers: false, auth_token: "tok" }));
+  });
+
   it("leaves the new settings out on a server that does not have them", async () => {
     const old = channels.map(({ slow_mode_seconds: _s, user_limit: _u, audio_quality: _q, ...rest }) => rest);
     await open(ADMIN, {}, old);
@@ -155,6 +166,7 @@ describe("the settings follow the channel's type", () => {
     expect(field("Channel topic")).not.toBeNull();
     expect(field("People limit")).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Slow mode" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Stickers from other servers" })).toBeNull();
   });
 
   it("goes from the settings to the delete question", async () => {

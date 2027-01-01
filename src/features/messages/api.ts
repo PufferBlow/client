@@ -41,7 +41,7 @@ interface SendMessageResponse {
 /** Sends over HTTP (the route that takes attachments). A retry with the same `nonce` never posts twice. */
 export async function sendMessage(
   channelId: string,
-  input: { text: string; files?: File[]; stickerIds?: string[]; replyToMessageId?: string; nonce?: string; onUploadProgress?: (loaded: number, total: number) => void },
+  input: { text: string; files?: File[]; stickerIds?: string[]; outsideSticker?: { server: string; pass: string }; replyToMessageId?: string; nonce?: string; onUploadProgress?: (loaded: number, total: number) => void },
 ): Promise<Message> {
   const { origin, token } = requireSession();
   const form = new FormData();
@@ -51,6 +51,10 @@ export async function sendMessage(
   const described = (input.files ?? []).map(descriptionOf);
   if (described.some(Boolean)) form.set("attachment_descriptions", JSON.stringify(described));
   if (input.stickerIds?.length) form.set("sticker_ids", input.stickerIds.join(","));
+  if (input.outsideSticker) {
+    form.set("outside_sticker_server", input.outsideSticker.server);
+    form.set("outside_sticker_pass", input.outsideSticker.pass);
+  }
   if (input.replyToMessageId) form.set("reply_to_message_id", input.replyToMessageId);
   if (input.nonce) form.set("nonce", input.nonce);
 

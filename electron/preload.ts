@@ -72,7 +72,8 @@ const api = {
     rename: (from: string, to: string): Promise<boolean> => ipcRenderer.invoke("session:rename", from, to),
     /** Forget one account's refresh token, whichever is active. */
     forget: (account: string): Promise<void> => ipcRenderer.invoke("session:forget", account),
-    refresh: (): Promise<RefreshResult> => ipcRenderer.invoke("session:refresh"),
+    /** Renew the active account, or the one named. */
+    refresh: (account?: string): Promise<RefreshResult> => ipcRenderer.invoke("session:refresh", account),
     revoke: (): Promise<void> => ipcRenderer.invoke("session:revoke"),
     clear: (): Promise<void> => ipcRenderer.invoke("session:clear"),
   },

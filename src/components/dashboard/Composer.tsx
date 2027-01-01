@@ -1,5 +1,7 @@
 import { useCustomEmoji } from "../../features/catalog/customEmojiContext";
 import type { CatalogItem } from "../../features/catalog/api";
+import type { StickerOrigin } from "../../features/catalog/outside";
+import { showToast } from "../../lib/toast";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, AtSign, Eye, EyeOff, File as FileIcon, Music, Paperclip, Pencil, Reply, Send, Smile, Trash2, Upload, X } from "lucide-react";
@@ -68,7 +70,9 @@ interface ComposerProps {
   onTagOpen?: () => void;
   onSend: (input: { text: string; files: File[] }) => Promise<unknown>;
   /** Sends a sticker as a message of its own. Without this the picker has no Stickers tab. */
-  onSendSticker?: (item: CatalogItem) => Promise<unknown>;
+  onSendSticker?: (item: CatalogItem, from?: StickerOrigin) => Promise<unknown>;
+  /** The channel written in: the picker then also offers the stickers of your other servers, where it takes them. */
+  channelId?: string;
   /** Offered when the message starts with `/`. Omit where bots can't be used. */
   slash?: SlashCommands;
   /** Nothing can be sent for now (slow mode); what is written stays. */
@@ -121,6 +125,7 @@ export function Composer({
   onTagOpen,
   onSend,
   onSendSticker,
+  channelId,
   slash,
   waiting = false,
   onTyping,
@@ -294,12 +299,13 @@ export function Composer({
     addFiles(pasted);
   };
 
-  const sendSticker = async (item: CatalogItem) => {
+  const sendSticker = async (item: CatalogItem, from?: StickerOrigin) => {
     setPicker(null);
     try {
-      await onSendSticker?.(item);
-    } catch {
-      // The sticker did not go: nothing was written in the field to lose, and the person can pick it again.
+      await onSendSticker?.(item, from);
+    } catch (error) {
+      // Nothing was written in the field to lose, and the person can pick it again.
+      showToast(classifyAuthError(error, "Couldn't send the sticker.").message, "error");
     }
   };
 
@@ -624,7 +630,8 @@ export function Composer({
           align="end"
           onSelect={insertEmoji}
           onCustom={(item) => insertEmoji(`:${item.alias}: `)}
-          onSticker={onSendSticker ? (item) => void sendSticker(item) : undefined}
+          onSticker={onSendSticker ? (item, from) => void sendSticker(item, from) : undefined}
+          stickerChannel={channelId}
           onClose={() => setPicker(null)}
         />
       )}

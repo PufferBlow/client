@@ -212,6 +212,33 @@ export async function snapshotFromTokens(tokens: AuthTokens, remember: boolean, 
   };
 }
 
+/** A saved session with a new access token, or null if its server refused. Throws when the server did not answer. */
+export async function renewSnapshot({ session }: SessionSnapshot, apiUrl: string, accountId: string): Promise<SessionSnapshot | null> {
+  let tokens: AccessTokens & { refresh_token?: string };
+  if (session.refreshToken === null) {
+    const result = await vault()?.refresh(accountId);
+    if (result?.outcome === "unreachable") throw new ApiError(0, "network.unreachable", "That server didn't answer.");
+    if (result?.outcome !== "renewed") return null;
+    tokens = result.tokens;
+  } else {
+    try {
+      tokens = await api.post<AuthTokens>(`${apiUrl}/api/v1/auth/refresh`, { json: { refresh_token: session.refreshToken } });
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) return null;
+      throw error;
+    }
+  }
+  return {
+    authToken: tokens.auth_token,
+    session: {
+      ...session,
+      refreshToken: session.refreshToken === null ? null : (tokens.refresh_token ?? session.refreshToken),
+      authExpiresAt: parseDate(tokens.auth_token_expire_time)?.toISOString() ?? null,
+      refreshExpiresAt: parseDate(tokens.refresh_token_expire_time)?.toISOString() ?? session.refreshExpiresAt,
+    },
+  };
+}
+
 type AccessTokens = Pick<AuthTokens, "auth_token" | "auth_token_expire_time" | "refresh_token_expire_time">;
 
 function writeSession(tokens: AccessTokens, remember: boolean, refreshToken: string | null): void {

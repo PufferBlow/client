@@ -22,6 +22,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
     items: [
       p("send_messages", "Send messages", "Write in channels.", "send messages"),
       p("upload_files", "Attach files", "Add pictures and files to a message.", "attach files"),
+      p("use_outside_stickers", "Use stickers from other servers", "Send stickers of other servers they are on, in channels that take them.", "use outside stickers"),
       p("moderate_content", "Pin messages and use @everyone", "Pin or unpin in a channel, and notify the whole channel at once.", "pin messages"),
       p("delete_messages", "Delete other people's messages", "Everyone can always delete their own.", "delete messages"),
     ],
