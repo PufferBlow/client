@@ -4,7 +4,13 @@ import { uploadProgress } from "../transfers/store";
 import { hasServerFilters, type ServerFilters } from "../../lib/searchFilters";
 import { loadMessages, reportMessage, searchMessages, sendMessage } from "./api";
 import { describeFailure } from "./failure";
+import { passFor, type StickerOrigin } from "../catalog/outside";
+import { getServerInfo } from "../server/api";
+import { serverKeys } from "../server/hooks";
 import { useMessageCommands } from "../realtime/commandsContext";
+import { finishPictures } from "../pictures/convert";
+import { serverKeys } from "../server/hooks";
+import type { ServerInfo } from "../server/types";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
 import {
@@ -89,11 +95,11 @@ export function useSendMessage(channelId: string) {
   const update = useMessageCache(channelId);
 
   const post = useCallback(
-    (input: { text: string; files: File[]; nonce: string; replyToMessageId?: string; onUploadProgress?: (loaded: number, total: number) => void }) =>
+    async (input: { text: string; files: File[]; nonce: string; replyToMessageId?: string; onUploadProgress?: (loaded: number, total: number) => void }) =>
       input.files.length || !commands
-        ? sendMessage(channelId, input)
+        ? sendMessage(channelId, { ...input, files: await finishPictures(input.files, queryClient.getQueryData<ServerInfo>(serverKeys.info)) })
         : commands.createMessage({ channelId, content: input.text, nonce: input.nonce, replyToMessageId: input.replyToMessageId }),
-    [commands, channelId],
+    [commands, channelId, queryClient],
   );
 
   // Reactions added while the message was pending, sent now that it has its real id. The row keeps
@@ -140,11 +146,16 @@ export function useSendMessage(channelId: string) {
 
   /** A sticker is a message of its own: sent over HTTP (the route that resolves it), then shown as it arrives. */
   const sendSticker = useCallback(
-    async (stickerId: string, replyTo?: ReplyPreview): Promise<void> => {
-      const message = await sendMessage(channelId, { text: "", stickerIds: [stickerId], replyToMessageId: replyTo?.id, nonce: crypto.randomUUID() });
+    async (stickerId: string, replyTo?: ReplyPreview, from?: StickerOrigin): Promise<void> => {
+      let sticker: Pick<Parameters<typeof sendMessage>[1], "stickerIds" | "outsideSticker"> = { stickerIds: [stickerId] };
+      if (from) {
+        const here = await queryClient.ensureQueryData({ queryKey: serverKeys.info, queryFn: getServerInfo });
+        sticker = { outsideSticker: { server: from.host, pass: await passFor(stickerId, from, here.server_id) } };
+      }
+      const message = await sendMessage(channelId, { text: "", ...sticker, replyToMessageId: replyTo?.id, nonce: crypto.randomUUID() });
       update((cache) => upsertMessage(cache, message));
     },
-    [channelId, update],
+    [channelId, queryClient, update],
   );
 
   const send = useCallback(

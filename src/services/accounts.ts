@@ -1,9 +1,11 @@
 import { createLogger } from "../lib/logger";
+import { ApiError } from "./api";
 import {
   accountIdFor,
   getActiveAccountId,
   getAuthToken,
   logout,
+  renewSnapshot,
   onSessionCleared,
   restoreSession,
   setActiveAccountId,
@@ -11,7 +13,7 @@ import {
   type SessionSnapshot,
 } from "./auth";
 import { removeCache } from "../features/instance/persistCache";
-import { getStoredInstance, setStoredInstance } from "./instance";
+import { getApiUrl, getStoredInstance, setStoredInstance } from "./instance";
 import type { InstanceConfig } from "./types";
 
 /**
@@ -149,8 +151,41 @@ export function saveActiveAccount(): void {
   if (live && snapshot) upsert({ ...live, snapshot });
 }
 
+const renewing = new Map<string, Promise<string>>();
+
+/**
+ * The access token of a saved account, to ask its server something while another one is open. Only the live session is
+ * kept renewed, so one that has run out (or is about to) is renewed first, once however many ask.
+ */
+export function renewedToken(account: Pick<Account, "id">): Promise<string> {
+  const pending = renewing.get(account.id) ?? renewSaved(account.id).finally(() => renewing.delete(account.id));
+  renewing.set(account.id, pending);
+  return pending;
+}
+
+async function renewSaved(id: string): Promise<string> {
+  const expired = () => new ApiError(401, "auth.token_expired", "Your sign-in there has run out.");
+  const run = async () => {
+    // Read here, not taken from the caller: another window may have renewed it already, and refresh tokens work once.
+    const account = listAccounts().find((a) => a.id === id);
+    if (!account?.snapshot) throw expired();
+    const { snapshot } = account;
+    const until = Date.parse(snapshot.session.authExpiresAt ?? "");
+    if (Number.isNaN(until) || until - Date.now() > 60_000) return snapshot.authToken;
+
+    const renewed = await renewSnapshot(snapshot, getApiUrl(account.instance), id);
+    if (!renewed) throw expired();
+    // Signed out of (or left) while this was on its way: don't bring it back.
+    const now = listAccounts().find((a) => a.id === id);
+    if (now?.snapshot) upsert({ ...now, snapshot: renewed });
+    return renewed.authToken;
+  };
+  return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request(`pb-renew-${id}`, run) : run();
+}
+
 /** Make `id` the live account and reload. Resolves false (and changes nothing) if it cannot be. */
 export async function switchAccount(id: string): Promise<boolean> {
+  await renewing.get(id)?.catch(() => undefined);
   const target = listAccounts().find((a) => a.id === id);
   if (!target?.snapshot) {
     log.warn(`no saved session for ${id}`);

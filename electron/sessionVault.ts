@@ -8,7 +8,8 @@
  * long-lived credential or send it anywhere.
  *
  * One entry per account (the page names it), so several accounts can stay signed in and the page
- * switches between them with `activate`; `refresh`, `revoke` and `clear` act on the active one.
+ * switches between them with `activate`; `revoke` and `clear` act on the active one, and `refresh` does unless it is
+ * given another.
  */
 
 import { createMainLogger } from "./log";
@@ -107,10 +108,10 @@ export class SessionVault {
     return true;
   }
 
-  /** Swap the active account's refresh token for a new pair. Concurrent calls share one request (tokens rotate). */
-  refresh(): Promise<RefreshResult> {
+  /** Swap an account's refresh token (the active one's unless told otherwise) for a new pair. Concurrent calls share one request (tokens rotate). */
+  refresh(which?: unknown): Promise<RefreshResult> {
     this.load();
-    const account = this.active;
+    const account = isAccount(which) ? which : this.active;
     const pending =
       this.inFlight.get(account) ??
       this.doRefresh(account).finally(() => {
@@ -152,7 +153,7 @@ export class SessionVault {
     this.load();
     const entry = this.entries.get(account);
     if (!entry) {
-      log.warn("nothing to renew: no session is stored for the active account");
+      log.warn("nothing to renew: no session is stored for the account");
       return { outcome: "rejected" };
     }
 

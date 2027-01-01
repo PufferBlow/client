@@ -17,6 +17,7 @@ import { ProfileCardProvider } from "../components/profile/ProfileCardProvider";
 import { isShutOut, useInstanceStatus } from "../features/instance/status";
 import { CallProvider } from "../features/calls/CallProvider";
 import { RealtimeProvider } from "../features/realtime/RealtimeProvider";
+import { VoiceOverlayReporter } from "../features/voice/VoiceOverlayReporter";
 import { VoiceProvider } from "../features/voice/VoiceProvider";
 import { useRememberAppLocation } from "../features/navigation/lastAppLocation";
 import { SidebarBackdrop, SidebarDrawerProvider } from "../features/navigation/sidebarDrawer";
@@ -82,6 +83,7 @@ export function DashboardLayout() {
                       </div>
                     )}
                     <VoiceSwitchDialog />
+                    <VoiceOverlayReporter />
                   </div>
                   {status === "slow" && <InstanceSlowBanner />}
                   {offline && <InstanceOfflineBanner />}

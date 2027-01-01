@@ -26,6 +26,7 @@ export interface NewChannel {
   topic?: string;
   category_id?: string | null;
   slow_mode_seconds?: number;
+  outside_stickers?: boolean;
   user_limit?: number;
   /** "" for the instance's own. */
   audio_quality?: AudioQuality | "";
@@ -38,13 +39,14 @@ export interface NewChannel {
 export type ChannelChanges = Partial<Omit<NewChannel, "channel_type">> & { position?: number };
 
 export async function createChannel(channel: NewChannel): Promise<Channel> {
-  const { channel_name, channel_type, is_private, topic, category_id, slow_mode_seconds, user_limit, audio_quality } = channel;
+  const { channel_name, channel_type, is_private, topic, category_id, slow_mode_seconds, outside_stickers, user_limit, audio_quality } = channel;
   const { channel_data } = await authed.body<{ channel_data: Channel }>("POST", `${CHANNELS}/create/`, { channel_name, channel_type, is_private });
   // The rest is an update away, since the create route does not take it.
   const changes: ChannelChanges = {
     ...(topic?.trim() && { topic: topic.trim() }),
     ...(category_id && { category_id }),
     ...(slow_mode_seconds && { slow_mode_seconds }),
+    ...(outside_stickers === false && { outside_stickers }),
     ...(user_limit && { user_limit }),
     ...(audio_quality && { audio_quality }),
   };

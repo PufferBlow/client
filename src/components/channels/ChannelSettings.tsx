@@ -38,6 +38,7 @@ interface Values {
   topic: string;
   categoryId: string;
   slowMode: number;
+  outsideStickers: boolean;
   /** As typed: empty means no limit. */
   limit: string;
   quality: AudioQuality | "";
@@ -51,6 +52,7 @@ const startFrom = (c: ChannelTemplate | null): Values => ({
   topic: c?.topic ?? "",
   categoryId: c?.category_id ?? "",
   slowMode: c?.slow_mode_seconds ?? 0,
+  outsideStickers: c?.outside_stickers ?? true,
   limit: c?.user_limit ? String(c.user_limit) : "",
   quality: c?.audio_quality ?? "",
   isPrivate: c?.is_private ?? false,
@@ -58,7 +60,7 @@ const startFrom = (c: ChannelTemplate | null): Values => ({
 });
 
 /** The channel these values describe. Settings its type does not have are left out, whatever was typed before switching type. */
-function toChannel(v: Values, rules: boolean): NewChannel {
+function toChannel(v: Values, rules: boolean, stickers: boolean): NewChannel {
   const kind = { channel_type: v.type };
   return {
     channel_name: v.name.trim(),
@@ -67,6 +69,7 @@ function toChannel(v: Values, rules: boolean): NewChannel {
     category_id: v.categoryId || null,
     ...(hasText(kind) && { topic: v.topic.trim() }),
     ...(rules && hasText(kind) && { slow_mode_seconds: v.slowMode }),
+    ...(stickers && hasText(kind) && { outside_stickers: v.outsideStickers }),
     ...(rules && hasVoice(kind) && { user_limit: Number(v.limit) || 0, audio_quality: v.quality }),
   };
 }
@@ -106,6 +109,7 @@ export function ChannelSettings({ channel, template, focusPeople = false, busy, 
   const { data: me } = useMyProfile();
   const { look } = useServerAppearance();
   const rules = knowsRules(channels);
+  const stickers = channels?.some((c) => c.outside_stickers !== undefined) ?? false;
   const mayPickPeople = canManageChannelPeople(me);
 
   const kind = { channel_type: values.type };
@@ -125,12 +129,12 @@ export function ChannelSettings({ channel, template, focusPeople = false, busy, 
     setTouched(true);
     if (!name || (hasVoice(kind) && limitError)) return;
     const people = values.isPrivate && mayPickPeople ? values.people : [];
-    if (!channel) return onCreate(toChannel(values, rules), people);
+    if (!channel) return onCreate(toChannel(values, rules, stickers), people);
     const peopleChange =
       values.isPrivate && mayPickPeople
         ? { add: people.filter((id) => !initial.people.includes(id)), remove: initial.people.filter((id) => !people.includes(id)) }
         : { add: [], remove: [] };
-    onSave(changesBetween(toChannel(initial, rules), toChannel(values, rules)), peopleChange);
+    onSave(changesBetween(toChannel(initial, rules, stickers), toChannel(values, rules, stickers)), peopleChange);
   };
 
   return (
@@ -185,6 +189,14 @@ export function ChannelSettings({ channel, template, focusPeople = false, busy, 
                     options={[...new Set<number>([...SLOW_MODE_CHOICES, values.slowMode])].sort((a, b) => a - b).map((s) => ({ value: String(s), label: s === 0 ? "Off" : describeWait(s) }))}
                   />
                 </Field>
+                {stickers && (
+                  <SwitchRow
+                    label="Stickers from other servers"
+                    hint={values.outsideStickers ? "Members can send stickers from other servers they are on." : "Only this server's own stickers can be sent here."}
+                    checked={values.outsideStickers}
+                    onChange={(outsideStickers) => set({ outsideStickers })}
+                  />
+                )}
               </Section>
             )}
 
@@ -212,7 +224,12 @@ export function ChannelSettings({ channel, template, focusPeople = false, busy, 
             )}
 
             <Section title="Who can see it">
-              <PrivateSwitch checked={values.isPrivate} onChange={togglePrivate} />
+              <SwitchRow
+                label="Private channel"
+                hint={values.isPrivate ? "Only the people you add can see it." : "Everyone on the server can see it."}
+                checked={values.isPrivate}
+                onChange={togglePrivate}
+              />
               {values.isPrivate && mayPickPeople && <ChannelPeople people={values.people} onChange={(people) => set({ people })} autoFocus={focusPeople} />}
             </Section>
           </div>
@@ -268,16 +285,16 @@ function Field({ label, note, hint, children }: { label: string; note?: string; 
   );
 }
 
-function PrivateSwitch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+function SwitchRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }) {
   const id = useId();
   return (
     <div className="flex items-center gap-4">
       <div className="min-w-0 flex-1">
         <Label htmlFor={id} className="block cursor-pointer text-sm font-medium text-text">
-          Private channel
+          {label}
         </Label>
         <p id={`${id}-hint`} className="m-0 mt-0.5 text-sm text-text-tertiary">
-          {checked ? "Only the people you add can see it." : "Everyone on the server can see it."}
+          {hint}
         </p>
       </div>
       <Switch id={id} aria-describedby={`${id}-hint`} checked={checked} onCheckedChange={onChange} className="data-[state=unchecked]:bg-border" />

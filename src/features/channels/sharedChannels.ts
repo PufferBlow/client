@@ -1,4 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
+import { renewedToken } from "../../services/accounts";
 import { api } from "../../services/api";
 import { authed } from "../../services/authed";
 import { getApiUrl } from "../../services/instance";
@@ -16,7 +17,7 @@ async function sharedChannels(person: string, server?: OtherServer): Promise<Sha
   const { channels } = server
     ? await api.get<{ channels?: Shared[] }>(`${getApiUrl(server.account.instance)}${PATH}`, {
         query: { person },
-        headers: { Authorization: `Bearer ${server.account.snapshot.authToken}` },
+        headers: { Authorization: `Bearer ${await renewedToken(server.account)}` },
       })
     : await authed.query<{ channels?: Shared[] }>("GET", PATH, { query: { person } });
   return channels ?? [];
