@@ -38,6 +38,8 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
+    // The app, and the voice overlay the desktop app shows over a game.
+    rollupOptions: { input: [resolve(__dirname, "index.html"), resolve(__dirname, "overlay.html")] },
     // Emoji artwork is ~3,700 small SVGs: keep them as files (loaded on demand) instead of
     // inlining each one as a data URI into the JavaScript bundle.
     assetsInlineLimit: (file) => (file.includes("@twemoji") ? false : undefined),

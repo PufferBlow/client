@@ -10,6 +10,8 @@ import { contextMenuTemplate } from "./contextMenu";
 import { LINK_SCHEME, linkInArguments, routeForLink } from "./deepLink";
 import { DesktopSettingsStore } from "./desktopSettings";
 import { createMainLogger, LogFile, setLogFile } from "./log";
+import { parseSpot, type OverlayCall } from "./overlay";
+import { VoiceOverlay } from "./overlayWindow";
 import { SessionVault } from "./sessionVault";
 import { UpdateManager, type UpdateState, type Updater } from "./updates";
 import { MIN_HEIGHT, MIN_WIDTH, parseWindowState } from "./windowState";
@@ -23,6 +25,7 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let settings: DesktopSettingsStore;
 let updates: UpdateManager;
+let voiceOverlay: VoiceOverlay;
 /** True once the app is really going away (Quit in the tray menu, Cmd+Q, an update restart), so the close button stops hiding. */
 let quitting = false;
 
@@ -197,7 +200,19 @@ function createWindow() {
   });
   mainWindow.on("closed", () => {
     mainWindow = null;
+    // The call went with the page, and a window left open would keep the app from ending.
+    voiceOverlay.setCall(null);
   });
+  // The overlay is for when another program is in front.
+  mainWindow.on("focus", () => voiceOverlay.refresh());
+  mainWindow.on("blur", () => voiceOverlay.refresh());
+  // A page that reloads or crashes takes its call with it, and can't say so.
+  mainWindow.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+    if (!isMainFrame || isSameDocument) return;
+    voiceOverlay.pauseShortcuts(false);
+    voiceOverlay.setCall(null);
+  });
+  mainWindow.webContents.on("render-process-gone", () => voiceOverlay.setCall(null));
 
   mainWindow.on("maximize", () => {
     mainWindow?.webContents.send("window-state-changed", true);
@@ -344,6 +359,33 @@ function createSessionVault(): SessionVault {
   });
 }
 
+function createOverlay() {
+  const file = join(app.getPath("userData"), "overlay.json");
+  voiceOverlay = new VoiceOverlay({
+    preload: join(__dirname, "overlayPreload.js"),
+    url: new URL("overlay.html", process.env.VITE_DEV_SERVER_URL ?? APP_URL).toString(),
+    settings: () => settings.get(),
+    mainWindow: () => mainWindow,
+    spot: {
+      read: () => {
+        try {
+          return parseSpot(readFileSync(file, "utf8"));
+        } catch {
+          return parseSpot(null);
+        }
+      },
+      write: (spot) => {
+        try {
+          writeFileSync(file, JSON.stringify(spot));
+        } catch {
+          // It opens at its last saved place next time.
+        }
+      },
+    },
+    command: (command) => mainWindow?.webContents.send("voice:command", command),
+  });
+}
+
 function serveApp() {
   const root = join(__dirname, "../dist");
   protocol.handle(APP_SCHEME, (request) => {
@@ -375,6 +417,7 @@ app.whenReady().then(() => {
   });
   applyLogLevel();
   createUpdates();
+  createOverlay();
   registerLinks();
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -407,6 +450,7 @@ app.whenReady().then(() => {
     const next = settings.set(patch);
     applyLoginItem(next.openAtLogin);
     applyLogLevel();
+    voiceOverlay.refresh();
     tray?.setContextMenu(trayMenu());
     return next;
   });
@@ -426,6 +470,12 @@ app.whenReady().then(() => {
     const image = unread > 0 && typeof picture === "string" && picture.startsWith("data:image/png") ? nativeImage.createFromDataURL(picture) : null;
     mainWindow?.setOverlayIcon(image, image ? `${unread} unread` : "");
   });
+  ipcMain.on("voice:report", (_event, call: OverlayCall | null) => voiceOverlay.setCall(call));
+  ipcMain.on("voice:pause-shortcuts", (_event, paused: unknown) => voiceOverlay.pauseShortcuts(paused === true));
+  ipcMain.handle("voice:refused-shortcuts", () => voiceOverlay.refusedShortcuts());
+  ipcMain.handle("overlay:view", () => voiceOverlay.view());
+  ipcMain.on("overlay:resize", (_event, width: unknown, height: unknown) => voiceOverlay.resize(width, height));
+  ipcMain.on("overlay:run", (_event, command: unknown) => voiceOverlay.run(command));
   ipcMain.on("logs:write", (_event, level: unknown, scope: unknown, text: unknown) => {
     notePageLogs();
     logFile.write(level, scope, text);

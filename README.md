@@ -41,6 +41,8 @@ These are screenshots of the real app on a test server. Only the people are made
   <img src="docs/screenshots/phone.webp" width="28%" alt="A channel at phone size.">
 </p>
 
+**Voice stays with you in a game.** In a voice channel, the desktop app shows who is there and who is talking on top of your game. Shortcuts mute you, deafen you or open the overlay's buttons. Change them, or turn the overlay off, in **Settings → Desktop app**. Games in exclusive full screen cover the overlay, so use borderless or windowed mode; the shortcuts work either way.
+
 ### Not there yet
 
 - Video, screen sharing and push-to-talk
@@ -119,7 +121,8 @@ src/
   features/     state, requests and hooks, by area (messages, calls, voice, ...)
   services/     talking to the server, accounts and sign-in
   lib/          small helpers
-electron/       the desktop window, tray, updates, links and stored sessions
+  overlay/      the voice overlay shown over a game, a page of its own
+electron/       the desktop window, voice overlay, tray, updates, links and stored sessions
 e2e/            checks that run against a real server
 ```
 
