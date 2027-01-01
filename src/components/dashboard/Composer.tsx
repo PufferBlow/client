@@ -1,6 +1,6 @@
 import { useCustomEmoji } from "../../features/catalog/customEmojiContext";
 import type { CatalogItem } from "../../features/catalog/api";
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, AtSign, Eye, EyeOff, File as FileIcon, Music, Paperclip, Pencil, Reply, Send, Smile, Trash2, Upload, X } from "lucide-react";
 import { EmojiPickerPopover } from "../ui/EmojiPickerPopover";
@@ -141,6 +141,22 @@ export function Composer({
 
   // Typing `@` offers people to mention. The caret decides which `@word` is being typed.
   const [caret, setCaret] = useState(0);
+  /**
+   * Where the caret goes once rewritten text is in the field. Set as the text is drawn and not a frame later, or a
+   * key pressed in between lands in the wrong place.
+   */
+  const nextCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = nextCaret.current;
+    if (at === null) return;
+    nextCaret.current = null;
+    textInput.current?.setSelectionRange(at, at);
+  });
+  const rewriteText = (next: { text: string; caret: number }) => {
+    nextCaret.current = next.caret;
+    setText(next.text);
+    setCaret(next.caret);
+  };
   const [activeMention, setActiveMention] = useState(0);
   /** The `@word` whose list was dismissed with Escape; it stays away until the word changes. */
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
@@ -202,14 +218,8 @@ export function Composer({
           : null;
     if (!next) return;
     if (maxLength !== undefined && next.text.length > maxLength) return;
-    setText(next.text);
-    setCaret(next.caret);
-    requestAnimationFrame(() => {
-      const input = textInput.current;
-      if (!input) return;
-      input.focus();
-      input.setSelectionRange(next.caret, next.caret);
-    });
+    textInput.current?.focus();
+    rewriteText(next);
   };
 
   const totalBytes = files.reduce((sum, f) => sum + f.file.size, 0);
@@ -549,9 +559,7 @@ export function Composer({
               const typed = e.target.selectionStart;
               const closed = (e.nativeEvent as InputEvent).inputType === "insertText" ? completeTypedShortcode(e.target.value, typed) : null;
               if (closed && (maxLength === undefined || closed.text.length <= maxLength)) {
-                setText(closed.text);
-                setCaret(closed.caret);
-                requestAnimationFrame(() => textInput.current?.setSelectionRange(closed.caret, closed.caret));
+                rewriteText(closed);
               } else {
                 setText(e.target.value);
                 setCaret(typed);

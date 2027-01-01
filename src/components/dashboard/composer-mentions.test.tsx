@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mentionable } from "../../lib/mentions";
 import { taggable } from "../../lib/channelTags";
@@ -121,6 +121,23 @@ describe("tagging a channel in the composer", () => {
     expect(field).toHaveValue("see #design ");
     await user.type(field, "or #general.{Enter}");
     expect(onSend).toHaveBeenCalledWith({ text: "see <#c1> or <#c0>.", files: [] });
+  });
+
+  it("keeps typing where the tag ended, even before the next frame is drawn", async () => {
+    const frame = vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0);
+    try {
+      render(<Composer channelName="general" taggable={channels} onSend={vi.fn()} />);
+      const user = userEvent.setup();
+      const field = screen.getByLabelText("Message #general") as HTMLTextAreaElement;
+      await user.type(field, "#des please");
+      field.setSelectionRange(4, 4);
+      fireEvent.select(field);
+      await user.keyboard("{Enter}");
+      expect(field.value).toMatch(/^#design +please$/);
+      expect(field.selectionStart).toBe("#design ".length);
+    } finally {
+      frame.mockRestore();
+    }
   });
 
   it("says so when the ids make the message too long, and keeps what was written", async () => {
