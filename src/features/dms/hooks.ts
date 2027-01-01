@@ -19,6 +19,9 @@ import { stickerToSend } from "../messages/hooks";
 import { describeFailure } from "../messages/failure";
 import { dropQueuedReactions, holdFiles, isLocalId, localIdFor, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "../messages/pending";
 import type { Attachment, Message, ReplyPreview } from "../messages/types";
+import { finishPictures } from "../pictures/convert";
+import { serverKeys } from "../server/hooks";
+import type { ServerInfo } from "../server/types";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
 import {
@@ -164,7 +167,7 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
   const deliver = useCallback(
     async (localId: string, input: SendInput) => {
       try {
-        const files = input.files ?? [];
+        const files = await finishPictures(input.files ?? [], queryClient.getQueryData<ServerInfo>(serverKeys.info));
         const forFile = combinedProgress(
           files.map((f) => f.size),
           (progress) => uploadProgress.set(localId, progress),

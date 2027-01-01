@@ -41,4 +41,6 @@ export interface ServerInfo {
   max_file_size?: number | null;
   max_sticker_size?: number | null;
   max_gif_size?: number | null;
+  /** Stores pictures that are already converted to AVIF as they are. Older servers do not say, and convert them again. */
+  takes_finished_avif?: boolean;
 }
