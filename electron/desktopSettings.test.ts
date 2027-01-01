@@ -28,4 +28,11 @@ describe("desktop settings", () => {
     });
     expect(store.set({ closeToTray: false }).closeToTray).toBe(false);
   });
+
+  it("keeps a shortcut only if it is one, and lets it be switched off", () => {
+    const store = new DesktopSettingsStore({ read: () => '{"shortcutMute":"M"}', write: () => undefined });
+    expect(store.get().shortcutMute).toBe("CommandOrControl+Shift+M");
+    expect(store.set({ shortcutMute: "F8", shortcutDeafen: "Shift+D" })).toMatchObject({ shortcutMute: "F8", shortcutDeafen: "CommandOrControl+Shift+D" });
+    expect(store.set({ shortcutMute: "" }).shortcutMute).toBe("");
+  });
 });
