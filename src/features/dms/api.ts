@@ -2,7 +2,7 @@ import { isKeptName } from "../../lib/personName";
 import { authed } from "../../services/authed";
 import { asPresence } from "../members/presence";
 import { normalizeMessage, reactionsFromView, type WireMessage } from "../messages/normalize";
-import type { Attachment, MessagePage, Reaction } from "../messages/types";
+import type { Attachment, MessagePage, Reaction, StickerToSend } from "../messages/types";
 import type { PresenceStatus } from "../users/types";
 
 const DMS = "/api/v1/dms";
@@ -96,19 +96,23 @@ export async function uploadAttachment(file: File, onUploadProgress?: (loaded: n
 export async function sendDirectMessage(input: {
   peer: string;
   text: string;
-  attachments: Attachment[];
+  attachments?: Attachment[];
+  sticker?: StickerToSend;
   replyToMessageId?: string;
   /** Comes back in the live event to our own devices, so this one knows its message. */
   nonce?: string;
-}): Promise<{ conversationId: string; messageId: string }> {
-  const { result } = await authed.body<{ result: { conversation_id: string; message_id: string } }>("POST", `${DMS}/send`, {
+}): Promise<{ conversationId: string; messageId: string; attachments?: Attachment[] }> {
+  const { stickerIds, outsideSticker } = input.sticker ?? {};
+  const { result } = await authed.body<{ result: { conversation_id: string; message_id: string; attachments?: Attachment[] } }>("POST", `${DMS}/send`, {
     peer: input.peer,
     message: input.text,
-    attachments: input.attachments,
+    attachments: input.attachments ?? [],
+    ...(stickerIds ? { sticker_ids: stickerIds } : {}),
+    ...(outsideSticker ? { outside_sticker_server: outsideSticker.server, outside_sticker_pass: outsideSticker.pass } : {}),
     ...(input.replyToMessageId ? { reply_to_message_id: input.replyToMessageId } : {}),
     ...(input.nonce ? { nonce: input.nonce } : {}),
   });
-  return { conversationId: result.conversation_id, messageId: result.message_id };
+  return { conversationId: result.conversation_id, messageId: result.message_id, attachments: result.attachments };
 }
 
 /** Where a message is forwarded to: the DM with a person, or a channel of this instance. */

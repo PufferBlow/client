@@ -9,11 +9,15 @@ import type { ServerInfo } from "../server/types";
 import { kindOf, type CatalogItem } from "./api";
 
 /**
- * Stickers of the other servers someone is on, to send in a channel of the open one. The open server decides which it
- * takes there; the sticker's own server gives a pass for it, which the open one redeems for a copy of the picture.
+ * Stickers of the other servers someone is on, to send in a channel or a direct message of the open one. The open server
+ * decides which it takes there (asking the other person's server too, if they are on another one); the sticker's own
+ * server gives a pass for it, which the open one redeems for a copy of the picture.
  */
 
-type Reason = "role" | "channel" | "server";
+type Reason = "role" | "channel" | "server" | "recipient";
+
+/** Where stickers are about to be sent. `peer` is how the API addresses the person, `theirHost` their server if it is another. */
+export type StickerPlace = { channelId: string } | { peer: string; theirHost?: string };
 
 /** Where a sticker that is not the open server's comes from. */
 export interface StickerOrigin {
@@ -42,44 +46,56 @@ async function stickersOf(server: ReachableServer): Promise<CatalogItem[]> {
 
 type Answers = Record<string, { allowed: boolean; reason: Reason | null }>;
 
-/** What the open server says about stickers from `hosts` in this channel; "old" if it can't take any yet. */
-async function askAbout(channelId: string, hosts: readonly string[]): Promise<Answers | "old"> {
+/** What the open server says about stickers from `hosts` in this place; "old" if it can't take any there yet. */
+async function askAbout(place: StickerPlace, hosts: readonly string[]): Promise<Answers | "old"> {
   try {
-    const { servers } = await authed.query<{ servers: Answers }>("GET", `${STICKERS}/outside`, { query: { channel_id: channelId, servers: hosts.join(",") } });
+    const { servers } = await authed.query<{ servers: Answers }>("GET", `${STICKERS}/outside`, {
+      query: { ...("peer" in place ? { peer: place.peer } : { channel_id: place.channelId }), servers: hosts.join(",") },
+    });
     return servers;
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 405 || (error.status === 404 && error.code !== "channels.not_found"))) return "old";
+    // 422: it knows of channels only.
+    if (error instanceof ApiError && (error.status === 405 || error.status === 422 || (error.status === 404 && error.code !== "channels.not_found"))) return "old";
     throw error;
   }
 }
 
-const words = (reason: Reason | null, here: string, there: string) =>
+const words = (reason: Reason | null, here: string, there: string, theirs: string) =>
   reason === "role"
     ? "Your role here can't send stickers from other servers."
     : reason === "channel"
       ? `This channel only takes ${here}'s own stickers.`
-      : `${here} doesn't take stickers from ${there}.`;
+      : reason === "recipient"
+        ? `${theirs} doesn't take stickers from ${there}.`
+        : `${here} doesn't take stickers from ${there}.`;
 
-/** The stickers of every other server you are on, and whether they can be sent in `channelId`. Nothing is asked without one. */
-export function useOutsideStickers(channelId: string | undefined): OutsideStickers[] {
-  const accounts = channelId ? reachable() : [];
+/**
+ * The stickers of every other server you are on, and whether they can be sent in `place`. Nothing is asked without one.
+ * `ownBlocked` is why even the open server's own can't be: the other person's server may not take files from it.
+ */
+export function useOutsideStickers(place: StickerPlace | undefined): { others: OutsideStickers[]; ownBlocked?: string } {
+  const accounts = place ? reachable() : [];
+  const theirHost = place && "peer" in place ? place.theirHost : undefined;
   const { data: here } = useServerInfo();
   const previews = useQueries({ queries: accounts.map(previewOptions) });
   const catalogs = useQueries({
     queries: accounts.map((account) => ({ queryKey: ["catalog", "elsewhere", account.id], queryFn: () => stickersOf(account), retry: false, staleTime: 5 * 60_000 })),
   });
-  const hosts = previews.flatMap(({ data }) => (data ? [data.server_id.toLowerCase()] : []));
+  const ownHost = theirHost ? here?.server_id.toLowerCase() : undefined;
+  const hosts = [...(ownHost ? [ownHost] : []), ...previews.flatMap(({ data }) => (data ? [data.server_id.toLowerCase()] : []))];
   // Asked again each time the picker opens: a role or a channel can have changed since.
   const answers = useQuery({
-    queryKey: ["catalog", "outside", channelId, hosts],
-    queryFn: () => askAbout(channelId!, hosts),
-    enabled: channelId !== undefined && hosts.length > 0 && previews.every((p) => !p.isPending),
+    queryKey: ["catalog", "outside", place, hosts],
+    queryFn: () => askAbout(place!, hosts),
+    enabled: place !== undefined && hosts.length > 0 && previews.every((p) => !p.isPending),
     retry: false,
     staleTime: 0,
   });
 
   const hereName = here?.server_name ?? "This server";
-  return accounts.map((account, i) => {
+  const theirs = theirHost ?? hereName;
+  const own = ownHost && answers.data && answers.data !== "old" ? answers.data[ownHost] : undefined;
+  const others = accounts.map((account, i) => {
     const info = previews[i]?.data;
     const catalog = catalogs[i];
     const name = info?.server_name ?? account.membership?.serverName ?? account.instance.raw;
@@ -92,7 +108,7 @@ export function useOutsideStickers(channelId: string | undefined): OutsideSticke
     else if (answers.isError) blocked = `Couldn't check whether ${hereName} takes these.`;
     else if (answer && info) {
       const said = answer[info.server_id.toLowerCase()];
-      if (!said?.allowed) blocked = words(said?.reason ?? null, hereName, name);
+      if (!said?.allowed) blocked = words(said?.reason ?? null, hereName, name, theirs);
     }
     return {
       account,
@@ -103,6 +119,7 @@ export function useOutsideStickers(channelId: string | undefined): OutsideSticke
       blocked,
     };
   });
+  return { others, ownBlocked: own?.reason === "recipient" ? words("recipient", hereName, hereName, theirs) : undefined };
 }
 
 /** Why the open server would refuse this one sticker because of the kind of picture it is, if it would. */

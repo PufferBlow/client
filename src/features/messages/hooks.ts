@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { uploadProgress } from "../transfers/store";
 import { hasServerFilters, type ServerFilters } from "../../lib/searchFilters";
 import { loadMessages, reportMessage, searchMessages, sendMessage } from "./api";
@@ -23,7 +23,7 @@ import {
   type MessageCache,
 } from "./cache";
 import { dropQueuedReactions, heldFiles, holdFiles, isLocalId, localIdFor, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "./pending";
-import type { Message, ReplyPreview } from "./types";
+import type { Message, ReplyPreview, StickerToSend } from "./types";
 
 export function useMessages(channelId: string) {
   const query = useInfiniteQuery({
@@ -86,6 +86,13 @@ export interface SendInput {
  * Text goes over the socket; attachments cannot, so a message with files goes through the HTTP
  * upload route (which honours the nonce too).
  */
+/** What a send request says about one sticker: its id, or for another server's, the pass that server gives for it. */
+export async function stickerToSend(queryClient: QueryClient, stickerId: string, from?: StickerOrigin): Promise<StickerToSend> {
+  if (!from) return { stickerIds: [stickerId] };
+  const here = await queryClient.ensureQueryData({ queryKey: serverKeys.info, queryFn: getServerInfo });
+  return { outsideSticker: { server: from.host, pass: await passFor(stickerId, from, here.server_id) } };
+}
+
 export function useSendMessage(channelId: string) {
   const queryClient = useQueryClient();
   const commands = useMessageCommands();
@@ -144,12 +151,7 @@ export function useSendMessage(channelId: string) {
   /** A sticker is a message of its own: sent over HTTP (the route that resolves it), then shown as it arrives. */
   const sendSticker = useCallback(
     async (stickerId: string, replyTo?: ReplyPreview, from?: StickerOrigin): Promise<void> => {
-      let sticker: Pick<Parameters<typeof sendMessage>[1], "stickerIds" | "outsideSticker"> = { stickerIds: [stickerId] };
-      if (from) {
-        const here = await queryClient.ensureQueryData({ queryKey: serverKeys.info, queryFn: getServerInfo });
-        sticker = { outsideSticker: { server: from.host, pass: await passFor(stickerId, from, here.server_id) } };
-      }
-      const message = await sendMessage(channelId, { text: "", ...sticker, replyToMessageId: replyTo?.id, nonce: crypto.randomUUID() });
+      const message = await sendMessage(channelId, { text: "", ...(await stickerToSend(queryClient, stickerId, from)), replyToMessageId: replyTo?.id, nonce: crypto.randomUUID() });
       update((cache) => upsertMessage(cache, message));
     },
     [channelId, queryClient, update],

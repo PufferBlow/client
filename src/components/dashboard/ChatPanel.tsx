@@ -334,7 +334,7 @@ export function ChatPanel({ channel, membersOpen = false, onToggleMembers }: Cha
         onShowReplied={(id) => log.current?.jumpTo(id)}
         onCancelReply={cancelReply}
         onSend={handleSend}
-        channelId={channelId}
+        stickerPlace={{ channelId }}
         onSendSticker={async (item, from) => {
           if (slowMode.left > 0) return showToast(`Slow mode is on. You can send again in ${countdown(slowMode.left)}.`, "error");
           slowMode.sent();

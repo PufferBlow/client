@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Lock, Search } from "lucide-react";
 import { kindOf, type CatalogItem } from "../../features/catalog/api";
 import { catalogSrc, useCatalog } from "../../features/catalog/hooks";
-import { typeRefusal, useOutsideStickers, type StickerOrigin } from "../../features/catalog/outside";
+import { typeRefusal, useOutsideStickers, type StickerOrigin, type StickerPlace } from "../../features/catalog/outside";
 import { previewAssetUrl } from "../../features/instance/preview";
 import { useServerInfo } from "../../features/server/hooks";
 import { useServerAppearance } from "../../features/server/look";
@@ -29,13 +29,13 @@ interface Group {
 
 /**
  * Stickers to pick from, by the server they belong to: the open one first, then the others you are on. Those that can't
- * be sent in this channel are greyed out, and say why. Without a channel (reacting), only the open server's are there.
+ * be sent in this place are greyed out, and say why. Without a place (reacting), only the open server's are there.
  */
-export function StickerPicker({ onPick, channelId }: { onPick: (item: CatalogItem, from?: StickerOrigin) => void; channelId?: string }) {
+export function StickerPicker({ onPick, place }: { onPick: (item: CatalogItem, from?: StickerOrigin) => void; place?: StickerPlace }) {
   const { data, isPending, error, refetch } = useCatalog();
   const { data: here } = useServerInfo();
   const appearance = useServerAppearance();
-  const outside = useOutsideStickers(channelId);
+  const { others, ownBlocked } = useOutsideStickers(place);
   const [query, setQuery] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -47,9 +47,10 @@ export function StickerPicker({ onPick, channelId }: { onPick: (item: CatalogIte
       icon: (size) => <SpaceIcon id={appearance.id} name={here?.server_name ?? ""} src={appearance.avatar} look={appearance.look.icon} size={size} radius={size / 4} />,
       items: own,
       pending: isPending,
+      blocked: ownBlocked,
       src: catalogSrc,
     },
-    ...outside.map(({ account, name, info, items, pending, blocked }): Group => {
+    ...others.map(({ account, name, info, items, pending, blocked }): Group => {
       const id = info?.server_id ?? account.instance.raw;
       const avatar = info?.avatar_kind === "image" ? previewAssetUrl(account.instance, info.avatar_url) : undefined;
       return {
@@ -75,7 +76,7 @@ export function StickerPicker({ onPick, channelId }: { onPick: (item: CatalogIte
   let body;
   if (shown.length > 0)
     body = shown.map((group) => (
-      <GroupSection key={group.id} group={group} titled={groups.length > 1} onPick={onPick}>
+      <GroupSection key={group.id} group={group} titled={groups.length > 1 || Boolean(ownBlocked)} onPick={onPick}>
         {group.id === "here" && error && (
           <div className="flex items-center gap-3 px-1 py-3 text-sm text-text-tertiary">
             <p className="m-0">Couldn&apos;t load the stickers.</p>

@@ -5,7 +5,7 @@ import { listAccounts, renewedToken, type Account } from "../../services/account
 import { setActiveAccountId } from "../../services/auth";
 import { bearerOfCall, jsonResponse, routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
-import { passFor } from "./outside";
+import { passFor, type StickerPlace } from "./outside";
 
 vi.mock("../../components/ui/EmojiPicker", () => ({ default: () => null }));
 
@@ -36,9 +36,9 @@ function backend({ kelp = yes as unknown, outside }: { kelp?: unknown; outside?:
   });
 }
 
-async function open(channel: string | undefined = "c1") {
+async function open(place: StickerPlace = { channelId: "c1" }) {
   const onSticker = vi.fn();
-  const { user } = renderWithProviders(<EmojiPickerPopover x={1} y={1} onSelect={vi.fn()} onSticker={onSticker} stickerChannel={channel} onClose={vi.fn()} />);
+  const { user } = renderWithProviders(<EmojiPickerPopover x={1} y={1} onSelect={vi.fn()} onSticker={onSticker} stickerPlace={place} onClose={vi.fn()} />);
   await user.click(screen.getByRole("tab", { name: "Stickers" }));
   await screen.findByRole("button", { name: "Hello" });
   return { user, onSticker };
@@ -101,6 +101,27 @@ describe("the sticker picker with several servers", () => {
     await user.type(screen.getByLabelText("Search stickers"), "wave");
     expect(screen.getByRole("button", { name: "Big wave" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Tidepool" })).not.toBeInTheDocument();
+  });
+
+  it("asks about the person in a direct message, and about this server's own if they are on another", async () => {
+    const no = { allowed: false, reason: "recipient" };
+    const fetched = backend({ outside: () => jsonResponse({ servers: { "home.example": no, "kelp.example": no } }) });
+    const { user, onSticker } = await open({ peer: "ada@reef.example", theirHost: "reef.example" });
+    expect(await screen.findByText("reef.example doesn't take stickers from Kelp Forest.")).toBeInTheDocument();
+    expect(screen.getByText("reef.example doesn't take stickers from Tidepool.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hello" }));
+    expect(onSticker).not.toHaveBeenCalled();
+    const asked = new URL(String(fetched.mock.calls.find(([url]) => String(url).includes("/stickers/outside"))![0]));
+    expect(Object.fromEntries(asked.searchParams)).toMatchObject({ peer: "ada@reef.example", servers: "home.example,kelp.example" });
+    expect(asked.searchParams.has("channel_id")).toBe(false);
+  });
+
+  it("keeps this server's own when it is too old to take others in direct messages", async () => {
+    backend({ outside: () => jsonResponse({ detail: [] }, 422) });
+    const { user, onSticker } = await open({ peer: "ada@reef.example", theirHost: "reef.example" });
+    expect(await screen.findByText(/Tidepool needs an update/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hello" }));
+    expect(onSticker).toHaveBeenCalledOnce();
   });
 
   it("only offers this server's for a reaction", async () => {

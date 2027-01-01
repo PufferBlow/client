@@ -3,7 +3,7 @@ import type { ServerFilters } from "../../lib/searchFilters";
 import { api } from "../../services/api";
 import { authed, requireSession } from "../../services/authed";
 import { normalizeMessage, type WireMessage } from "./normalize";
-import type { Message, MessagePage } from "./types";
+import type { Message, MessagePage, StickerToSend } from "./types";
 
 export const PAGE_SIZE = 30;
 
@@ -41,7 +41,7 @@ interface SendMessageResponse {
 /** Sends over HTTP (the route that takes attachments). A retry with the same `nonce` never posts twice. */
 export async function sendMessage(
   channelId: string,
-  input: { text: string; files?: File[]; stickerIds?: string[]; outsideSticker?: { server: string; pass: string }; replyToMessageId?: string; nonce?: string; onUploadProgress?: (loaded: number, total: number) => void },
+  input: { text: string; files?: File[]; replyToMessageId?: string; nonce?: string; onUploadProgress?: (loaded: number, total: number) => void } & StickerToSend,
 ): Promise<Message> {
   const { origin, token } = requireSession();
   const form = new FormData();

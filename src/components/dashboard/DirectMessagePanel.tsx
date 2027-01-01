@@ -73,7 +73,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
   const { messages: loaded, isPending, error, refetch, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useDirectMessages(conversationId, peer);
   const { data: me } = useMyProfile();
   const { data: server } = useServerInfo();
-  const { send, retry, discard } = useSendDirectMessage(conversationId, peer);
+  const { send, sendSticker, retry, discard } = useSendDirectMessage(conversationId, peer);
   const edit = useEditDirectMessage(conversationId);
   const remove = useDeleteDirectMessage(conversationId);
   const react = useToggleDirectReaction(conversationId);
@@ -321,6 +321,11 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
         onShowReplied={(id) => log.current?.jumpTo(id)}
         onCancelReply={cancelReply}
         onSend={handleSend}
+        stickerPlace={{ peer, theirHost: host ? peerHost : undefined }}
+        onSendSticker={async (item, from) => {
+          await sendSticker(item, from, replyTarget ? toReplyPreview(replyTarget) : undefined);
+          setReply(null);
+        }}
         onTyping={typing.notify}
         typingNames={typingNames}
       />
