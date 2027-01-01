@@ -163,6 +163,8 @@ const WORDS: Record<string, Words> = {
     says: ({ details }) => `cleared out ${plural(count(details.count), "unused file")}`,
   },
   bot_created: { group: "server", says: "created the bot {target}" },
+  bot_updated: { group: "server", says: "changed the bot {target}" },
+  bot_token_replaced: { group: "server", says: "gave the bot {target} a new token" },
   bot_revoked: { group: "server", says: "shut down the bot {target}", harsh: true },
 
   sticker_created: { group: "emoji", says: emoji("added") },
@@ -216,6 +218,8 @@ export function sentenceOf(entry: AuditLogEntry): string | null {
 const FIELDS: Record<string, string> = {
   channel_name: "Name",
   role_name: "Name",
+  scopes: "May",
+  disabled_commands: "Commands switched off",
   display_name: "Name",
   server_name: "Name",
   alias: "Shortcode",
@@ -290,7 +294,7 @@ export function valueLabel(field: string, value: unknown): string {
 
 /** One item that was added to or removed from a list. */
 export const itemLabel = (field: string, item: string): string =>
-  field === "privileges" ? permissionName(item) : item;
+  field === "privileges" || field === "scopes" ? permissionName(item) : field === "disabled_commands" ? `/${item}` : item;
 
 /** Changes worth a line: one that only repeats what the sentence says is left out. */
 export const changesShown = ({ action, changes }: AuditLogEntry): AuditChange[] => {
