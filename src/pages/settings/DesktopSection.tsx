@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button, Progress } from "@pufferblow/spines";
 import { FeedbackLine, SettingsCard, SwitchRow, type Feedback } from "../../components/settings/SettingsParts";
 import { useDesktopSettings, useUpdates } from "../../features/desktop/hooks";
+import { OverlayCard } from "./OverlayCard";
 import type { UpdateState } from "../../../electron/updates";
 
 function describe(state: UpdateState | null): string {
@@ -58,7 +59,7 @@ function LogsCard({ detailed, onDetailedChange }: { detailed: boolean; onDetaile
   );
 }
 
-/** The desktop app's own settings: what the close button does, updates and logs. Only offered in the desktop app. */
+/** The desktop app's own settings: what the close button does, voice over a game, updates and logs. Only offered in the desktop app. */
 export function DesktopSection() {
   const { settings, update } = useDesktopSettings();
   const { state, check, install } = useUpdates();
@@ -82,6 +83,8 @@ export function DesktopSection() {
           />
         )}
       </SettingsCard>
+
+      {settings && <OverlayCard settings={settings} update={update} />}
 
       <SettingsCard title="Updates">
         <div className="flex items-center gap-4">

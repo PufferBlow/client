@@ -89,10 +89,10 @@ describe("incoming call notification", () => {
     vi.stubGlobal("Notification", FakeNotification);
     return shown;
   };
-  const hidden = (value: boolean) => vi.spyOn(document, "hidden", "get").mockReturnValue(value);
+  const inFront = (value: boolean) => vi.spyOn(document, "hasFocus").mockReturnValue(value);
 
-  it("shows one when the window is in the background and notifications are allowed, and closes it with the call", () => {
-    hidden(true);
+  it("shows one when another window is in front and notifications are allowed, and closes it with the call", () => {
+    inFront(false);
     const shown = stubNotification("granted");
     const close = notifyIncomingCall("grace");
     expect(shown.map((n) => n.title)).toEqual(["grace is calling"]);
@@ -101,17 +101,17 @@ describe("incoming call notification", () => {
   });
 
   it("stays quiet when the window is in front, or when notifications were not allowed", () => {
-    hidden(false);
+    inFront(true);
     const shown = stubNotification("granted");
     notifyIncomingCall("grace");
-    hidden(true);
+    inFront(false);
     stubNotification("default");
     notifyIncomingCall("grace");
     expect(shown).toHaveLength(0);
   });
 
   it("never throws if notifications are missing or broken", () => {
-    hidden(true);
+    inFront(false);
     vi.stubGlobal("Notification", undefined);
     expect(() => notifyIncomingCall("grace")()).not.toThrow();
   });
