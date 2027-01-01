@@ -9,7 +9,6 @@ import { getServerInfo } from "../server/api";
 import { serverKeys } from "../server/hooks";
 import { useMessageCommands } from "../realtime/commandsContext";
 import { finishPictures } from "../pictures/convert";
-import { serverKeys } from "../server/hooks";
 import type { ServerInfo } from "../server/types";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
@@ -80,6 +79,13 @@ export interface SendInput {
   replyTo?: ReplyPreview;
 }
 
+/** What a send request says about one sticker: its id, or for another server's, the pass that server gives for it. */
+export async function stickerToSend(queryClient: QueryClient, stickerId: string, from?: StickerOrigin): Promise<StickerToSend> {
+  if (!from) return { stickerIds: [stickerId] };
+  const here = await queryClient.ensureQueryData({ queryKey: serverKeys.info, queryFn: getServerInfo });
+  return { outsideSticker: { server: from.host, pass: await passFor(stickerId, from, here.server_id) } };
+}
+
 /**
  * Sends with an optimistic message. The composer clears at once; the row shows as pending (with
  * on-device previews of any files), becomes the server's message once it has it, or turns into a
@@ -89,13 +95,6 @@ export interface SendInput {
  * Text goes over the socket; attachments cannot, so a message with files goes through the HTTP
  * upload route (which honours the nonce too).
  */
-/** What a send request says about one sticker: its id, or for another server's, the pass that server gives for it. */
-export async function stickerToSend(queryClient: QueryClient, stickerId: string, from?: StickerOrigin): Promise<StickerToSend> {
-  if (!from) return { stickerIds: [stickerId] };
-  const here = await queryClient.ensureQueryData({ queryKey: serverKeys.info, queryFn: getServerInfo });
-  return { outsideSticker: { server: from.host, pass: await passFor(stickerId, from, here.server_id) } };
-}
-
 export function useSendMessage(channelId: string) {
   const queryClient = useQueryClient();
   const commands = useMessageCommands();
