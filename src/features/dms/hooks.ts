@@ -13,9 +13,12 @@ import {
   upsertMessage,
   type MessageCache,
 } from "../messages/cache";
+import type { CatalogItem } from "../catalog/api";
+import type { StickerOrigin } from "../catalog/outside";
+import { stickerToSend } from "../messages/hooks";
 import { describeFailure } from "../messages/failure";
 import { dropQueuedReactions, holdFiles, isLocalId, localIdFor, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "../messages/pending";
-import type { Message, ReplyPreview } from "../messages/types";
+import type { Attachment, Message, ReplyPreview } from "../messages/types";
 import { finishPictures } from "../pictures/convert";
 import { serverKeys } from "../server/hooks";
 import type { ServerInfo } from "../server/types";
@@ -117,6 +120,50 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
     [update],
   );
 
+  /** An older server won't list this conversation until they answer, so keep it ourselves. */
+  const remember = useCallback(
+    (sentTo: string, preview: string) => {
+      const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
+      if (me) rememberOutgoing(me.user_id, conversationFor({ id: sentTo || conversationId, peer, myHost: me.origin_server ?? "", preview }));
+    },
+    [queryClient, conversationId, peer],
+  );
+
+  const ownMessage = useCallback(
+    (id: string, { text, attachments, replyTo }: { text: string; attachments: Attachment[]; replyTo?: ReplyPreview }): Message => {
+      const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
+      return {
+        id,
+        channelId: conversationId,
+        authorId: me?.user_id ?? "",
+        authorName: me?.username ?? "You",
+        authorAvatarUrl: me?.avatar_url ?? null,
+        text,
+        sentAt: new Date().toISOString(),
+        attachments,
+        reactions: [],
+        editCount: 0,
+        editedAt: null,
+        ...(replyTo ? { replyTo } : {}),
+      };
+    },
+    [queryClient, conversationId],
+  );
+
+  /** A sticker is a message of its own, shown once the server has it. Throws if it can't be sent. */
+  const sendSticker = useCallback(
+    async (item: CatalogItem, from?: StickerOrigin, replyTo?: ReplyPreview): Promise<void> => {
+      const sticker = await stickerToSend(queryClient, item.sticker_id, from);
+      const { messageId, conversationId: sentTo, attachments } = await sendDirectMessage({ peer, text: "", sticker, replyToMessageId: replyTo?.id, nonce: crypto.randomUUID() });
+      remember(sentTo, `Sticker: ${item.display_name}`);
+      // Only an older server leaves out the attachments, and it only takes its own stickers.
+      const shown = attachments ?? [{ url: item.sticker_url, filename: item.filename, type: "sticker", display_name: item.display_name }];
+      update((cache) => upsertMessage(cache, ownMessage(messageId, { text: "", attachments: shown, replyTo })));
+      void queryClient.invalidateQueries({ queryKey: dmKeys.conversations });
+    },
+    [queryClient, peer, update, remember, ownMessage],
+  );
+
   const deliver = useCallback(
     async (localId: string, input: SendInput) => {
       try {
@@ -127,28 +174,8 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
         );
         const attachments = await Promise.all(files.map((file, i) => uploadAttachment(file, forFile(i))));
         const { messageId, conversationId: sentTo } = await sendDirectMessage({ peer, text: input.text, attachments, replyToMessageId: input.replyTo?.id, nonce: input.nonce });
-        const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
-        // An older server won't list this conversation until they answer, so keep it ourselves.
-        if (me) {
-          rememberOutgoing(
-            me.user_id,
-            conversationFor({ id: sentTo || conversationId, peer, myHost: me.origin_server ?? "", preview: input.text || "Attachment" }),
-          );
-        }
-        const sent: Message = {
-          id: messageId,
-          channelId: conversationId,
-          authorId: me?.user_id ?? "",
-          authorName: me?.username ?? "You",
-          authorAvatarUrl: me?.avatar_url ?? null,
-          text: input.text,
-          sentAt: new Date().toISOString(),
-          attachments,
-          reactions: [],
-          editCount: 0,
-          editedAt: null,
-          ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-        };
+        remember(sentTo, input.text || "Attachment");
+        const sent = ownMessage(messageId, { text: input.text, attachments, replyTo: input.replyTo });
         pendingInputs.delete(localId);
         releaseFiles(localId);
         // Reactions added while it was sending: keep showing them, then add them for real.
@@ -162,7 +189,7 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
         uploadProgress.clear(localId);
       }
     },
-    [peer, conversationId, queryClient, update, flushReactions],
+    [peer, conversationId, queryClient, update, flushReactions, remember, ownMessage],
   );
 
   const send = useCallback(
@@ -170,28 +197,13 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
       const nonce = crypto.randomUUID();
       const localId = localIdFor(nonce);
       const input: SendInput = { ...written, nonce };
-      const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
-      const pending: Message = {
-        id: localId,
-        channelId: conversationId,
-        authorId: me?.user_id ?? "",
-        authorName: me?.username ?? "You",
-        authorAvatarUrl: me?.avatar_url ?? null,
-        text: input.text,
-        sentAt: new Date().toISOString(),
-        attachments: input.files?.length ? holdFiles(localId, input.files) : [],
-        reactions: [],
-        editCount: 0,
-        editedAt: null,
-        status: "pending",
-        nonce,
-        ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-      };
+      const attachments = input.files?.length ? holdFiles(localId, input.files) : [];
+      const pending: Message = { ...ownMessage(localId, { text: input.text, attachments, replyTo: input.replyTo }), status: "pending", nonce };
       pendingInputs.set(localId, input);
       update((cache) => upsertMessage(cache ?? { pages: [{ messages: [], nextCursor: null }], pageParams: ["1"] }, pending));
       await deliver(localId, input);
     },
-    [queryClient, conversationId, update, deliver],
+    [update, deliver, ownMessage],
   );
 
   const retry = useCallback(
@@ -214,7 +226,7 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
     [update],
   );
 
-  return { send, retry, discard };
+  return { send, sendSticker, retry, discard };
 }
 
 export function useEditDirectMessage(conversationId: string) {

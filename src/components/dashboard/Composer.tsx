@@ -1,6 +1,6 @@
 import { useCustomEmoji } from "../../features/catalog/customEmojiContext";
 import type { CatalogItem } from "../../features/catalog/api";
-import type { StickerOrigin } from "../../features/catalog/outside";
+import type { StickerOrigin, StickerPlace } from "../../features/catalog/outside";
 import { showToast } from "../../lib/toast";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -71,8 +71,8 @@ interface ComposerProps {
   onSend: (input: { text: string; files: File[] }) => Promise<unknown>;
   /** Sends a sticker as a message of its own. Without this the picker has no Stickers tab. */
   onSendSticker?: (item: CatalogItem, from?: StickerOrigin) => Promise<unknown>;
-  /** The channel written in: the picker then also offers the stickers of your other servers, where it takes them. */
-  channelId?: string;
+  /** Where this writes to: the picker then also offers the stickers of your other servers, where they are taken. */
+  stickerPlace?: StickerPlace;
   /** Offered when the message starts with `/`. Omit where bots can't be used. */
   slash?: SlashCommands;
   /** Nothing can be sent for now (slow mode); what is written stays. */
@@ -125,7 +125,7 @@ export function Composer({
   onTagOpen,
   onSend,
   onSendSticker,
-  channelId,
+  stickerPlace,
   slash,
   waiting = false,
   onTyping,
@@ -631,7 +631,7 @@ export function Composer({
           onSelect={insertEmoji}
           onCustom={(item) => insertEmoji(`:${item.alias}: `)}
           onSticker={onSendSticker ? (item, from) => void sendSticker(item, from) : undefined}
-          stickerChannel={channelId}
+          stickerPlace={stickerPlace}
           onClose={() => setPicker(null)}
         />
       )}

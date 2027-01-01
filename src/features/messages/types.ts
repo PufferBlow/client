@@ -11,6 +11,12 @@ export interface Attachment {
   server?: string | null;
 }
 
+/** A sticker in a send request: one of this server's by id, or another server's by the pass it gave. */
+export interface StickerToSend {
+  stickerIds?: string[];
+  outsideSticker?: { server: string; pass: string };
+}
+
 /** What a reply shows of the message it answers. */
 export interface ReplyPreview {
   id: string;

@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flattenMessages, messageKeys, type MessageCache } from "../messages/cache";
+import type { CatalogItem } from "../catalog/api";
 import { userKeys } from "../users/hooks";
 import type * as DirectMessageApi from "./api";
 import { sendDirectMessage, setDirectReaction, uploadAttachment } from "./api";
@@ -47,5 +48,19 @@ describe("pending direct messages", () => {
     await act(async () => finish({ messageId: "dm_m1", conversationId: "dm-1" }));
     await waitFor(() => expect(setDirectReaction).toHaveBeenCalledWith("dm_m1", "🎉", true));
     expect(rows()[0]).toMatchObject({ id: "dm_m1", attachments: [{ url: "/storage/cat.png" }], reactions: [{ emoji: "🎉", count: 1 }] });
+  });
+
+  it("sends a sticker as a message of its own and shows what the server kept of it", async () => {
+    const item = { sticker_id: "s1", sticker_url: "/storage/s1", filename: "wave.png", display_name: "Big wave" } as CatalogItem;
+    const kept = { url: "/storage/copy", filename: "wave.png", type: "sticker", display_name: "Big wave" };
+    vi.mocked(sendDirectMessage).mockResolvedValueOnce({ messageId: "m1", conversationId: "dm-1", attachments: [kept] }).mockResolvedValueOnce({ messageId: "m2", conversationId: "dm-1" });
+    const { result } = renderHook(() => useSendDirectMessage("dm-1", "bob"), { wrapper });
+    await act(() => result.current.sendSticker(item));
+    await act(() => result.current.sendSticker(item)); // a server that doesn't say
+    expect(sendDirectMessage).toHaveBeenLastCalledWith(expect.objectContaining({ peer: "bob", text: "", sticker: { stickerIds: ["s1"] } }));
+    expect(rows().map((m) => [m.id, m.attachments[0]?.url, m.attachments[0]?.type])).toEqual([
+      ["m1", "/storage/copy", "sticker"],
+      ["m2", "/storage/s1", "sticker"],
+    ]);
   });
 });
