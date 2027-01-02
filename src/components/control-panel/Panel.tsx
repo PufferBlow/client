@@ -34,16 +34,6 @@ export function Panel({
   );
 }
 
-export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return (
-    <Card padding="md" className="rounded-lg">
-      <div className="text-xs font-semibold text-text-muted">{label}</div>
-      <div className="pb-data-figure mt-2 truncate">{value}</div>
-      {hint && <div className="mt-2 text-xs text-text-tertiary">{hint}</div>}
-    </Card>
-  );
-}
-
 /** Small pill for types and states in tables. */
 export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brass" | "green" | "red" }) {
   const tones = {
