@@ -27,10 +27,7 @@ export function DeliveriesPanel() {
 
   return (
     <section aria-label="Deliveries" className="flex min-w-0 flex-col gap-4 rounded-lg bg-background-secondary p-4">
-      <div className="flex flex-col gap-1">
-        <span className="pb-title text-base">Deliveries</span>
-        <span className="pb-meta text-xs">What this instance has sent to others, newest first. A failed send is retried for about three days.{data && data.deliveries.length < sent && ` Only the newest ${data.deliveries.length} are listed.`}</span>
-      </div>
+      <p className="pb-meta m-0 text-xs">What this instance has sent to others, newest first. A failed send is retried for about three days.{data && data.deliveries.length < sent && ` Only the newest ${data.deliveries.length} are listed.`}</p>
 
       {isPending ? (
         <LoadingState message="Loading deliveries…" shape="table" />
