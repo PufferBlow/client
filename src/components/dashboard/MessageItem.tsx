@@ -36,6 +36,7 @@ import { parsePuff, ProgressBar, PuffFace, puffReaction, RoleBadge, Button, Text
 import { useProfileCard } from "../profile/profileCardContext";
 import { Avatar } from "./Avatar";
 import { MessageSnippet } from "./MessageQuote";
+import { PictureTile } from "./PictureTile";
 import { useQuickFaces } from "./quickFaces";
 
 export interface MenuPoint {
@@ -240,7 +241,7 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
   const fill = single ? "block max-h-80 max-w-full" : "block h-full w-full object-cover";
   const media =
     item.kind === "image" ? (
-      <img src={item.href} alt={item.description || name} title={item.description} loading="lazy" draggable={false} className={fill} />
+      <PictureTile src={item.href} preview={item.preview} alt={item.description || name} title={item.description} single={single} />
     ) : (
       <>
         <video
@@ -293,7 +294,10 @@ function MediaGallery({ message }: { message: Message }) {
   const items: ViewerItem[] = message.attachments.flatMap((a) => {
     const href = resolveAssetUrl(a.url);
     const kind = fileKind(a.type);
-    return href && (kind === "image" || kind === "video") ? [{ href, filename: a.filename, type: a.type, kind, ...(a.description ? { description: a.description } : {}) }] : [];
+    // Only the server's own small copy of this same file.
+    const small = resolveAssetUrl(a.lqip_url);
+    const preview = href && small?.startsWith(`${href}?`) ? { preview: small } : {};
+    return href && (kind === "image" || kind === "video") ? [{ href, filename: a.filename, type: a.type, kind, ...preview, ...(a.description ? { description: a.description } : {}) }] : [];
   });
   const [only] = items;
   if (!only) return null;

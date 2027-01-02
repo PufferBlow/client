@@ -17,6 +17,8 @@ export interface ViewerItem {
   kind: "image" | "video";
   /** What it shows, when the sender wrote it (read out in place of the file name). */
   description?: string;
+  /** A tiny copy to show in the chat while a picture loads. */
+  preview?: string;
 }
 
 interface MediaViewerProps {
