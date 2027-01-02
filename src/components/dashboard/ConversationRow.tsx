@@ -23,12 +23,19 @@ interface ConversationRowProps {
   onClose: () => void;
 }
 
+/** When there is no text to show: what the last message was instead. */
+function emptyPreview({ lastMessageAt, lastMessageEncryption: encryption }: Conversation): string {
+  if (!lastMessageAt) return "";
+  if (encryption?.state === "sealed") return "";
+  return encryption && encryption.state !== "open" ? "Encrypted message" : "Sent an attachment";
+}
+
 /** One conversation in the sidebar: who it is with, the last thing said (or that they are typing), and when. */
 export function ConversationRow({ conversation: c, person, home, active, unread, onMenu, onClose }: ConversationRowProps) {
   const name = personName({ username: c.peerUsername, host: c.peerHost }, home);
   const host = elsewhere(c.peerHost, home);
   const typing = useTypingUsers(c.id).length > 0;
-  const preview = toPlainText(c.lastMessagePreview, useReadTags(c.lastMessagePreview)).replace(/\s+/g, " ").trim() || (c.lastMessageAt ? "Sent an attachment" : "");
+  const preview = toPlainText(c.lastMessagePreview, useReadTags(c.lastMessagePreview)).replace(/\s+/g, " ").trim() || emptyPreview(c);
   const bright = active || unread > 0;
 
   return (

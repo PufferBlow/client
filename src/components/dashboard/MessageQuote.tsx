@@ -25,7 +25,7 @@ export function MessageSnippet({ text, attachment }: { text: string; attachment?
 export function MessageQuote({ message }: { message: Message }) {
   const { looks, avatars } = useContext(MentionDirectoryContext);
   const picture = message.attachments.find((a) => (fileKind(a.type) === "image" || a.type === "sticker") && !isSpoilerName(a.filename));
-  const pictureUrl = picture && resolveAssetUrl(picture.url);
+  const pictureUrl = picture && (picture.sealed ? picture.sealed.preview : resolveAssetUrl(picture.url));
   const avatar = avatars?.has(message.authorId) ? avatars.get(message.authorId) : message.authorAvatarUrl;
   return (
     <blockquote className="m-0 flex items-start gap-3 rounded-lg bg-surface-secondary px-3 py-2.5">

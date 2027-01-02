@@ -1,9 +1,10 @@
 import { isKeptName } from "../../lib/personName";
 import { authed } from "../../services/authed";
 import { asPresence } from "../members/presence";
-import { normalizeMessage, reactionsFromView, type WireMessage } from "../messages/normalize";
-import type { Attachment, MessagePage, Reaction, StickerToSend } from "../messages/types";
+import { normalizeMessage, reactionsFromView, sealedField, type WireMessage } from "../messages/normalize";
+import type { Attachment, Encryption, MessagePage, Reaction, StickerToSend } from "../messages/types";
 import type { PresenceStatus } from "../users/types";
+import type { SealedMessage } from "./crypto/envelope";
 
 const DMS = "/api/v1/dms";
 /** The most the server returns per page. */
@@ -21,6 +22,9 @@ export interface Conversation {
   lastMessageAt: string | null;
   lastMessagePreview: string;
   lastMessageSenderIsMe: boolean;
+  lastMessageId?: string;
+  /** Of an end-to-end encrypted last message. Its preview is empty until it is unlocked. */
+  lastMessageEncryption?: Encryption;
 }
 
 interface WireConversation {
@@ -33,6 +37,8 @@ interface WireConversation {
   last_message_at?: string | null;
   last_message_preview?: string | null;
   last_message_sender_is_me?: boolean;
+  last_message_id?: string;
+  last_message_encrypted?: unknown;
 }
 
 /**
@@ -55,7 +61,9 @@ export function conversationPath(conversation: Pick<Conversation, "id" | "peerUs
 
 export async function listConversations(): Promise<Conversation[]> {
   const { conversations } = await authed.query<{ conversations?: WireConversation[] }>("GET", `${DMS}/conversations`);
-  return (conversations ?? []).map((c) => ({
+  return (conversations ?? []).map((c) => {
+    const encryption = sealedField(c.last_message_encrypted)?.encryption;
+    return {
     id: c.conversation_id,
     peerUserId: c.peer_user_id,
     peerUsername: c.peer_username,
@@ -63,9 +71,12 @@ export async function listConversations(): Promise<Conversation[]> {
     peerAvatarUrl: c.peer_avatar_url ?? null,
     peerStatus: asPresence(c.peer_status ?? undefined),
     lastMessageAt: c.last_message_at ?? null,
-    lastMessagePreview: c.last_message_preview ?? "",
+    lastMessagePreview: encryption ? "" : (c.last_message_preview ?? ""),
     lastMessageSenderIsMe: c.last_message_sender_is_me === true,
-  }));
+    ...(c.last_message_id ? { lastMessageId: c.last_message_id } : {}),
+    ...(encryption ? { lastMessageEncryption: encryption } : {}),
+    };
+  });
 }
 
 /** Page 1 is the newest messages; each page is oldest first. */
@@ -80,11 +91,15 @@ export async function loadDirectMessages(peer: string, page: number): Promise<{ 
   };
 }
 
-/** Uploads one file for a DM; the message then refers to it by URL. */
-export async function uploadAttachment(file: File, onUploadProgress?: (loaded: number, total: number) => void): Promise<Attachment> {
+/**
+ * Uploads one file for a DM; the message then refers to it by URL. `encrypted` says that it is, so the server stores it
+ * as it comes instead of looking at what it is.
+ */
+export async function uploadAttachment(file: File, onUploadProgress?: (loaded: number, total: number) => void, encrypted = false): Promise<Attachment> {
   const form = new FormData();
   form.set("file", file);
   form.set("directory", "attachments");
+  if (encrypted) form.set("encrypted", "true");
   const uploaded = await authed.query<{ url: string; filename?: string; type?: string; size?: number }>("POST", "/api/v1/storage/upload", {
     form,
     timeout: 60_000,
@@ -96,6 +111,8 @@ export async function uploadAttachment(file: File, onUploadProgress?: (loaded: n
 export async function sendDirectMessage(input: {
   peer: string;
   text: string;
+  /** The text and what the files are, encrypted. `text` is then ignored. */
+  encrypted?: SealedMessage;
   attachments?: Attachment[];
   sticker?: StickerToSend;
   replyToMessageId?: string;
@@ -105,7 +122,7 @@ export async function sendDirectMessage(input: {
   const { stickerIds, outsideSticker } = input.sticker ?? {};
   const { result } = await authed.body<{ result: { conversation_id: string; message_id: string; attachments?: Attachment[] } }>("POST", `${DMS}/send`, {
     peer: input.peer,
-    message: input.text,
+    ...(input.encrypted ? { encrypted: input.encrypted } : { message: input.text }),
     attachments: input.attachments ?? [],
     ...(stickerIds ? { sticker_ids: stickerIds } : {}),
     ...(outsideSticker ? { outside_sticker_server: outsideSticker.server, outside_sticker_pass: outsideSticker.pass } : {}),
@@ -118,24 +135,27 @@ export async function sendDirectMessage(input: {
 /** Where a message is forwarded to: the DM with a person, or a channel of this instance. */
 export type ForwardTarget = { peer: string } | { channelId: string };
 
+/** What a forward says, when the server cannot read the original or must not read the copy. */
+export type ForwardCopy = ({ message: string } | { encrypted: SealedMessage }) & { attachments: Attachment[] };
+
 /**
  * Forwards a message (a channel's or a DM's). `peer` is a bare username here or `name@host` for
  * someone on another instance. The server re-sends the text and attachments as the caller and
  * marks the copy as forwarded. For a DM it also says which conversation that is.
  */
-export async function forwardMessage(messageId: string, target: ForwardTarget): Promise<{ conversationId: string | null }> {
+export async function forwardMessage(messageId: string, target: ForwardTarget, copy?: ForwardCopy): Promise<{ conversationId: string | null }> {
   const body = "peer" in target ? { peer: target.peer } : { channel_id: target.channelId };
-  const { result } = await authed.body<{ result?: { conversation_id?: string } }>("POST", `/api/v1/messages/${encodeURIComponent(messageId)}/forward`, body);
+  const { result } = await authed.body<{ result?: { conversation_id?: string } }>("POST", `/api/v1/messages/${encodeURIComponent(messageId)}/forward`, { ...body, ...copy });
   return { conversationId: result?.conversation_id ?? null };
 }
 
-export async function editDirectMessage(messageId: string, text: string) {
+export async function editDirectMessage(messageId: string, text: string, encrypted?: SealedMessage) {
   const result = await authed.body<{ message: string; edit_count: number; last_edited_at: string | null }>(
     "PATCH",
     `${DMS}/messages/${encodeURIComponent(messageId)}`,
-    { message: text },
+    encrypted ? { encrypted } : { message: text },
   );
-  return { text: result.message, editCount: result.edit_count, editedAt: result.last_edited_at };
+  return { text: encrypted ? text : result.message, editCount: result.edit_count, editedAt: result.last_edited_at };
 }
 
 export async function deleteDirectMessage(messageId: string): Promise<void> {

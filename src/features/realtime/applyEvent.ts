@@ -6,7 +6,9 @@ import { channelKeys } from "../channels/hooks";
 import { pinKeys } from "../channels/pins";
 import type { Conversation } from "../dms/api";
 import { dmSettingsKeys } from "../dms/disappearing";
-import { dmKeys } from "../dms/keys";
+import { isSealed, openKnown } from "../dms/crypto/session";
+import { dmKeys, isConversationId } from "../dms/keys";
+import { unlockCached } from "../dms/read";
 import { markDmRead, noteIncomingDm } from "../dms/unread";
 import type { AppNotification } from "../notifications/api";
 import { notificationKeys } from "../notifications/hooks";
@@ -37,10 +39,11 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
 
   switch (event.kind) {
     case "message": {
-      const { message } = event;
+      const message = openKnown(event.message);
       // Our own message can be announced before the request that sent it is answered: it takes the pending row's place.
       const pending = event.dm && message.nonce ? localIdFor(message.nonce) : null;
       updateMessages(message.channelId, (cache) => (pending ? settlePending(cache, pending, message) : upsertMessage(cache, message)));
+      if (isSealed(message)) void unlockCached(queryClient, message.channelId, message.id);
       clearTyping(message.channelId, message.authorId); // they finished
 
       const myId = queryClient.getQueryData<UserProfile>(userKeys.profile)?.user_id;
@@ -69,11 +72,14 @@ export function applyEvent(queryClient: QueryClient, event: RealtimeEvent, conte
       callSignals.emit(event.signal);
       return;
 
-    case "message_edited":
-      updateMessages(event.channelId, (cache) =>
-        patchMessage(cache, event.messageId, { text: event.text, editCount: event.editCount, editedAt: event.editedAt }),
-      );
+    case "message_edited": {
+      const { text, editCount, editedAt, encryption } = event;
+      // The old text stays until the new one is unlocked. An edit that isn't encrypted makes the message one that isn't.
+      const change = encryption ? { encryption } : { text, ...(isConversationId(event.channelId) ? { encryption: undefined } : {}) };
+      updateMessages(event.channelId, (cache) => patchMessage(cache, event.messageId, { ...change, editCount, editedAt }));
+      if (encryption) void unlockCached(queryClient, event.channelId, event.messageId);
       return;
+    }
 
     case "message_deleted":
       updateMessages(event.channelId, (cache) => removeMessage(cache, event.messageId));

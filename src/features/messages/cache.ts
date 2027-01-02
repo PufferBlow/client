@@ -29,7 +29,8 @@ export function upsertMessage(cache: MessageCache | undefined, message: Message)
   const exists = cache.pages.some((page) => page.messages.some((m) => m.id === message.id));
   if (exists) {
     return mapMessages(cache, (m) =>
-      m.id === message.id ? { ...m, ...message, reactions: message.reactions.length > 0 ? message.reactions : m.reactions } : m,
+      // What is said about encryption goes with the text: a readable copy never passes for the encrypted one it replaces.
+      m.id === message.id ? { ...m, ...message, encryption: message.encryption, reactions: message.reactions.length > 0 ? message.reactions : m.reactions } : m,
     );
   }
 

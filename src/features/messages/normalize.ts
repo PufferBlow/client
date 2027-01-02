@@ -1,6 +1,7 @@
 import { callLogOf } from "../calls/log";
 import { shownName } from "../../lib/deletedAccount";
-import type { Attachment, Message, Reaction, ReplyPreview } from "./types";
+import { asSealed } from "../dms/crypto/envelope";
+import type { Attachment, Encryption, Message, Reaction, ReplyPreview } from "./types";
 
 /**
  * A message arrives in two shapes: the live broadcast / send response (`username`) and the
@@ -25,6 +26,15 @@ export interface WireMessage {
   reply_to_message_id?: string | null;
   reply_to?: unknown;
   forwarded_from_message_id?: string | null;
+  /** Of an end-to-end encrypted direct message. `message` is then only a notice for apps that don't know of it. */
+  encrypted?: unknown;
+}
+
+/** `{ encryption }` for a sealed message, still to be unlocked (`features/dms/crypto/session.ts`). */
+export function sealedField(encrypted: unknown): { encryption: Encryption } | undefined {
+  if (!encrypted) return undefined;
+  const sealed = asSealed(encrypted);
+  return { encryption: sealed ? { state: "sealed", sealed } : { state: "unreadable" } };
 }
 
 export function normalizeReactions(raw: WireMessage["reactions"]): Reaction[] {
@@ -55,9 +65,10 @@ export function replyFromWire(preview: unknown, replyToId: unknown): ReplyPrevie
     authorName: shownName(str(fields?.author_name)),
     authorAvatarUrl:
       typeof fields?.author_avatar_url === "string" ? fields.author_avatar_url : null,
-    text: str(fields?.content),
+    text: fields?.encrypted ? "" : str(fields?.content),
     hasAttachments: fields?.has_attachments === true,
     deleted: !fields || fields.deleted === true,
+    ...sealedField(fields?.encrypted),
   };
 }
 
@@ -78,7 +89,7 @@ export function normalizeMessage(raw: WireMessage, fallbackChannelId = ""): Mess
     authorId: raw.sender_user_id || raw.sender_id || "",
     authorName: shownName(raw.username || raw.sender_username || "Unknown user"),
     authorAvatarUrl: raw.sender_avatar_url ?? null,
-    text: raw.message ?? "",
+    text: raw.encrypted ? "" : (raw.message ?? ""),
     sentAt: raw.sent_at,
     attachments: raw.attachments ?? [],
     reactions: normalizeReactions(raw.reactions),
@@ -86,6 +97,7 @@ export function normalizeMessage(raw: WireMessage, fallbackChannelId = ""): Mess
     editedAt: raw.last_edited_at ?? null,
     ...replyField(raw.reply_to, raw.reply_to_message_id),
     ...forwardedField(raw.forwarded_from_message_id),
+    ...sealedField(raw.encrypted),
     // A call's line is a notice about the conversation, not something a person wrote.
     ...(callLogOf(raw.attachments ?? undefined) ? { kind: "system" as const } : {}),
   };

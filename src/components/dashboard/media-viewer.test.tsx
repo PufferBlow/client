@@ -12,6 +12,7 @@ vi.mock("../../features/dms/api", async (importOriginal) => ({
   ...(await importOriginal<typeof DmsApi>()),
   forwardMessage: (...args: unknown[]) => forwardMessage(...args),
 }));
+vi.mock("../../features/dms/crypto/session", async (importOriginal) => ({ ...(await importOriginal<object>()), sealerFor: () => Promise.resolve(null) }));
 vi.mock("../../features/dms/hooks", () => ({
   useConversations: () => ({
     isPending: false,

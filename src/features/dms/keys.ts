@@ -5,6 +5,8 @@
  */
 export const dmKeys = {
   conversations: ["dms", "conversations"] as const,
+  /** The devices of you and `peer` (as the API addresses them) that can read encrypted messages. */
+  devices: (peer: string) => ["dms", "devices", peer] as const,
 };
 
 /** Whether an id under `["messages", id]` is a conversation: the server names those `dm-…`, and channels by uuid. */

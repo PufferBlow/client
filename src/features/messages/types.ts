@@ -1,3 +1,18 @@
+import type { SealedFile, SealedMessage } from "../dms/crypto/envelope";
+
+/** How an end-to-end encrypted message fared on this device. */
+export type Encryption =
+  /** Read, and signed by a device of its author. */
+  | { state: "open" }
+  /** Being unlocked. */
+  | { state: "sealed"; sealed: SealedMessage }
+  /** Its author's devices could not be asked for. It is tried again. */
+  | { state: "waiting"; sealed: SealedMessage }
+  /** Not encrypted for this device: sent before it was signed in, most likely. */
+  | { state: "unreadable" }
+  /** Not what its author's devices signed, or not in its place. Its text is not shown. */
+  | { state: "unverified" };
+
 export interface Attachment {
   url: string;
   filename: string;
@@ -11,6 +26,8 @@ export interface Attachment {
   /** A sticker's name, and the server it came from when that is not the one it was sent on. */
   display_name?: string | null;
   server?: string | null;
+  /** The file at `url` is encrypted, and this is what its message says about it. */
+  sealed?: SealedFile;
 }
 
 /** A sticker in a send request: one of this server's by id, or another server's by the pass it gave. */
@@ -30,6 +47,8 @@ export interface ReplyPreview {
   hasAttachments: boolean;
   /** The answered message no longer exists. */
   deleted: boolean;
+  /** The answered message is end-to-end encrypted. */
+  encryption?: Encryption;
 }
 
 export interface Reaction {
@@ -56,6 +75,10 @@ export interface Message {
   replyTo?: ReplyPreview;
   /** Passed on from another conversation. Where from is deliberately not kept: only that it was forwarded. */
   forwarded?: true;
+  /** It is end-to-end encrypted. Absent for one the servers can read. */
+  encryption?: Encryption;
+  /** Sent in the open although the conversation is encrypted, which its row points out. */
+  exposed?: true;
   /** Join/pin notices and similar. Absent means an ordinary user message. */
   kind?: "user" | "system";
   /**

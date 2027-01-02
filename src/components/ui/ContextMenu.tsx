@@ -45,7 +45,9 @@ export function ContextMenu({ x, y, entries, label, onClose }: ContextMenuProps)
     return () => {
       mounted.current = false;
       queueMicrotask(() => {
-        if (!mounted.current && previous?.isConnected) previous.focus();
+        // What was picked may have opened something that took the focus, such as a dialog: leave it there.
+        const taken = document.activeElement !== null && document.activeElement !== document.body;
+        if (!mounted.current && !taken && previous?.isConnected) previous.focus();
       });
     };
   }, [previous]);

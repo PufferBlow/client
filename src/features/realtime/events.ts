@@ -1,5 +1,5 @@
-import { messageFromView, normalizeMessage, reactionsFromView, type WireMessage } from "../messages/normalize";
-import type { Message, Reaction } from "../messages/types";
+import { messageFromView, normalizeMessage, reactionsFromView, sealedField, type WireMessage } from "../messages/normalize";
+import type { Encryption, Message, Reaction } from "../messages/types";
 import { answerFrom, type PrivateAnswer } from "../bots/slash";
 import { asPresence } from "../members/presence";
 import type { CallSignal } from "../calls/types";
@@ -9,7 +9,7 @@ import type { EventFrame } from "./protocol";
 export type RealtimeEvent =
   /** `dm` marks direct messages (their `channelId` is the conversation id). */
   | { kind: "message"; message: Message; dm?: boolean }
-  | { kind: "message_edited"; channelId: string; messageId: string; text: string; editCount: number; editedAt: string | null }
+  | { kind: "message_edited"; channelId: string; messageId: string; text: string; editCount: number; editedAt: string | null; encryption?: Encryption }
   | { kind: "message_deleted"; channelId: string; messageId: string; dm?: boolean }
   | { kind: "reactions"; channelId: string; messageId: string; reactions: Reaction[] }
   | { kind: "presence"; userId: string; status: PresenceStatus }
@@ -141,6 +141,7 @@ export function toRealtimeEvent(frame: EventFrame): RealtimeEvent | null {
         kind: "message_edited",
         channelId: str(data.conversation_id),
         messageId: str(data.message_id),
+        ...sealedField(data.encrypted),
         text: str(data.message),
         editCount: typeof data.edit_count === "number" ? data.edit_count : 0,
         editedAt: typeof data.last_edited_at === "string" ? data.last_edited_at : null,

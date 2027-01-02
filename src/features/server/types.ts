@@ -43,4 +43,6 @@ export interface ServerInfo {
   max_gif_size?: number | null;
   /** Stores pictures that are already converted to AVIF as they are. Older servers do not say, and convert them again. */
   takes_finished_avif?: boolean;
+  /** Carries direct messages that only the two people's devices can read. */
+  encrypted_direct_messages?: boolean;
 }

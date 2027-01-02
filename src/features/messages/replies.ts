@@ -13,6 +13,7 @@ export function toReplyPreview(message: Message): ReplyPreview {
     text: message.text,
     hasAttachments: message.attachments.length > 0,
     deleted: false,
+    ...(message.encryption ? { encryption: message.encryption } : {}),
   };
 }
 
@@ -27,6 +28,7 @@ export function messageSnippet(text: string, read?: ChannelTags["read"]): string
 export function attachmentLabel(attachments: Message["attachments"]): string {
   const [first] = attachments;
   if (!first) return "Message";
+  if (first.type === "encrypted") return "Encrypted message"; // one that can't be read here
   if (attachments.length > 1) return `${attachments.length} attachments`;
   return first.type === "sticker" ? "Sticker" : displayName(first.filename);
 }

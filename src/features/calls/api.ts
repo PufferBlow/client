@@ -1,5 +1,4 @@
 import { authed } from "../../services/authed";
-import type { PublicJwk } from "./crypto/identity";
 import type { VoiceSessionGrant } from "../voice/types";
 import type { IceServer } from "./types";
 
@@ -41,11 +40,6 @@ export async function joinCallRelay(callId: string): Promise<VoiceSessionGrant> 
     participantCount: 0,
     qualityProfile: "balanced",
   };
-}
-
-/** Make this device's public signing key known to the instance (so other devices of the same person can list it). */
-export async function registerIdentityKey(publicKey: PublicJwk, label: string): Promise<void> {
-  await authed.body("PUT", "/api/v1/identity-keys", { public_key: publicKey, label });
 }
 
 export interface IdentityKeyEntry {

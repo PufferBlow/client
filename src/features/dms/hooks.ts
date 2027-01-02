@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,21 +19,15 @@ import { stickerToSend } from "../messages/hooks";
 import { describeFailure } from "../messages/failure";
 import { dropQueuedReactions, holdFiles, isLocalId, localIdFor, queueReaction, releaseFiles, takeQueuedReactions, toggleReaction } from "../messages/pending";
 import type { Attachment, Message, ReplyPreview } from "../messages/types";
-import { finishPictures } from "../pictures/convert";
-import { serverKeys } from "../server/hooks";
-import type { ServerInfo } from "../server/types";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
 import {
   deleteDirectMessage,
-  editDirectMessage,
-  listConversations,
-  loadDirectMessages,
-  sendDirectMessage,
   setDirectReaction,
-  uploadAttachment,
 } from "./api";
-import { combinedProgress, uploadProgress } from "../transfers/store";
+import { uploadProgress } from "../transfers/store";
+import { readConversations, readDirectMessages, unlockCached } from "./read";
+import { editDirect, sendDirect, sendDirectSticker } from "./send";
 import { dmKeys } from "./keys";
 import { conversationFor, mergeOutgoing, rememberOutgoing } from "./outgoing";
 
@@ -42,23 +36,36 @@ export function useConversations() {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: dmKeys.conversations,
-    queryFn: async () => mergeOutgoing(await listConversations(), queryClient.getQueryData<UserProfile>(userKeys.profile)?.user_id),
+    queryFn: async () => mergeOutgoing(await readConversations(queryClient), queryClient.getQueryData<UserProfile>(userKeys.profile)?.user_id),
     staleTime: 30_000,
   });
 }
 
 /** A conversation's history, newest page first; kept live by `dm.*` events. */
 export function useDirectMessages(conversationId: string, peer: string) {
+  const queryClient = useQueryClient();
   const query = useInfiniteQuery({
     queryKey: messageKeys.channel(conversationId),
-    queryFn: async ({ pageParam }) => (await loadDirectMessages(peer, Number(pageParam))).page,
+    queryFn: async ({ pageParam }) => (await readDirectMessages(queryClient, peer, Number(pageParam))).page,
     initialPageParam: "1" as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     staleTime: Infinity,
     enabled: peer.length > 0,
   });
-  return { ...query, messages: flattenMessages(query.data) };
+  const messages = flattenMessages(query.data);
+
+  // Messages whose author's devices could not be asked for, when their server was away say, are tried again.
+  const waiting = messages.some((m) => m.encryption?.state === "waiting" || m.replyTo?.encryption?.state === "waiting");
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void unlockCached(queryClient, conversationId), RETRY_MS);
+    return () => clearInterval(timer);
+  }, [waiting, conversationId, queryClient]);
+
+  return { ...query, messages };
 }
+
+const RETRY_MS = 30_000;
 
 /**
  * Opens the DM with `peer`: loads its newest page (which also says which conversation it is),
@@ -68,7 +75,7 @@ export function useOpenDirectMessage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: (peer: string) => loadDirectMessages(peer, 1),
+    mutationFn: (peer: string) => readDirectMessages(queryClient, peer, 1),
     onSuccess: ({ conversationId, page }, peer) => {
       queryClient.setQueryData<MessageCache>(messageKeys.channel(conversationId), (cache) => cache ?? { pages: [page], pageParams: ["1"] });
       navigate(`/dashboard/dms/${encodeURIComponent(conversationId)}?peer=${encodeURIComponent(peer)}`);
@@ -154,7 +161,7 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
   const sendSticker = useCallback(
     async (item: CatalogItem, from?: StickerOrigin, replyTo?: ReplyPreview): Promise<void> => {
       const sticker = await stickerToSend(queryClient, item.sticker_id, from);
-      const { messageId, conversationId: sentTo, attachments } = await sendDirectMessage({ peer, text: "", sticker, replyToMessageId: replyTo?.id, nonce: crypto.randomUUID() });
+      const { messageId, conversationId: sentTo, attachments } = await sendDirectSticker({ peer, sticker, replyToMessageId: replyTo?.id, nonce: crypto.randomUUID() });
       remember(sentTo, `Sticker: ${item.display_name}`);
       // Only an older server leaves out the attachments, and it only takes its own stickers.
       const shown = attachments ?? [{ url: item.sticker_url, filename: item.filename, type: "sticker", display_name: item.display_name }];
@@ -167,15 +174,22 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
   const deliver = useCallback(
     async (localId: string, input: SendInput) => {
       try {
-        const files = await finishPictures(input.files ?? [], queryClient.getQueryData<ServerInfo>(serverKeys.info));
-        const forFile = combinedProgress(
-          files.map((f) => f.size),
-          (progress) => uploadProgress.set(localId, progress),
-        );
-        const attachments = await Promise.all(files.map((file, i) => uploadAttachment(file, forFile(i))));
-        const { messageId, conversationId: sentTo } = await sendDirectMessage({ peer, text: input.text, attachments, replyToMessageId: input.replyTo?.id, nonce: input.nonce });
-        remember(sentTo, input.text || "Attachment");
-        const sent = ownMessage(messageId, { text: input.text, attachments, replyTo: input.replyTo });
+        const {
+          messageId,
+          conversationId: sentTo,
+          attachments,
+          encryption,
+        } = await sendDirect(queryClient, {
+          peer,
+          text: input.text,
+          files: input.files,
+          replyToMessageId: input.replyTo?.id,
+          nonce: input.nonce,
+          onProgress: (progress) => uploadProgress.set(localId, progress),
+        });
+        // Kept on this device in the open, so it says nothing of what an encrypted message does.
+        remember(sentTo, encryption ? "" : input.text || "Attachment");
+        const sent = { ...ownMessage(messageId, { text: input.text, attachments, replyTo: input.replyTo }), ...(encryption ? { encryption } : {}) };
         pendingInputs.delete(localId);
         releaseFiles(localId);
         // Reactions added while it was sending: keep showing them, then add them for real.
@@ -229,10 +243,14 @@ export function useSendDirectMessage(conversationId: string, peer: string) {
   return { send, sendSticker, retry, discard };
 }
 
-export function useEditDirectMessage(conversationId: string) {
+export function useEditDirectMessage(conversationId: string, peer: string) {
+  const queryClient = useQueryClient();
   const update = useConversationCache(conversationId);
   return useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) => editDirectMessage(id, text),
+    mutationFn: ({ id, text }: { id: string; text: string }) => {
+      const message = flattenMessages(queryClient.getQueryData<MessageCache>(messageKeys.channel(conversationId))).find((m) => m.id === id);
+      return editDirect(queryClient, peer, message, id, text);
+    },
     onSuccess: (result, { id }) => update((cache) => patchMessage(cache, id, result)),
   });
 }
