@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { jsonResponse, requestLog, routeFetch, signIn } from "../../test/helpers";
 import { renderWithProviders } from "../../test/render";
@@ -272,6 +272,31 @@ describe("the Peers page", () => {
     renderPanel("peers");
     expect(await screen.findByText("Couldn't load peers")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
+  });
+});
+
+describe("the Peers page in a window too narrow for the details beside the list", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens a picked peer's details in a dialog, where it can be blocked", async () => {
+    const { state } = backend();
+    const { user } = renderPanel("peers");
+    const section = await peersRegion();
+    const row = await section.findByRole("button", { name: /mesh\.garden/ });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(row);
+    await user.click(within(await screen.findByRole("dialog", { name: "mesh.garden" })).getByRole("button", { name: "Block" }));
+    await screen.findByRole("dialog", { name: "Block mesh.garden?" });
+    await sayWhy(user);
+
+    const dialog = within(await screen.findByRole("dialog", { name: "mesh.garden" }));
+    expect(await dialog.findByText("Blocked")).toBeInTheDocument();
+    expect(state.peers.find((p) => p.host === "mesh.garden")!.status).toBe("blocked");
+
+    await user.click(dialog.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
