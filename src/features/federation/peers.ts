@@ -6,6 +6,8 @@ const FEDERATION = "/api/v1/federation";
 export type PeerStatus = "federating" | "pending" | "limited" | "blocked";
 export type FederationMode = "open" | "allowlist" | "closed";
 export type PolicyKey = "media" | "voice" | "discover";
+/** Who may read this instance's block list. */
+export type BlocklistSharing = "private" | "federating" | "public";
 
 export const PEER_STATUSES: readonly PeerStatus[] = ["federating", "pending", "limited", "blocked"];
 export const FEDERATION_MODES: readonly FederationMode[] = ["open", "allowlist", "closed"];
@@ -48,6 +50,15 @@ export interface Peer {
   block_reasons?: string[] | null;
   block_note?: string | null;
   blocked_at?: string | null;
+  /** The instance whose block list the block was taken from. */
+  adopted_from?: string | null;
+}
+
+/** One block on another instance's list: their word, not ours. */
+export interface SharedBlock {
+  host: string;
+  reasons: string[];
+  blocked_at: string | null;
 }
 
 export interface PeerList {
@@ -56,6 +67,8 @@ export interface PeerList {
   peers: Peer[];
   /** The reasons a block can be given. Empty on a server that does not ask for one. */
   block_reasons: string[];
+  /** Absent on a server whose block list cannot be shared. */
+  blocklist_sharing?: BlocklistSharing;
 }
 
 export interface ImportResult {
@@ -73,6 +86,7 @@ export async function listPeers(): Promise<PeerList> {
     counts: { federating: 0, pending: 0, limited: 0, blocked: 0, ...body.counts },
     peers: body.peers ?? [],
     block_reasons: body.block_reasons ?? [],
+    blocklist_sharing: body.blocklist_sharing,
   };
 }
 
@@ -82,6 +96,11 @@ export function usePeers() {
 }
 
 const hostPath = (host: string) => encodeURIComponent(host);
+
+/** Whom `host` blocks, if it shows us. Nothing is blocked by looking. */
+async function viewBlocklist(host: string): Promise<SharedBlock[]> {
+  return (await authed.query<{ blocks: SharedBlock[] }>("GET", `${FEDERATION}/peers/${hostPath(host)}/blocklist`)).blocks;
+}
 
 /** Every change to the peers and the mode; each refreshes the list so the screen shows what the server decided. */
 export function usePeerAdmin() {
@@ -112,7 +131,18 @@ export function usePeerAdmin() {
     onSuccess: refresh,
   });
 
-  return { setMode, add, setStatus, setPolicy, remove, checkNow, importHosts };
+  const setSharing = useMutation({
+    mutationFn: (sharing: BlocklistSharing) => authed.body("PUT", `${FEDERATION}/blocklist-sharing`, { sharing }),
+    onSuccess: refresh,
+  });
+  const view = useMutation({ mutationFn: viewBlocklist });
+  const adopt = useMutation({
+    mutationFn: (input: { source: string; blocks: Array<{ host: string; reasons: string[] }> }) =>
+      authed.body<{ added: string[]; skipped: string[] }>("POST", `${FEDERATION}/peers/adopt`, input),
+    onSuccess: refresh,
+  });
+
+  return { setMode, add, setStatus, setPolicy, remove, checkNow, importHosts, setSharing, view, adopt };
 }
 
 /** The bare host of whatever was typed or pasted: a URL, `Host:Port`, with a path or in capitals. */

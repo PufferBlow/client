@@ -180,6 +180,12 @@ const WORDS: Record<string, Words> = {
     },
   },
   federation_mode_changed: { group: "federation", says: "changed who this server federates with" },
+  blocklist_sharing_changed: { group: "federation", says: "changed who can see the block list" },
+  blocks_adopted: {
+    group: "federation",
+    says: ({ details }) => `blocked ${plural(count(details.count), "instance")} from ${String(details.source)}'s list`,
+    harsh: true,
+  },
   peer_added: { group: "federation", says: "added {target}" },
   peer_status_changed: {
     group: "federation",
