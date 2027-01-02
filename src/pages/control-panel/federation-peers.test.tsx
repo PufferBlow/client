@@ -44,7 +44,7 @@ const peer = (host: string, status: PeerStatus, over: Partial<Peer> = {}): Peer 
 
 /** A federation backend that keeps its peers, so a change on screen is answered by what the server would now say. */
 function backend(initial: Peer[] = [peer("mesh.garden", "federating", { follows: 2, software: "pufferblow", version: "1.2", users: 40, latency_ms: 88 }), peer("kiln.social", "pending"), peer("noise.example", "blocked")]) {
-  const state = { mode: "open" as FederationMode, peers: initial };
+  const state = { mode: "open" as FederationMode, peers: initial, sharing: "private" as string | undefined, adopted: [] as unknown[] };
   const counts = () => Object.fromEntries((["federating", "pending", "limited", "blocked"] as const).map((s) => [s, state.peers.filter((p) => p.status === s).length]));
   const hostOf = (url: URL) => decodeURIComponent(url.pathname.split("/")[5]!);
   const find = (host: string) => state.peers.find((p) => p.host === host);
@@ -57,7 +57,28 @@ function backend(initial: Peer[] = [peer("mesh.garden", "federating", { follows:
     "POST /api/v1/channels/list/": { channels: [] },
     "GET /api/v1/users/list": { users: [owner] },
     "GET /api/v1/federation/deliveries": { counts: {}, deliveries: [] },
-    "GET /api/v1/federation/peers": () => jsonResponse({ mode: state.mode, modes: ["open", "allowlist", "closed"], counts: counts(), block_reasons: REASONS, peers: state.peers }),
+    "GET /api/v1/federation/peers": () => jsonResponse({ mode: state.mode, modes: ["open", "allowlist", "closed"], counts: counts(), block_reasons: REASONS, blocklist_sharing: state.sharing, peers: state.peers }),
+    "PUT /api/v1/federation/blocklist-sharing": (_url: URL, init: RequestInit) => {
+      state.sharing = bodyOf(init).sharing as string;
+      return jsonResponse({ sharing: state.sharing });
+    },
+    "GET /api/v1/federation/peers/friend.example/blocklist": () =>
+      jsonResponse({
+        host: "friend.example",
+        blocks: [
+          { host: "noise.example", reasons: ["spam"], blocked_at: null },
+          { host: "bad.example", reasons: ["spam", "harassment"], blocked_at: null },
+          { host: "odd.example", reasons: [], blocked_at: null },
+          { host: "left.example", reasons: ["spam"], blocked_at: null },
+        ],
+      }),
+    "GET /api/v1/federation/peers/shy.example/blocklist": () => jsonResponse({ error_code: "resource.not_found", user_message: "That doesn't exist anymore." }, 404),
+    "POST /api/v1/federation/peers/adopt": (_url: URL, init: RequestInit) => {
+      const { source, blocks } = bodyOf(init) as { source: string; blocks: { host: string; reasons: string[] }[] };
+      state.adopted.push({ source, blocks });
+      for (const { host, reasons } of blocks) state.peers.push(peer(host, "blocked", { block_reasons: reasons, adopted_from: source }));
+      return jsonResponse({ added: blocks.map((b) => b.host), skipped: [] });
+    },
     "PUT /api/v1/federation/mode": (_url: URL, init: RequestInit) => {
       state.mode = bodyOf(init).mode as FederationMode;
       return jsonResponse({ mode: state.mode });
@@ -409,5 +430,66 @@ describe("peerHost", () => {
 describe("parseHostList", () => {
   it("splits on lines, commas and spaces, and drops comments and blanks", () => {
     expect(parseHostList("a.example\n\n b.example, c.example\n#d.example\ne.example")).toEqual(["a.example", "b.example", "c.example", "e.example"]);
+  });
+});
+
+describe("sharing block lists", () => {
+  const view = async (user: ReturnType<typeof renderPanel>["user"], host: string) => {
+    const section = within(await screen.findByRole("region", { name: "Another instance's list" }));
+    await user.type(section.getByLabelText("Instance whose list to view"), `${host}{Enter}`);
+    return section;
+  };
+
+  it("changes who can see your list", async () => {
+    const { state } = backend();
+    const { user } = renderPanel("blocklist");
+    const section = within(await screen.findByRole("region", { name: "Who can see your list" }));
+    expect(section.getByRole("radio", { name: "Only you" })).toBeChecked();
+
+    await user.click(section.getByRole("radio", { name: "Federated" }));
+
+    expect(await section.findByText(/Instances you federate with can read it/)).toBeInTheDocument();
+    expect(state.sharing).toBe("federating");
+  });
+
+  it("blocks only what is ticked from another instance's list, after asking", async () => {
+    const { state } = backend();
+    const { user } = renderPanel("blocklist");
+    const section = await view(user, "https://Friend.example");
+
+    expect(await section.findByRole("checkbox", { name: "noise.example" })).toBeDisabled();
+    expect(section.getByRole("checkbox", { name: "bad.example" })).not.toBeChecked();
+    expect(section.getByRole("button", { name: "Block ticked" })).toBeDisabled();
+
+    await user.click(section.getByRole("checkbox", { name: "bad.example" }));
+    await user.click(section.getByRole("checkbox", { name: "odd.example" }));
+    await user.click(section.getByRole("button", { name: "Block ticked" }));
+    expect(state.adopted).toEqual([]);
+    await user.click(within(await screen.findByRole("dialog", { name: "Block 2 instances?" })).getByRole("button", { name: "Block" }));
+
+    expect(await section.findByRole("status")).toHaveTextContent("Blocked 2 instances.");
+    expect(state.adopted).toEqual([
+      { source: "friend.example", blocks: [{ host: "bad.example", reasons: ["spam", "harassment"] }, { host: "odd.example", reasons: ["other"] }] },
+    ]);
+    await waitFor(() => expect(section.getByRole("checkbox", { name: "bad.example" })).toBeDisabled());
+    expect(await screen.findByText(/Spam, Harassment .*from friend\.example/)).toBeInTheDocument();
+  });
+
+  it("says when a list is not shown", async () => {
+    backend();
+    const { user } = renderPanel("blocklist");
+    const section = await view(user, "shy.example");
+
+    expect(await section.findByRole("alert")).toHaveTextContent("shy.example does not show you its block list.");
+  });
+
+  it("offers neither on a server that cannot share lists", async () => {
+    const { state } = backend();
+    state.sharing = undefined;
+    renderPanel("blocklist");
+
+    expect(await screen.findByRole("region", { name: "Blocked instances" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Who can see your list" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Another instance's list" })).not.toBeInTheDocument();
   });
 });
