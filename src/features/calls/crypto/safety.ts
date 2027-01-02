@@ -13,6 +13,11 @@ export async function safetyNumber(a: SafetyParty, b: SafetyParty): Promise<stri
   const [first, second] = [a, b].sort((p, q) => (p.userId < q.userId ? -1 : p.userId > q.userId ? 1 : 0));
   const text = `pufferblow-safety-v1\n${first!.userId}\n${first!.keyId}\n${second!.userId}\n${second!.keyId}`;
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-512", new TextEncoder().encode(text)));
+  return digitsOf(hash);
+}
+
+/** A hash as 12 groups of 5 digits, to read out or compare by eye. */
+export function digitsOf(hash: Uint8Array): string {
   const groups: string[] = [];
   for (let i = 0; i < 12; i++) {
     let value = 0;

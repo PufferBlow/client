@@ -44,6 +44,8 @@ export function messageMenuEntries(
   permissions: MessagePermissions = CHANNEL_PERMISSIONS,
 ): MenuEntry[] {
   const mine = (emoji: string) => message.reactions.some((r) => r.emoji === emoji && viewer !== undefined && r.userIds.includes(viewer.user_id));
+  // An encrypted message this device can't open has nothing to pass on.
+  const readable = !message.encryption || message.encryption.state === "open";
   const hasText = message.text.trim().length > 0;
 
   const entries: MenuEntry[] = [
@@ -72,7 +74,7 @@ export function messageMenuEntries(
     },
     { kind: "separator", id: "sep-react" },
     { kind: "item", id: "reply", label: "Reply", icon: <Reply size={15} />, onSelect: actions.reply, shortcut: { key: "r", label: "R" } },
-    { kind: "item", id: "forward", label: "Forward", icon: <Forward size={15} />, onSelect: actions.forward, shortcut: { key: "f", label: "F" } },
+    ...(readable ? [{ kind: "item" as const, id: "forward", label: "Forward", icon: <Forward size={15} />, onSelect: actions.forward, shortcut: { key: "f", label: "F" } }] : []),
   ];
   // A forwarded message is someone else's words: changing them under its label would be putting words in their mouth.
   if (permissions.canEdit(message, viewer) && !message.forwarded) {

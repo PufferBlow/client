@@ -143,6 +143,11 @@ export async function downloadFile(url: string, filename: string, { onProgress, 
     blob = await response.blob();
   }
   log.info(`downloaded a ${kind} file (${formatBytes(blob.size)})`);
+  saveFile(blob, filename);
+}
+
+/** Hands a file to the person as a download. */
+export function saveFile(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;

@@ -1,5 +1,7 @@
 import { readableTimes } from "../../lib/readableTimes";
 import { ApiError } from "../../services/api";
+import { EncryptionError } from "../dms/crypto/session";
+import { UncleanableFile } from "../dms/crypto/metadata";
 import { CommandError } from "../realtime/commands";
 
 const FAILURE_COPY: Record<string, string> = {
@@ -13,6 +15,9 @@ const FAILURE_COPY: Record<string, string> = {
 export function describeFailure(error: unknown): { message: string; retryable: boolean } {
   // Over the socket slow mode is a rate limit like any other, but its message says how long is left.
   if (error instanceof Error && error.message.startsWith("Slow mode")) return { message: error.message, retryable: true };
+  // It may not be sent as things are: say why. Once that is settled, sending it again works.
+  if (error instanceof EncryptionError) return { message: error.message, retryable: true };
+  if (error instanceof UncleanableFile) return { message: error.message, retryable: false };
   if (error instanceof CommandError) {
     return { message: FAILURE_COPY[error.code] ?? readableTimes(error.message), retryable: error.retryable };
   }

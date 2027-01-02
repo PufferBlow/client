@@ -40,6 +40,25 @@ describe("ContextMenu", () => {
     expect(screen.getByRole("menuitem", { name: "Copy text" })).toHaveFocus();
   });
 
+  it("gives the focus back, but not away from what it opened", async () => {
+    const view = (menu: boolean, dialog: boolean) => (
+      <div>
+        <button>message</button>
+        {dialog && <input aria-label="search" autoFocus />}
+        {menu && <ContextMenu x={0} y={0} label="m" entries={entries()} onClose={vi.fn()} />}
+      </div>
+    );
+    const { rerender } = render(view(false, false));
+    screen.getByText("message").focus();
+    rerender(view(true, false));
+    rerender(view(false, false));
+    await waitFor(() => expect(screen.getByText("message")).toHaveFocus());
+    rerender(view(true, false));
+    rerender(view(false, true));
+    await act(async () => {});
+    expect(screen.getByLabelText("search")).toHaveFocus();
+  });
+
   it("closes on Escape", async () => {
     const onClose = vi.fn();
     render(<ContextMenu x={0} y={0} label="m" entries={entries()} onClose={onClose} />);

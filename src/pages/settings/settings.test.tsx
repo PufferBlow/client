@@ -369,8 +369,8 @@ describe("SettingsPage", () => {
   });
 });
 
-describe("SettingsPage security: call keys", () => {
-  it("lists the keys of your devices and removes one", async () => {
+describe("SettingsPage security: devices", () => {
+  it("lists your devices and removes one", async () => {
     const fetchMock = backend({
       "GET /api/v1/identity-keys/me": {
         keys: [{ key_id: "abcdef1234567890", label: "Laptop", created_at: "2026-10-01T10:00:00Z" }],
@@ -379,8 +379,8 @@ describe("SettingsPage security: call keys", () => {
     });
     const { user } = renderSettings("security");
     expect(await screen.findByText("Laptop")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Remove key Laptop/ }));
-    expect(await screen.findByText("Key removed.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Remove device Laptop/ }));
+    expect(await screen.findByText("Device removed.")).toBeInTheDocument();
     expect(requestLog(fetchMock)).toContain("DELETE /api/v1/identity-keys/abcdef1234567890");
   });
 });

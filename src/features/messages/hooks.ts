@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { uploadProgress } from "../transfers/store";
 import { hasServerFilters, type ServerFilters } from "../../lib/searchFilters";
+import { searchDirectMessages } from "../dms/read";
 import { loadMessages, reportMessage, searchMessages, sendMessage } from "./api";
 import { describeFailure } from "./failure";
 import { passFor, type StickerOrigin } from "../catalog/outside";
@@ -57,9 +58,10 @@ export const MIN_SEARCH_LENGTH = 2;
 
 /** Searches a channel (or a DM conversation) for `query`, narrowed by `filters`; either may be empty, not both. */
 export function useMessageSearch(channelId: string, query: string, dm = false, filters: ServerFilters = {}, enabled = true) {
+  const client = useQueryClient();
   return useQuery({
     queryKey: ["messages", "search", channelId, query, filters] as const,
-    queryFn: () => searchMessages(channelId, query, 20, dm, filters),
+    queryFn: async () => (dm ? await searchDirectMessages(client, channelId, query, 20, filters) : null) ?? searchMessages(channelId, query, 20, dm, filters),
     enabled: enabled && (query.length >= MIN_SEARCH_LENGTH ? true : query.length === 0 && hasServerFilters(filters)),
     staleTime: 30_000,
   });

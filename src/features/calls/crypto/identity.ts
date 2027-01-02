@@ -22,6 +22,7 @@ export interface Identity {
 /** Where a key pair lives between sessions. */
 export interface KeyStore {
   get(name: string): Promise<CryptoKeyPair | null>;
+  /** Keeps the pair, unless there is one by that name already (another window may have just made it): then that one stays. */
   put(name: string, pair: CryptoKeyPair): Promise<void>;
 }
 
@@ -60,8 +61,9 @@ const canonical = (jwk: JsonWebKey): PublicJwk => ({ kty: "EC", crv: "P-256", x:
 export async function loadIdentity(store: KeyStore, name: string): Promise<Identity> {
   let pair = await store.get(name);
   if (!pair) {
-    pair = await crypto.subtle.generateKey(ALGORITHM, false, ["sign", "verify"]);
-    await store.put(name, pair);
+    const made = await crypto.subtle.generateKey(ALGORITHM, false, ["sign", "verify"]);
+    await store.put(name, made);
+    pair = (await store.get(name)) ?? made;
   }
   const publicKey = canonical(await crypto.subtle.exportKey("jwk", pair.publicKey));
   const privateKey = pair.privateKey;
@@ -85,7 +87,7 @@ export async function verifySignature(publicKey: PublicJwk, data: Uint8Array, si
 /** Keeps nothing past the page: for tests and for browsers without IndexedDB. */
 export function memoryKeyStore(): KeyStore {
   const pairs = new Map<string, CryptoKeyPair>();
-  return { get: async (name) => pairs.get(name) ?? null, put: async (name, pair) => void pairs.set(name, pair) };
+  return { get: async (name) => pairs.get(name) ?? null, put: async (name, pair) => void (pairs.has(name) || pairs.set(name, pair)) };
 }
 
 const DB_NAME = "pufferblow-identity";
@@ -114,5 +116,12 @@ function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDB
 /** Key pairs in IndexedDB (a CryptoKey can be stored there without ever being exportable). */
 export const indexedDbKeyStore: KeyStore = {
   get: async (name) => ((await run("readonly", (s) => s.get(name))) as CryptoKeyPair | undefined) ?? null,
-  put: async (name, pair) => void (await run("readwrite", (s) => s.put(pair, name))),
+  put: async (name, pair) => {
+    await run("readwrite", (s) => s.add(pair, name)).catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === "ConstraintError")) throw error;
+    });
+  },
 };
+
+/** Private windows of some browsers, and tests, have none. */
+export const hasIndexedDb = () => typeof indexedDB !== "undefined";

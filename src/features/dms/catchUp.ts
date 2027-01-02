@@ -3,8 +3,9 @@ import { createLogger } from "../../lib/logger";
 import { messageKeys, overlapsCache, reconcileWindow, type MessageCache } from "../messages/cache";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
-import { listConversations, loadDirectMessages, peerHandle } from "./api";
+import { listConversations, peerHandle } from "./api";
 import { isConversationId } from "./keys";
+import { readDirectMessages } from "./read";
 
 const log = createLogger("dms");
 
@@ -27,7 +28,7 @@ export async function catchUpConversations(queryClient: QueryClient): Promise<vo
     if (!conversation) continue;
     const key = messageKeys.channel(id);
     try {
-      const { page } = await loadDirectMessages(peerHandle({ username: conversation.peerUsername, host: conversation.peerHost }, home), 1);
+      const { page } = await readDirectMessages(queryClient, peerHandle({ username: conversation.peerUsername, host: conversation.peerHost }, home), 1);
       queryClient.setQueryData<MessageCache>(key, (cache) => {
         if (!cache) return cache;
         // Nothing in common and more behind it: more was missed than one page holds, so start over from this one.

@@ -1,12 +1,14 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { forwardMessage, sendDirectMessage, type Conversation, type ForwardTarget } from "../dms/api";
+import type { Conversation, ForwardTarget } from "../dms/api";
 import { dmKeys } from "../dms/keys";
 import { conversationFor, rememberOutgoing } from "../dms/outgoing";
+import { forwardDirect, sendDirect } from "../dms/send";
 import { userKeys } from "../users/hooks";
 import type { UserProfile } from "../users/types";
 import { sendMessage } from "./api";
 import { messageKeys, upsertMessage, type MessageCache } from "./cache";
+import type { Message } from "./types";
 
 /** How far one destination got, so trying again never sends what already arrived. */
 export interface ForwardProgress {
@@ -23,23 +25,23 @@ export function useForward() {
   const queryClient = useQueryClient();
 
   return useCallback(
-    async (messageId: string, target: ForwardTarget, note: string, progress: ForwardProgress): Promise<void> => {
+    async (message: Message, target: ForwardTarget, note: string, progress: ForwardProgress): Promise<void> => {
       const dm = "peer" in target;
       try {
         if (!progress.forwarded) {
-          const { conversationId } = await forwardMessage(messageId, target);
+          const { conversationId } = await forwardDirect(queryClient, message, target);
           progress.forwarded = true;
           const me = queryClient.getQueryData<UserProfile>(userKeys.profile);
           const listed = queryClient.getQueryData<Conversation[]>(dmKeys.conversations)?.some((c) => c.id === conversationId);
           // A first message to someone new isn't listed by the server until they answer.
           if (dm && me && conversationId && !listed) {
-            rememberOutgoing(me.user_id, conversationFor({ id: conversationId, peer: target.peer, myHost: me.origin_server ?? "", preview: note || "Forwarded message" }));
+            rememberOutgoing(me.user_id, conversationFor({ id: conversationId, peer: target.peer, myHost: me.origin_server ?? "", preview: "" }));
           }
           if (dm && conversationId) void queryClient.invalidateQueries({ queryKey: messageKeys.channel(conversationId) });
         }
         if (!note) return;
         if (dm) {
-          const { conversationId } = await sendDirectMessage({ peer: target.peer, text: note, attachments: [] });
+          const { conversationId } = await sendDirect(queryClient, { peer: target.peer, text: note, nonce: progress.nonce });
           void queryClient.invalidateQueries({ queryKey: messageKeys.channel(conversationId) });
         } else {
           const sent = await sendMessage(target.channelId, { text: note, nonce: progress.nonce });

@@ -5,9 +5,11 @@ import { useUsers, useMyProfile } from "../users/hooks";
 import { useVoice } from "../voice/voiceContext";
 import { leaveVoiceSession } from "../voice/api";
 import { browserDeps as browserVoiceDeps } from "../voice/transport";
-import { acceptCall, endCall, inviteToCall, joinCallRelay, registerIdentityKey, rejectCall, sendCallSignal } from "./api";
+import { acceptCall, endCall, inviteToCall, joinCallRelay, rejectCall, sendCallSignal } from "./api";
 import { CallContext, isCallActive, type CallControls } from "./callContext";
-import { loadIdentity, indexedDbKeyStore, memoryKeyStore, type Identity, type KeyStore } from "./crypto/identity";
+import { loadDevice } from "../dms/crypto/device";
+import { registerDevice } from "../dms/crypto/session";
+import type { Identity, KeyStore } from "./crypto/identity";
 import { localPinStore, markVerified as pinVerified, type PinStore } from "./crypto/trust";
 import { browserCallDeps, CallEngine, type CallDeps, type RelaySetup } from "./engine";
 import { browserFrameEncryption, canEncryptFrames } from "./frameEncryption";
@@ -20,14 +22,6 @@ const log = createLogger("call");
 
 /** A call nobody picks up is given up on after this long. */
 const RING_MS = 45_000;
-
-const hasIndexedDb = () => {
-  try {
-    return typeof indexedDB !== "undefined";
-  } catch {
-    return false;
-  }
-};
 
 interface CallProviderProps {
   children: ReactNode;
@@ -85,11 +79,10 @@ export function CallProvider({ children, deps = browserCallDeps, keyStore, pinSt
   const ensureIdentity = useCallback((): Promise<Identity> => {
     if (!accountId) return Promise.reject(new Error("Your profile hasn't loaded yet."));
     if (!identityReady.current) {
-      const store = keyStore ?? (hasIndexedDb() ? indexedDbKeyStore : memoryKeyStore());
-      identityReady.current = loadIdentity(store, accountId).then((loaded) => {
-        identity.current = loaded;
-        void registerIdentityKey(loaded.publicKey, navigator.platform || "This device").catch(() => undefined);
-        return loaded;
+      identityReady.current = loadDevice(accountId, keyStore).then((device) => {
+        identity.current = device.identity;
+        void registerDevice(accountId, device).catch(() => undefined);
+        return device.identity;
       });
       identityReady.current.catch(() => (identityReady.current = null));
     }

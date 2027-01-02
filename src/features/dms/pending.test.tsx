@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flattenMessages, messageKeys, type MessageCache } from "../messages/cache";
 import type { CatalogItem } from "../catalog/api";
+import { serverKeys } from "../server/hooks";
 import { userKeys } from "../users/hooks";
 import type * as DirectMessageApi from "./api";
 import { sendDirectMessage, setDirectReaction, uploadAttachment } from "./api";
@@ -24,6 +25,7 @@ describe("pending direct messages", () => {
   beforeEach(() => {
     client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     client.setQueryData(userKeys.profile, { user_id: "me", username: "ada", origin_server: "x" });
+    client.setQueryData(serverKeys.info, { server_id: "x" });
     client.setQueryData<MessageCache>(messageKeys.channel("dm-1"), { pageParams: ["1"], pages: [{ messages: [], nextCursor: null }] });
     Object.assign(URL, { createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn() });
   });

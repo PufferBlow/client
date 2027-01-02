@@ -34,7 +34,7 @@ These are screenshots of the real app on a test server. Only the people are made
   <img src="docs/screenshots/roles.webp" width="49%" alt="The Roles screen: a list of roles, each with a badge.">
 </p>
 
-**Calls between two people are end-to-end encrypted, and the web app fits a phone.** Messages and voice channels are not end-to-end encrypted.
+**Calls and direct messages between two people are end-to-end encrypted, and the web app fits a phone.** That covers files too, and people on two different servers. Channels and voice channels are not end-to-end encrypted.
 
 <p>
   <img src="docs/screenshots/call.webp" width="49%" alt="A call between two people, marked end-to-end encrypted, above their messages.">

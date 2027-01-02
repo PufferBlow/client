@@ -15,6 +15,7 @@ import { InstanceSlowBanner } from "../components/instance/InstanceSlowBanner";
 import { InstanceUnavailable } from "../components/instance/InstanceUnavailable";
 import { ProfileCardProvider } from "../components/profile/ProfileCardProvider";
 import { isShutOut, useInstanceStatus } from "../features/instance/status";
+import { useRegisterDevice } from "../features/dms/encryption";
 import { CallProvider } from "../features/calls/CallProvider";
 import { RealtimeProvider } from "../features/realtime/RealtimeProvider";
 import { VoiceOverlayReporter } from "../features/voice/VoiceOverlayReporter";
@@ -42,6 +43,7 @@ function Shortcuts() {
  */
 export function DashboardLayout() {
   useSessionKeeper();
+  useRegisterDevice();
   useRememberAppLocation();
   const { pathname } = useLocation();
   const showRail = !isFullPage(pathname);

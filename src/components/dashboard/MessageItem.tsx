@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Download, FileText, Forward, MoreHorizontal, Music, Pencil, Play, Reply, SmilePlus, X } from "lucide-react";
+import { Download, FileText, Forward, Lock, LockOpen, MoreHorizontal, Music, Pencil, Play, Reply, ShieldAlert, SmilePlus, X } from "lucide-react";
 import { BotTag } from "../ui/BotTag";
 import { CustomEmoji, Emoji, EmojiText } from "../ui/Emoji";
 import { useCustomEmoji } from "../../features/catalog/customEmojiContext";
@@ -26,10 +26,11 @@ import { displayName, fileKind, formatBytes, galleryRows, isInstanceUrl, isSpoil
 import { useAutoGrow } from "../../hooks/useAutoGrow";
 import { useReadTags } from "../../features/channels/useReadTags";
 import { messageSnippet } from "../../features/messages/replies";
-import type { Message, ReplyPreview } from "../../features/messages/types";
+import type { Encryption, Message, ReplyPreview } from "../../features/messages/types";
 import { isBotId } from "../../features/bots/slash";
 import { resolveAssetUrl } from "../../services/authed";
 import { getApiUrl, getStoredInstance } from "../../services/instance";
+import { fileOf, useSealedFiles, type FileState } from "../../features/dms/sealedFiles";
 import { useUploadProgress } from "../../features/transfers/store";
 import { useDownload } from "../../features/transfers/useDownload";
 import { parsePuff, ProgressBar, PuffFace, puffReaction, RoleBadge, Button, Textarea } from "@pufferblow/spines";
@@ -37,6 +38,7 @@ import { useProfileCard } from "../profile/profileCardContext";
 import { Avatar } from "./Avatar";
 import { MessageSnippet } from "./MessageQuote";
 import { PictureTile } from "./PictureTile";
+import { PufferLoader } from "../ui/PufferLoader";
 import { useQuickFaces } from "./quickFaces";
 
 export interface MenuPoint {
@@ -89,6 +91,9 @@ const formatFullTime = (iso: string) => {
 
 type Attachment = Message["attachments"][number];
 
+/** A file of an encrypted message that can't be read: there is nothing to say about it. */
+const isLockedFile = (attachment: Attachment) => attachment.type === "encrypted" && !attachment.sealed;
+
 const isMedia = (attachment: Attachment) => {
   const kind = fileKind(attachment.type);
   return (kind === "image" || kind === "video") && resolveAssetUrl(attachment.url) !== undefined;
@@ -114,11 +119,11 @@ function UploadStatus({ id, count }: { id: string; count: number }) {
  * A file the message carries. One the signed-in instance hosts downloads inside the app, with its
  * progress; one hosted by a third party opens in the default browser instead.
  */
-function FileRow({ href, name, size, kind }: { href: string | undefined; name: string; size: number | undefined; kind: "file" | "audio" }) {
+function FileRow({ href, name, size, kind, sealed }: { href: string | undefined; name: string; size: number | undefined; kind: "file" | "audio"; sealed?: Attachment }) {
   const Icon = kind === "audio" ? Music : FileText;
   const instance = getStoredInstance();
   const inApp = !!href && isInstanceUrl(href, instance ? getApiUrl(instance) : null);
-  const { state, start, cancel } = useDownload(inApp ? href : undefined, name);
+  const { state, start, cancel } = useDownload(inApp ? href : undefined, name, sealed && (() => fileOf(sealed)));
   const label = (
     <>
       <Icon size={15} aria-hidden="true" className="shrink-0" />
@@ -183,7 +188,21 @@ function FileRow({ href, name, size, kind }: { href: string | undefined; name: s
   );
 }
 
-function AttachmentView({ url, filename, type, size, display_name, server }: Attachment) {
+/** Sound that is encrypted has to be fetched whole before any of it plays, so that waits until it is asked for. */
+function SealedAudio({ attachment, name }: { attachment: Attachment; name: string }) {
+  const [wanted, setWanted] = useState(false);
+  const [state] = useSealedFiles([attachment], () => wanted);
+  if (state?.status === "ready") return <audio src={state.url} controls autoPlay={wanted} className="w-full" />;
+  return (
+    <Button variant="secondary" size="sm" type="button" loading={state?.status === "loading"} onClick={() => setWanted(true)} disabled={state?.status === "failed"} className="self-start" aria-label={`Play ${name}`}>
+      {state?.status === "failed" ? "Couldn't load it" : "Play"}
+    </Button>
+  );
+}
+
+function AttachmentView(attachment: Attachment) {
+  const { url, filename, type, size, display_name, server } = attachment;
+  const sealed = attachment.sealed ? attachment : undefined;
   const href = resolveAssetUrl(url);
   const name = displayName(filename);
   const spoiler = isSpoilerName(filename);
@@ -198,14 +217,14 @@ function AttachmentView({ url, filename, type, size, display_name, server }: Att
   if (fileKind(type) === "audio" && href) {
     body = (
       <div className="flex w-[min(100%,400px)] flex-col gap-2 rounded-lg bg-surface-secondary p-3">
-        <FileRow href={href} name={name} size={size} kind="audio" />
-        <audio src={href} controls preload="none" className="w-full" />
+        <FileRow href={href} name={name} size={size} kind="audio" sealed={sealed} />
+        {sealed ? <SealedAudio attachment={sealed} name={name} /> : <audio src={href} controls preload="none" className="w-full" />}
       </div>
     );
   } else {
     body = (
       <div className="inline-flex max-w-full rounded-lg bg-surface-secondary px-3 py-2">
-        <FileRow href={href} name={name} size={size} kind="file" />
+        <FileRow href={href} name={name} size={size} kind="file" sealed={sealed} />
       </div>
     );
   }
@@ -231,8 +250,27 @@ function AttachmentView({ url, filename, type, size, display_name, server }: Att
 
 const ROW_HEIGHT: Record<number, number> = { 1: 280, 2: 240, 3: 170 };
 
+/** An encrypted picture or video that isn't here yet: its preview, and what it waits for. */
+function LockedMedia({ item, state, single }: { item: ViewerItem; state: FileState; single: boolean }) {
+  return (
+    <span className={`relative block overflow-hidden bg-surface-secondary ${single ? "h-60 w-80 max-w-full" : "h-full w-full"}`}>
+      {item.preview && <img src={item.preview} alt="" aria-hidden="true" draggable={false} className="absolute inset-0 h-full w-full scale-110 object-cover blur-lg" />}
+      <span className="absolute inset-0 grid place-items-center">
+        {state.status === "loading" ? (
+          <PufferLoader />
+        ) : (
+          <span className="flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-xs font-semibold text-white">
+            {state.status === "waiting" && <Play size={14} fill="currentColor" aria-hidden="true" />}
+            {state.status === "waiting" ? "Load video" : `Couldn't load this ${item.kind === "image" ? "picture" : "video"}`}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
 /** One image or video in the gallery. Selecting it opens the full-screen viewer; a spoiler is revealed first. */
-function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single: boolean; rowSize: number; onOpen: () => void }) {
+function MediaTile({ item, state, single, rowSize, onOpen }: { item: ViewerItem; state: FileState; single: boolean; rowSize: number; onOpen: () => void }) {
   const name = displayName(item.filename);
   const [revealed, setRevealed] = useState(!isSpoilerName(item.filename));
   const [length, setLength] = useState<number | null>(null);
@@ -240,7 +278,9 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
   // A lone item keeps its own proportions; items sharing a row are cropped to fill it.
   const fill = single ? "block max-h-80 max-w-full" : "block h-full w-full object-cover";
   const media =
-    item.kind === "image" ? (
+    state.status !== "ready" ? (
+      <LockedMedia item={item} state={state} single={single} />
+    ) : item.kind === "image" ? (
       <PictureTile src={item.href} preview={item.preview} alt={item.description || name} title={item.description} single={single} />
     ) : (
       <>
@@ -288,19 +328,31 @@ function MediaTile({ item, single, rowSize, onOpen }: { item: ViewerItem; single
   );
 }
 
+/** An encrypted video has to be fetched whole before it plays. One larger than this waits until it is asked for. */
+const EAGER_BYTES = 20 * 1024 * 1024;
+
 /** A message's images and videos as a Discord-style grid, with the full-screen viewer behind it. */
 function MediaGallery({ message }: { message: Message }) {
   const [viewing, setViewing] = useState<number | null>(null);
-  const items: ViewerItem[] = message.attachments.flatMap((a) => {
-    const href = resolveAssetUrl(a.url);
-    const kind = fileKind(a.type);
-    // Only the server's own small copy of this same file.
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
+  const media = message.attachments.filter(isMedia);
+  const files = useSealedFiles(media, (a) => fileKind(a.type) === "image" || (a.size ?? 0) <= EAGER_BYTES || asked.has(a.url));
+  const items = media.map((a, i): ViewerItem => {
+    const state = files[i]!;
+    const href = state.status === "ready" ? state.url : "";
+    // Only the server's own small copy of this same file, or the one that came inside an encrypted message.
     const small = resolveAssetUrl(a.lqip_url);
-    const preview = href && small?.startsWith(`${href}?`) ? { preview: small } : {};
-    return href && (kind === "image" || kind === "video") ? [{ href, filename: a.filename, type: a.type, kind, ...preview, ...(a.description ? { description: a.description } : {}) }] : [];
+    const preview = a.sealed?.preview ?? (href && small?.startsWith(`${href}?`) ? small : undefined);
+    return { href, filename: a.filename, type: a.type, kind: fileKind(a.type) as ViewerItem["kind"], ...(preview ? { preview } : {}), ...(a.description ? { description: a.description } : {}) };
   });
-  const [only] = items;
-  if (!only) return null;
+  if (items.length === 0) return null;
+  const ready = items.filter((item) => item.href);
+  const open = (index: number) => {
+    const item = items[index]!;
+    if (item.href) setViewing(ready.indexOf(item));
+    else setAsked(new Set([...asked, media[index]!.url]));
+  };
+  const only = items[0]!;
 
   const rows: { start: number; size: number }[] = [];
   let start = 0;
@@ -312,22 +364,22 @@ function MediaGallery({ message }: { message: Message }) {
   return (
     <div className="mt-2 max-w-full">
       {items.length === 1 ? (
-        <MediaTile item={only} single rowSize={1} onOpen={() => setViewing(0)} />
+        <MediaTile item={only} state={files[0]!} single rowSize={1} onOpen={() => open(0)} />
       ) : (
         <div className="flex w-[min(100%,520px)] flex-col gap-0.5 overflow-hidden rounded-xl">
           {rows.map(({ start: first, size }) => (
             <div key={first} className="flex gap-0.5">
               {items.slice(first, first + size).map((item, i) => (
-                <MediaTile key={`${first + i}:${item.href}`} item={item} single={false} rowSize={size} onOpen={() => setViewing(first + i)} />
+                <MediaTile key={`${first + i}:${media[first + i]!.url}`} item={item} state={files[first + i]!} single={false} rowSize={size} onOpen={() => open(first + i)} />
               ))}
             </div>
           ))}
         </div>
       )}
-      {viewing !== null && (
+      {viewing !== null && ready[viewing] && (
         <MediaViewer
           message={message}
-          items={items}
+          items={ready}
           index={viewing}
           onIndexChange={setViewing}
           onClose={() => setViewing(null)}
@@ -346,6 +398,7 @@ function MediaGallery({ message }: { message: Message }) {
 function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: string) => void }) {
   const { looks, avatars } = useContext(MentionDirectoryContext);
   const read = useReadTags(reply.text);
+  const locked = reply.encryption && reply.encryption.state !== "open";
   const snippet = reply.deleted ? "" : messageSnippet(reply.text, read);
   const avatar = avatars?.has(reply.authorId) ? avatars.get(reply.authorId) : reply.authorAvatarUrl;
   return (
@@ -359,7 +412,7 @@ function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: s
         <Button variant="plain"
           type="button"
           onClick={() => onJumpTo?.(reply.id)}
-          aria-label={`Replying to ${reply.authorName || "a message"}: ${snippet || (reply.hasAttachments ? "attachment" : "")}. Jump to it`}
+          aria-label={`Replying to ${reply.authorName || "a message"}: ${snippet || (locked ? "encrypted message" : reply.hasAttachments ? "attachment" : "")}. Jump to it`}
           className="flex min-w-0 items-center gap-1.5 rounded text-left text-sm text-text-tertiary outline-none transition-colors duration-(--motion-fast) hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
         >
           <Avatar name={reply.authorName} src={avatar ?? null} seed={reply.authorId} size={16} />
@@ -367,7 +420,7 @@ function ReplyLine({ reply, onJumpTo }: { reply: ReplyPreview; onJumpTo?: (id: s
             {reply.authorName || "Unknown user"}
           </span>
           <span className="min-w-0 whitespace-nowrap truncate">
-            <MessageSnippet text={reply.text} attachment={reply.hasAttachments ? "Attachment" : "Message"} />
+            {locked && !snippet ? "Encrypted message" : <MessageSnippet text={reply.text} attachment={reply.hasAttachments ? "Attachment" : "Message"} />}
           </span>
         </Button>
       )}
@@ -383,6 +436,26 @@ function EditedTag({ at, className = "" }: { at: string | null | undefined; clas
     <span className={`pb-edited-tag ${className}`} title={title}>
       Edited
     </span>
+  );
+}
+
+const LOCKED_COPY = {
+  unreadable: "Sent before you signed in on this device, or not encrypted for it",
+  unverified: "This message isn't shown, because it couldn't be verified that they wrote it. Someone in between may have changed it.",
+  waiting: "This message is still locked: their server didn't say which devices are theirs. It will be tried again.",
+};
+
+/** Stands in for the text of an encrypted message that can't be shown. */
+function LockedNote({ encryption, own }: { encryption: Encryption; own: boolean }) {
+  if (encryption.state === "open") return null;
+  if (encryption.state === "sealed") return <span className="block h-6 w-40 max-w-full rounded bg-text/[0.05]" role="status" aria-label="Unlocking the message" />;
+  const Icon = encryption.state === "unverified" ? ShieldAlert : Lock;
+  const copy = own && encryption.state === "unverified" ? LOCKED_COPY.unverified.replace("they wrote it", "you wrote it") : LOCKED_COPY[encryption.state];
+  return (
+    <p className={`m-0 flex max-w-[640px] items-start gap-2 text-sm leading-5 ${encryption.state === "unverified" ? "text-error-text" : "text-text-muted"}`}>
+      <Icon size={14} aria-hidden="true" className="mt-[3px] shrink-0" />
+      {copy}
+    </p>
   );
 }
 
@@ -623,6 +696,8 @@ export const MessageItem = memo(function MessageItem({
 
         {editing ? (
           <EditForm initial={message.text} onSubmit={(text) => onEdit(message.id, text)} onCancel={() => setEditing(false)} />
+        ) : message.encryption && message.encryption.state !== "open" && !message.text ? (
+          <LockedNote encryption={message.encryption} own={isOwn} />
         ) : (
           message.text && (
             <div
@@ -643,7 +718,7 @@ export const MessageItem = memo(function MessageItem({
 
         <MediaGallery message={message} />
         {message.attachments
-          .filter((attachment) => !isMedia(attachment))
+          .filter((attachment) => !isMedia(attachment) && !isLockedFile(attachment))
           .map((attachment, index) => (
             <AttachmentView key={`${index}:${attachment.url}`} {...attachment} />
           ))}
@@ -654,6 +729,13 @@ export const MessageItem = memo(function MessageItem({
             <LinkEmbed key={url} url={url} />
           ))}
         </div>
+
+        {message.exposed && (
+          <p className="pb-meta m-0 mt-0.5 flex items-center gap-1.5 text-xs" title="The servers it passed through could read it, and could have changed it.">
+            <LockOpen size={12} aria-hidden="true" />
+            Not encrypted
+          </p>
+        )}
 
         {message.status === "failed" && (
           <p role="alert" className="m-0 mt-1 flex flex-wrap items-center gap-x-2 text-xs text-error">

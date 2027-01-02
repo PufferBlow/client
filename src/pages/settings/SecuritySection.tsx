@@ -1,6 +1,8 @@
 import { Button, LoadingState, Modal } from "@pufferblow/spines";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { loadDevice } from "../../features/dms/crypto/device";
+import { accountOf } from "../../features/dms/crypto/session";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, LogOut, Trash2 } from "lucide-react";
 import { PasswordField } from "../../components/auth/AuthFields";
@@ -167,7 +169,7 @@ function DeleteAccountCard() {
 }
 
 /** The signing keys of the devices this account has made calls from. Remove one for a device you no longer have. */
-function CallKeysCard() {
+function DevicesCard() {
   const queryClient = useQueryClient();
   const { data: me } = useMyProfile();
   const userId = me?.user_id;
@@ -177,19 +179,25 @@ function CallKeysCard() {
     isPending,
     isError,
   } = useQuery({ queryKey, queryFn: () => listIdentityKeys(userId!), enabled: !!userId });
-  const { run, feedback } = useSave("Key removed.");
+  const { run, feedback } = useSave("Device removed.");
+  const { data: thisDevice } = useQuery({
+    queryKey: ["identity-keys", "this-device", userId] as const,
+    queryFn: async () => (await loadDevice(accountOf(userId!))).identity.keyId,
+    enabled: !!userId,
+    staleTime: Infinity,
+  });
 
   return (
     <SettingsCard
-      title="Call keys"
-      description="Each device you call from signs its calls with a key that never leaves it. People you call compare these keys to notice a stranger in between."
+      title="Devices"
+      description="Your calls and direct messages are end-to-end encrypted for these devices, each with keys that never leave it. Remove one you no longer use, and it can't read what is sent from then on. If you don't know it, also reset your session tokens, so that it is signed out."
     >
       {isPending ? (
         <LoadingState message="Loading…" />
       ) : isError ? (
-        <p className="pb-error m-0">Couldn&apos;t load your keys.</p>
+        <p className="pb-error m-0">Couldn&apos;t load your devices.</p>
       ) : keys.length === 0 ? (
-        <p className="pb-meta m-0 text-sm">No device has made a call yet.</p>
+        <p className="pb-meta m-0 text-sm">None yet.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {keys.map((key) => (
@@ -199,15 +207,18 @@ function CallKeysCard() {
             >
               <KeyRound size={16} aria-hidden="true" className="shrink-0 text-text-tertiary" />
               <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <span className="truncate text-sm font-semibold">{key.label || "This device"}</span>
+                <span className="truncate text-sm font-semibold">{key.label || "Unnamed device"}</span>
                 <span className="pb-meta truncate text-xs">
                   {key.key_id.slice(0, 12)} · added {new Date(key.created_at).toLocaleDateString()}
                 </span>
               </span>
+              {key.key_id === thisDevice ? (
+                <span className="pb-meta shrink-0 text-xs">This device</span>
+              ) : (
               <Button
                 size="sm"
                 variant="secondary"
-                aria-label={`Remove key ${key.label || key.key_id.slice(0, 12)}`}
+                aria-label={`Remove device ${key.label || key.key_id.slice(0, 12)}`}
                 onClick={async () => {
                   if (await run(() => removeIdentityKey(key.key_id).then(() => undefined)))
                     await queryClient.invalidateQueries({ queryKey });
@@ -215,6 +226,7 @@ function CallKeysCard() {
               >
                 Remove
               </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -228,7 +240,7 @@ export function SecuritySection() {
   return (
     <>
       <RecoveryCodesCard />
-      <CallKeysCard />
+      <DevicesCard />
       <ResetTokensCard />
       <SignOutCard />
       <DeleteAccountCard />

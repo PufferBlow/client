@@ -44,15 +44,28 @@ import { elsewhere, ownHandles, personAddress, personHandle, personName } from "
 import { PersonName } from "../people/PersonName";
 import { RelationButton } from "../people/RelationButton";
 import type { CardProfile } from "../profile/profileData";
+import { isHeld, useDmEncryption } from "../../features/dms/encryption";
+import type { Message } from "../../features/messages/types";
 import { DisappearingMessages } from "./DisappearingMessages";
+import { EncryptionLock, EncryptionNotice } from "./DmEncryption";
 import { PeerPanel } from "./PeerPanel";
 
 /** In a private conversation you can edit and delete only your own messages; there is no one to report to. */
 const DM_PERMISSIONS: MessagePermissions = {
-  canEdit: (message, viewer) => viewer !== undefined && message.authorId === viewer.user_id,
+  canEdit: (message, viewer) => viewer !== undefined && message.authorId === viewer.user_id && (!message.encryption || message.encryption.state === "open"),
   canDelete: (message, viewer) => viewer !== undefined && message.authorId === viewer.user_id,
   canReport: () => false,
 };
+
+/** Points out what was sent in the open after the conversation had become an encrypted one. */
+function markExposed(messages: Message[]): Message[] {
+  const first = messages.findIndex((m) => m.encryption);
+  if (first < 0) return messages;
+  return messages.map((m, i) => {
+    const onlySticker = !m.text && m.attachments.length > 0 && m.attachments.every((a) => a.type === "sticker");
+    return i < first || m.encryption || m.status || m.kind === "system" || onlySticker ? m : { ...m, exposed: true };
+  });
+}
 
 interface DirectMessagePanelProps {
   conversationId: string;
@@ -74,7 +87,7 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
   const { data: me } = useMyProfile();
   const { data: server } = useServerInfo();
   const { send, sendSticker, retry, discard } = useSendDirectMessage(conversationId, peer);
-  const edit = useEditDirectMessage(conversationId);
+  const edit = useEditDirectMessage(conversationId, peer);
   const remove = useDeleteDirectMessage(conversationId);
   const react = useToggleDirectReaction(conversationId);
   const call = useCall();
@@ -93,10 +106,13 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
   const gone = isDeletedAccount(username);
   const { blocked } = useRelation(peerUserId);
   const unblock = useUnblockUser();
-  // Messages from another server are signed with the name kept here; show the one they go by, as everywhere else.
+  const encryption = useDmEncryption(conversationId, peer, !gone && !blocked);
+  const [lockOpen, setLockOpen] = useState(false);
   const messages = useMemo(() => {
-    if (!peerUserId || name === username) return loaded;
-    return loaded.map((m) => {
+    const marked = markExposed(loaded);
+    // Messages from another server are signed with the name kept here; show the one they go by, as everywhere else.
+    if (!peerUserId || name === username) return marked;
+    return marked.map((m) => {
       const replyTo = m.replyTo?.authorId === peerUserId ? { ...m.replyTo, authorName: name } : m.replyTo;
       return { ...m, ...(m.authorId === peerUserId && { authorName: name }), ...(replyTo && { replyTo }) };
     });
@@ -219,11 +235,12 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
         <div className="min-w-0 flex-1 leading-tight">
           <h1 className="m-0 flex items-baseline gap-1.5 text-base font-semibold">
             <PersonName name={name} person={person} className="text-base text-text" />
-            {host && <span className="truncate text-xs font-normal text-text-muted">{host}</span>}
+            {host && <span className="min-w-0 shrink-[999] truncate text-xs font-normal text-text-muted">{host}</span>}
           </h1>
           {!gone && <p className={`m-0 mt-0.5 truncate text-xs ${voiceRoom ? "text-in-game" : "text-text-tertiary"}`}>{doing}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {!gone && !blocked && <EncryptionLock encryption={encryption} name={name} open={lockOpen} onOpenChange={setLockOpen} />}
           {keepFor !== undefined && <DisappearingMessages conversationId={conversationId} keepFor={keepFor} name={name} remote={host !== null} />}
           {peerUserId && !gone && !blocked && (
             <Button variant="plain"
@@ -305,6 +322,9 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
           </Button>
         </div>
       ) : (
+      <>
+      {!gone && <EncryptionNotice encryption={encryption} name={name} onCompare={() => setLockOpen(true)} />}
+      {(gone || !isHeld(encryption)) && (
       <Composer
         channelName={name}
         target={`@${name}`}
@@ -329,6 +349,8 @@ export function DirectMessagePanel({ conversationId, peer, conversation, profile
         onTyping={typing.notify}
         typingNames={typingNames}
       />
+      )}
+      </>
       )}
 
     </section>

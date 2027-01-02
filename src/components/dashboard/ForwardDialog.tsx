@@ -156,7 +156,7 @@ export function ForwardDialog({ message, onClose, onForwarded }: { message: Mess
       let state = progress.current.get(destination.id);
       if (!state) progress.current.set(destination.id, (state = { forwarded: false, nonce: crypto.randomUUID() }));
       try {
-        await forward(message.id, destination.target, text, state);
+        await forward(message, destination.target, text, state);
       } catch (error) {
         failed.push({ destination, error });
       }
