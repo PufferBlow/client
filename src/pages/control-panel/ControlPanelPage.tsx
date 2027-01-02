@@ -28,7 +28,7 @@ import { ReportsSection } from "./ReportsSection";
 import { RolesSection } from "./roles/RolesSection";
 import { StorageSection } from "./storage/StorageSection";
 import { SettingsSection } from "./SettingsSection";
-import { OverviewSection } from "./OverviewSection";
+import { OverviewSection } from "./overview/OverviewSection";
 import { DEFAULT_SECTION, GROUPS, isSectionId, SECTIONS, type SectionId } from "./sections";
 import { lastAppLocation } from "../../features/navigation/lastAppLocation";
 

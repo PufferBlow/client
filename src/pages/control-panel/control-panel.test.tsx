@@ -171,51 +171,13 @@ describe("ControlPanelPage", () => {
     // grouped, in the order the design gives
     expect(within(nav).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Instance", "Community", "Federation", "Safety"]);
     expect(within(nav).getByRole("link", { name: /Overview/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByText("Test Server").length).toBeGreaterThanOrEqual(2); // sidebar title and details
+    expect(screen.getByText("Test Server")).toBeInTheDocument();
   });
 
   it("falls back to the overview for an unknown section", async () => {
     backend();
     renderPanel("bogus");
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
-  });
-
-  describe("overview", () => {
-    it("shows the server's headline numbers and details", async () => {
-      backend();
-      renderPanel();
-
-      await screen.findByText("Server details");
-      expect(screen.getByText("12")).toBeInTheDocument(); // members
-      expect(screen.getByText("4")).toBeInTheDocument(); // online
-      await waitFor(() => expect(screen.getByText("3")).toBeInTheDocument()); // channels
-      expect(screen.getByText("1.2.3")).toBeInTheDocument();
-      expect(screen.getByText("A friendly place")).toBeInTheDocument();
-      expect(screen.getByText("2,000 characters")).toBeInTheDocument();
-      expect(screen.getByText("25 MB")).toBeInTheDocument();
-      expect(screen.getByText("Public")).toBeInTheDocument();
-    });
-
-    it("copes with null counts and limits from the server", async () => {
-      backend(owner, {
-        "GET /api/v1/system/server-info": {
-          server_info: { ...serverInfo.server_info, members_count: null, online_members: null, max_message_length: null, max_total_attachment_size: null, server_description: null, is_private: true },
-        },
-      });
-      renderPanel();
-
-      expect(await screen.findByText("Private")).toBeInTheDocument();
-      expect(screen.getAllByText("No limit")).toHaveLength(2); // message length and attachments
-      expect(screen.getByText("None")).toBeInTheDocument();
-      // Falls back to counting the user list when the server doesn't say.
-      await waitFor(() => expect(screen.getAllByText("2").length).toBeGreaterThan(0));
-    });
-
-    it("shows an error with retry when the server can't be loaded", async () => {
-      backend(owner, { "GET /api/v1/system/server-info": jsonResponse({ error_code: "server.internal_error", message: "boom" }, 500) });
-      renderPanel();
-      expect(await screen.findByText("Couldn't load the server")).toBeInTheDocument();
-    });
   });
 
   describe("channels", () => {

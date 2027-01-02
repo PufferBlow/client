@@ -40,7 +40,7 @@ function Party({ party, onPerson }: { party: AuditParty; onPerson: (id: string) 
 }
 
 /** The sentence, with the people and things it names in place. */
-function Sentence({ entry, onPerson }: { entry: AuditLogEntry; onPerson: (id: string) => void }) {
+export function AuditSentence({ entry, onPerson }: { entry: AuditLogEntry; onPerson: (id: string) => void }) {
   const actor = entry.actor ? <Party party={entry.actor} onPerson={onPerson} /> : <strong className="font-semibold text-text">The server</strong>;
   const text = sentenceOf(entry);
   if (text === null) {
@@ -131,7 +131,7 @@ export function AuditRow({ entry, onPerson }: AuditRowProps) {
       <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
         <div className="flex items-baseline justify-between gap-4">
           <p className="m-0 min-w-0 text-base text-text-body">
-            <Sentence entry={entry} onPerson={onPerson} />
+            <AuditSentence entry={entry} onPerson={onPerson} />
           </p>
           <time dateTime={entry.created_at} title={when.toLocaleString([], { dateStyle: "full", timeStyle: "medium" })} className="pb-timestamp shrink-0">
             {when.toLocaleTimeString([], { timeStyle: "short" })}

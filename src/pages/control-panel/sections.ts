@@ -34,7 +34,7 @@ export interface ControlPanelSection {
 }
 
 export const SECTIONS = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard, description: "How your server is doing at a glance." },
+  { id: "overview", label: "Overview", icon: LayoutDashboard, description: "What needs you, whether people use the server, and what changed." },
   { id: "health", label: "Health", icon: Activity, description: "Whether everything works, how fast it is, and what went wrong before." },
   { id: "storage", label: "Storage", icon: HardDrive, description: "What people have uploaded, how much room it takes, and what can go." },
   {
