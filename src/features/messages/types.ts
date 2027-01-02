@@ -4,6 +4,8 @@ export interface Attachment {
   /** MIME type (or "sticker"). */
   type: string;
   size?: number;
+  /** A tiny copy of a picture, to show blurred while the picture loads. Missing for other files. */
+  lqip_url?: string | null;
   /** What the file shows (alt text), when the sender wrote one. */
   description?: string;
   /** A sticker's name, and the server it came from when that is not the one it was sent on. */
