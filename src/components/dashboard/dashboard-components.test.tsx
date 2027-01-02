@@ -272,6 +272,14 @@ describe("MessageItem", () => {
     expect(screen.getByRole("img", { name: "Signups doubling in March" })).toHaveAttribute("title", "Signups doubling in March");
   });
 
+  it("shows a picture's preview only when it is the server's own copy of that picture", () => {
+    signIn();
+    const attachments = ["/storage/a?variant=lqip", "https://tracker.example/b.png", null].map((lqip_url, i) => ({ url: `/storage/${"abc"[i]}`, filename: `${i}.avif`, type: "image/avif", lqip_url }));
+    const { container } = render(<MessageItem message={message({ text: "", attachments })} myUserId="me" {...handlers()} />);
+    const sources = [...container.querySelectorAll("img")].map((img) => img.src);
+    expect(sources.filter((src) => /variant|tracker/.test(src))).toEqual(["http://localhost:7575/storage/a?variant=lqip"]);
+  });
+
   it("marks only the attachment that is a spoiler, even when two share one stored file", async () => {
     const same = "https://cdn.example/same.png";
     const attachments = [
