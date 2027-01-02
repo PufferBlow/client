@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 import { ChevronRight, X } from "lucide-react";
-import { Button, defaultBannerCss, Dialog, DialogContent, DialogTitle, EmptyState, ErrorState, Input, LoadingState, SpaceIcon, Switch } from "@pufferblow/spines";
+import { Button, defaultBannerCss, Dialog, DialogContent, DialogTitle, EmptyState, ErrorState, Input, LoadingState, SpaceIcon, Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "@pufferblow/spines";
 import {
   blockReasonLabel,
   FEDERATION_MODES,
@@ -12,6 +13,7 @@ import {
   usePeerAdmin,
   usePeers,
 } from "../../features/federation/peers";
+import { useDeliveries } from "../../features/federation/deliveries";
 import { Pagination } from "../../components/ui/Pagination";
 import { usePages } from "../../components/ui/usePages";
 import { ago } from "../../features/health/format";
@@ -57,6 +59,38 @@ function reason(error: unknown): string {
   return classifyAuthError(error, "That did not work. Try again.").message;
 }
 
+const TABS = ["peers", "deliveries"] as const;
+const tabClass =
+  "flex cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-3.5 py-[7px] text-sm text-text-tertiary hover:text-text data-[state=active]:bg-surface-tertiary data-[state=active]:font-semibold data-[state=active]:text-text";
+
+/** The Peers page: the peers themselves, and what is being sent to them. The address keeps the tab (`?show=deliveries`). */
+export function PeersSection() {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((id) => id === params.get("show")) ?? "peers";
+  // Shown on the tab, so that a failure is noticed without opening it. The panel's first view is this same request.
+  const failed = useDeliveries(null).data?.counts.failed ?? 0;
+
+  return (
+    <Tabs value={tab} onValueChange={(next) => setParams(next === "peers" ? {} : { show: next })} className="flex flex-col gap-3">
+      <TabsList aria-label="Peers and deliveries" className="w-fit rounded-lg bg-background p-1">
+        <TabsTrigger value="peers" variant="plain" className={tabClass}>
+          Peers
+        </TabsTrigger>
+        <TabsTrigger value="deliveries" variant="plain" className={tabClass}>
+          Deliveries
+          {failed > 0 && <span className="text-xs font-normal tabular-nums text-error">{failed.toLocaleString()} failed</span>}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="peers">
+        <PeersPanel />
+      </TabsContent>
+      <TabsContent value="deliveries">
+        <DeliveriesPanel />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
 /**
  * Peers: the instances this one federates with, and the rules for each. The mode frames everything
  * (open, allowlist, closed); a peer's status (federating, pending, limited, blocked) and its three
@@ -66,7 +100,7 @@ function reason(error: unknown): string {
  * A peer's details sit beside the list and stay in view as it scrolls. In a window too narrow for both they open in a
  * dialog instead, since they hold the only buttons that accept, limit or block it.
  */
-export function PeersSection() {
+function PeersPanel() {
   const { data, isPending, error, refetch } = usePeers();
   const admin = usePeerAdmin();
   const [filter, setFilter] = useState<PeerStatus | null>(null);
@@ -123,109 +157,105 @@ export function PeersSection() {
 
   return (
     <div className={`grid items-start gap-3 ${beside ? "grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-[minmax(0,1fr)]"}`}>
-      <div className="flex min-w-0 flex-col gap-3">
-        <section aria-label="Peers" className="flex min-w-0 flex-col gap-4 rounded-lg bg-background-secondary p-4">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            {PEER_STATUSES.map((status) => (
+      <section aria-label="Peers" className="flex min-w-0 flex-col gap-4 rounded-lg bg-background-secondary p-4">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          {PEER_STATUSES.map((status) => (
+            <Button variant="plain"
+              key={status}
+              type="button"
+              aria-pressed={filter === status}
+              aria-label={`${STATUS_LABEL[status]}: ${data.counts[status]}`}
+              onClick={() => setFilter(filter === status ? null : status)}
+              className={`flex flex-col gap-3 rounded-lg border-0 p-3.5 text-left text-text transition-colors duration-(--motion-fast) hover:bg-surface-tertiary ${filter === status ? "bg-surface-tertiary" : "bg-surface-secondary"}`}
+            >
+              <span className="pb-section-label flex items-center gap-[7px] text-text-tertiary">
+                <span className="size-[7px] rounded-full" style={{ background: STATUS_COLOUR[status] }} />
+                {STATUS_LABEL[status]}
+              </span>
+              <span className="pb-data-figure">{data.counts[status]}</span>
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3.5 rounded-lg bg-surface-secondary px-3 py-2.5">
+          <span className="pb-section-label text-text-tertiary">Mode</span>
+          <div role="group" aria-label="Federation mode" className="flex gap-1 rounded-md bg-surface p-1">
+            {FEDERATION_MODES.map((mode) => (
               <Button variant="plain"
-                key={status}
+                key={mode}
                 type="button"
-                aria-pressed={filter === status}
-                aria-label={`${STATUS_LABEL[status]}: ${data.counts[status]}`}
-                onClick={() => setFilter(filter === status ? null : status)}
-                className={`flex flex-col gap-3 rounded-lg border-0 p-3.5 text-left text-text transition-colors duration-(--motion-fast) hover:bg-surface-tertiary ${filter === status ? "bg-surface-tertiary" : "bg-surface-secondary"}`}
+                aria-pressed={mode === data.mode}
+                disabled={admin.setMode.isPending}
+                onClick={() => mode !== data.mode && void run(admin.setMode.mutateAsync(mode))}
+                className={`h-7 rounded-[7px] border-0 px-3 text-sm font-semibold ${mode === data.mode ? "bg-surface-tertiary text-text" : "bg-transparent text-text-faint hover:text-text"}`}
               >
-                <span className="pb-section-label flex items-center gap-[7px] text-text-tertiary">
-                  <span className="size-[7px] rounded-full" style={{ background: STATUS_COLOUR[status] }} />
-                  {STATUS_LABEL[status]}
-                </span>
-                <span className="pb-data-figure">{data.counts[status]}</span>
+                {MODES[mode].label}
               </Button>
             ))}
           </div>
+          <span className="min-w-0 flex-1 text-xs leading-snug text-text-tertiary">{MODES[data.mode].help}</span>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-3.5 rounded-lg bg-surface-secondary px-3 py-2.5">
-            <span className="pb-section-label text-text-tertiary">Mode</span>
-            <div role="group" aria-label="Federation mode" className="flex gap-1 rounded-md bg-surface p-1">
-              {FEDERATION_MODES.map((mode) => (
-                <Button variant="plain"
-                  key={mode}
-                  type="button"
-                  aria-pressed={mode === data.mode}
-                  disabled={admin.setMode.isPending}
-                  onClick={() => mode !== data.mode && void run(admin.setMode.mutateAsync(mode))}
-                  className={`h-7 rounded-[7px] border-0 px-3 text-sm font-semibold ${mode === data.mode ? "bg-surface-tertiary text-text" : "bg-transparent text-text-faint hover:text-text"}`}
-                >
-                  {MODES[mode].label}
-                </Button>
-              ))}
-            </div>
-            <span className="min-w-0 flex-1 text-xs leading-snug text-text-tertiary">{MODES[data.mode].help}</span>
-          </div>
+        <form onSubmit={addPeer} className="flex items-start gap-2" aria-label="Add a peer">
+          <Input aria-label="Instance to add" placeholder="Add an instance, like mesh.garden" value={newHost} onChange={(e) => setNewHost(e.target.value)} className="h-10" />
+          <Button type="submit" size="md" variant="secondary" loading={admin.add.isPending} disabled={!newHost.trim()}>
+            Add peer
+          </Button>
+        </form>
 
-          <form onSubmit={addPeer} className="flex items-start gap-2" aria-label="Add a peer">
-            <Input aria-label="Instance to add" placeholder="Add an instance, like mesh.garden" value={newHost} onChange={(e) => setNewHost(e.target.value)} className="h-10" />
-            <Button type="submit" size="md" variant="secondary" loading={admin.add.isPending} disabled={!newHost.trim()}>
-              Add peer
-            </Button>
-          </form>
+        {!inDialog && problemLine}
 
-          {!inDialog && problemLine}
-
-          {rows.length === 0 ? (
-            data.peers.length === 0 ? (
-              <EmptyState title="No peers yet" description="Instances show up here when they first reach this one, when someone follows a person there, or when you add one." />
-            ) : (
-              <EmptyState title={`Nothing is ${filter ? STATUS_LABEL[filter].toLowerCase() : "here"}`} description="No instance has that status." />
-            )
+        {rows.length === 0 ? (
+          data.peers.length === 0 ? (
+            <EmptyState title="No peers yet" description="Instances show up here when they first reach this one, when someone follows a person there, or when you add one." />
           ) : (
-            <div ref={top} className="flex scroll-mt-4 flex-col">
-              <div className={`pb-section-label grid ${COLUMNS} items-center gap-3 border-b border-border-secondary px-2.5 pb-2 text-text-muted`}>
-                <span>{filter ? STATUS_LABEL[filter] : `Instances · ${rows.length}`}</span>
-                <span className="pr-3 text-right">Follows</span>
-                <span>Last activity</span>
-                <span>Status</span>
-                <span />
-              </div>
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1.5">
-                {shown.map((p) => (
-                  <li key={p.host}>
-                    <Button variant="plain"
-                      type="button"
-                      aria-pressed={wide ? selected?.host === p.host : undefined}
-                      aria-haspopup={wide ? undefined : "dialog"}
-                      onClick={() => {
-                        setProblem(null);
-                        setPicked(p.host);
-                      }}
-                      className={`grid h-[50px] w-full ${COLUMNS} items-center gap-3 rounded-md border-0 px-2.5 text-left text-text-faint transition-colors duration-(--motion-fast) hover:bg-surface-secondary ${selected?.host === p.host ? "bg-surface-tertiary" : "bg-transparent"}`}
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        <SpaceIcon id={p.host} name={p.host} size={34} />
-                        <span className="truncate text-sm font-semibold text-text">{p.host}</span>
-                      </span>
-                      <span className="pr-3 text-right text-sm tabular-nums text-text-body">{p.follows}</span>
-                      <span className="text-sm text-text-body">{ago(p.last_activity)}</span>
-                      <span className="inline-flex items-center gap-[7px] text-sm font-semibold text-text-body">
-                        <span className="size-2 rounded-full" style={{ background: STATUS_COLOUR[p.status] }} />
-                        {STATUS_LABEL[p.status]}
-                      </span>
-                      <ChevronRight size={14} aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {pager.pages > 1 && (
-                <div className="pt-4">
-                  <Pagination label="Peer pages" {...pager} />
-                </div>
-              )}
+            <EmptyState title={`Nothing is ${filter ? STATUS_LABEL[filter].toLowerCase() : "here"}`} description="No instance has that status." />
+          )
+        ) : (
+          <div ref={top} className="flex scroll-mt-4 flex-col">
+            <div className={`pb-section-label grid ${COLUMNS} items-center gap-3 border-b border-border-secondary px-2.5 pb-2 text-text-muted`}>
+              <span>{filter ? STATUS_LABEL[filter] : `Instances · ${rows.length}`}</span>
+              <span className="pr-3 text-right">Follows</span>
+              <span>Last activity</span>
+              <span>Status</span>
+              <span />
             </div>
-          )}
-        </section>
-
-        <DeliveriesPanel />
-      </div>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1.5">
+              {shown.map((p) => (
+                <li key={p.host}>
+                  <Button variant="plain"
+                    type="button"
+                    aria-pressed={wide ? selected?.host === p.host : undefined}
+                    aria-haspopup={wide ? undefined : "dialog"}
+                    onClick={() => {
+                      setProblem(null);
+                      setPicked(p.host);
+                    }}
+                    className={`grid h-[50px] w-full ${COLUMNS} items-center gap-3 rounded-md border-0 px-2.5 text-left text-text-faint transition-colors duration-(--motion-fast) hover:bg-surface-secondary ${selected?.host === p.host ? "bg-surface-tertiary" : "bg-transparent"}`}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <SpaceIcon id={p.host} name={p.host} size={34} />
+                      <span className="truncate text-sm font-semibold text-text">{p.host}</span>
+                    </span>
+                    <span className="pr-3 text-right text-sm tabular-nums text-text-body">{p.follows}</span>
+                    <span className="text-sm text-text-body">{ago(p.last_activity)}</span>
+                    <span className="inline-flex items-center gap-[7px] text-sm font-semibold text-text-body">
+                      <span className="size-2 rounded-full" style={{ background: STATUS_COLOUR[p.status] }} />
+                      {STATUS_LABEL[p.status]}
+                    </span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {pager.pages > 1 && (
+              <div className="pt-4">
+                <Pagination label="Peer pages" {...pager} />
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       {beside && (
         <aside aria-label="Peer details" className="sticky top-0 flex max-h-[calc(100dvh-108px)] flex-col overflow-hidden rounded-lg bg-background-secondary">

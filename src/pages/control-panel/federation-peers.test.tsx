@@ -336,7 +336,7 @@ describe("the delivery queue", () => {
 
   it("lists what was sent, with where it went and why it failed", async () => {
     deliveries(rows);
-    renderPanel("peers");
+    renderPanel("peers?show=deliveries");
     const section = await panel();
 
     expect(await section.findByRole("row", { name: /Follow.*kiln\.social.*Failed.*HTTP 404.*8/ })).toBeInTheDocument();
@@ -346,7 +346,7 @@ describe("the delivery queue", () => {
 
   it("asks the server for one status, and says when nothing has it", async () => {
     deliveries(rows);
-    const { user } = renderPanel("peers");
+    const { user } = renderPanel("peers?show=deliveries");
     const section = await panel();
 
     await user.click(await section.findByRole("button", { name: "Failed: 1" }));
@@ -357,18 +357,30 @@ describe("the delivery queue", () => {
     expect(await section.findByText("Nothing is pending")).toBeInTheDocument();
   });
 
+  it("has its own tab, which says how many failed", async () => {
+    deliveries(rows);
+    const { user } = renderPanel("peers");
+    await peersRegion();
+    expect(screen.queryByRole("region", { name: "Deliveries" })).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole("tab", { name: /Deliveries\s*1 failed/ }));
+    expect(await (await panel()).findByText("kiln.social")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Peers" })).not.toBeInTheDocument();
+  });
+
   it("says when nothing has been sent", async () => {
     deliveries([]);
-    renderPanel("peers");
+    renderPanel("peers?show=deliveries");
     expect(await (await panel()).findByText("Nothing sent yet")).toBeInTheDocument();
   });
 
   it("keeps the peers usable when the queue cannot be read", async () => {
     deliveries(jsonResponse({ error_code: "resource.not_found", message: "Not found." }, 404));
-    renderPanel("peers");
+    const { user } = renderPanel("peers?show=deliveries");
 
     expect(await (await panel()).findByText("Couldn't load deliveries")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Peers" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Peers" }));
+    expect(await screen.findByText("No peers yet")).toBeInTheDocument();
   });
 });
 
